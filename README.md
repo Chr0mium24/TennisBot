@@ -19,22 +19,67 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 - 检测模型优先部署在 NPU
 - 跟踪、状态估计、预测和 ROS2 通信主要运行在 CPU 侧
 
-## 推荐 Pipeline 摘要
+## 当前运行时架构摘要
+
+当前推荐先按最小闭环推进，早期运行时架构为：
+
+`/camera/image_raw -> /visual_perception_core -> /ball/state -> /ball/prediction -> /intercept_planner -> /robot/target_pose`
+
+其中：
+
+- `visual_perception_core` 内部包含检测、跟踪、状态估计
+- 视觉内部保留模块边界，但早期不全部拆成 ROS2 长链
+- 对外优先只暴露稳定接口：`/ball/state`、`/ball/prediction`
+- 最小闭环先在离线固定机位视频上跑通，再接实时相机、ROS2 planner 和控制
+
+后续扩展顺序建议为：
 
 1. 相机与机位方案确定
 2. 相机标定与坐标系建立
-3. 球场几何定位
-4. 网球检测与跨帧跟踪
+3. 离线最小闭环跑通
+4. ROS2 planner 与控制链路接入
 5. 双相机切换或融合
-6. 轨迹状态估计
-7. 落点与到达时间预测
-8. ROS2 控制接口
-9. 仿真验证
-10. 真机场地验证
+6. 仿真验证
+7. 真机场地验证
 
 详细研发流程、测试流程、首批开发项和迭代策略见：
 
 - [docs/pipeline_and_test_plan.md](/home/cr/Codes/TennisBotCV/docs/pipeline_and_test_plan.md)
+
+文档中已补充：
+
+- 分阶段系统设计与消融测试方案
+- 模块拆分与 ROS2 通信建议
+- Python / C++ / ROS2 / NPU 的技术栈建议
+- `pybind11` 是否需要引入的时机
+- 各环节调试、日志、评测和可观测性建议
+- 已定版的日志目录、结构化字段、调试视频和 rosbag2 录制规范
+
+## 最小闭环
+
+仓库中已经搭好一个纯 Python 标准库版本的最小离线环路，用来先验证工程骨架、日志输出和接口形状：
+
+`sample track -> detector -> tracker -> state_estimator -> predictor -> logs/metrics/debug_frames`
+
+运行方式：
+
+```bash
+python scripts/run_minimal_pipeline.py
+```
+
+默认配置文件：
+
+- [configs/experiments/minimal_offline.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_offline.yaml)
+
+默认样例输入：
+
+- [data/samples/minimal_track.jsonl](/home/cr/Codes/TennisBotCV/data/samples/minimal_track.jsonl)
+
+代码入口：
+
+- [scripts/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_minimal_pipeline.py)
+- [src/tennisbotcv_minimal/cli.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/cli.py)
+- [src/tennisbotcv_minimal/pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/pipeline.py)
 
 ## 当前里程碑
 
@@ -44,9 +89,9 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 
 ## TODO
 
-1. 完成相机标定
-2. 明确机位与镜头方案
-3. 采集固定机位测试数据
-4. 实现单相机检测与跟踪 baseline
-5. 实现简化轨迹预测与落点评测
-6. 接入 ROS2 控制接口
+1. 完成相机标定并固定机位方案
+2. 采集固定机位测试数据并验证成像条件
+3. 跑通离线最小闭环：检测、跟踪、短时预测、调试视频、基础指标
+4. 明确统一 `ball/state` 和 `ball/prediction` 接口
+5. 在最小闭环稳定后接入 ROS2 planner 与控制链路
+6. 后续再评估双相机协同与更复杂闭环

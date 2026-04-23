@@ -1,0 +1,58 @@
+from dataclasses import dataclass
+from typing import Optional
+
+
+@dataclass
+class FrameSample:
+    frame_id: int
+    timestamp: float
+    ball_x: Optional[float]
+    ball_y: Optional[float]
+
+
+@dataclass
+class Detection:
+    frame_id: int
+    timestamp: float
+    x: float
+    y: float
+    confidence: float
+
+
+@dataclass
+class Track:
+    frame_id: int
+    timestamp: float
+    track_id: int
+    x: float
+    y: float
+    confidence: float
+    lost_count: int
+
+
+@dataclass
+class BallState:
+    frame_id: int
+    timestamp: float
+    x: float
+    y: float
+    vx: float
+    vy: float
+    confidence: float
+    source: str
+    last_observation_age_ms: float
+    tracking_status: str
+    is_predicted_only: bool
+    position_covariance: float
+    velocity_covariance: float
+
+
+@dataclass
+class Prediction:
+    frame_id: int
+    timestamp: float
+    future_frame_id: int
+    x: float
+    y: float
+    confidence: float
+    model_type: str

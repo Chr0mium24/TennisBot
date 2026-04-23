@@ -1,3 +1,6 @@
-.DS_Store
+logs/runs/
+bags/
+__pycache__/
+*.pyc
 .codex
 references/TennisProject/

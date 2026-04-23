@@ -1,0 +1,16 @@
+experiment_name: minimal_offline
+input:
+  path: data/samples/minimal_track.jsonl
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    confidence_threshold: 0.5
+  tracker:
+    max_match_distance_px: 40
+  predictor:
+    horizon_frames: 3
+render:
+  width: 640
+  height: 360
+  save_debug_frames: true

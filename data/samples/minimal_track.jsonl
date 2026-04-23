@@ -1,0 +1,12 @@
+{"frame_id": 0, "timestamp": 0.0, "ball": {"x": 120, "y": 240}}
+{"frame_id": 1, "timestamp": 0.04, "ball": {"x": 148, "y": 223}}
+{"frame_id": 2, "timestamp": 0.08, "ball": {"x": 176, "y": 208}}
+{"frame_id": 3, "timestamp": 0.12, "ball": {"x": 206, "y": 195}}
+{"frame_id": 4, "timestamp": 0.16, "ball": {"x": 236, "y": 184}}
+{"frame_id": 5, "timestamp": 0.20, "ball": {"x": 266, "y": 175}}
+{"frame_id": 6, "timestamp": 0.24, "ball": {"x": 298, "y": 168}}
+{"frame_id": 7, "timestamp": 0.28, "ball": {"x": 331, "y": 163}}
+{"frame_id": 8, "timestamp": 0.32, "ball": {"x": 364, "y": 160}}
+{"frame_id": 9, "timestamp": 0.36, "ball": {"x": 398, "y": 159}}
+{"frame_id": 10, "timestamp": 0.40, "ball": {"x": 433, "y": 160}}
+{"frame_id": 11, "timestamp": 0.44, "ball": {"x": 469, "y": 163}}

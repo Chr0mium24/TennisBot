@@ -374,3 +374,679 @@
 跑通后再升级到：
 
 `双相机协同 + 更稳的状态估计 + ROS2 闭环 + 仿真拦截`
+
+
+## 8. 分阶段系统设计与消融方案
+
+### 8.1 推荐阶段划分
+
+建议按如下阶段推进，而不是一开始就做完整大系统：
+
+1. 阶段 0：数据与成像验证
+2. 阶段 1：单相机像素级检测
+3. 阶段 2：单相机检测加跟踪
+4. 阶段 3：单相机加手动球场标定
+5. 阶段 4：单相机轨迹预测与落点预测
+6. 阶段 5：双相机切换或融合
+7. 阶段 6：ROS2 控制、仿真与底盘闭环
+
+核心原则：
+
+- 先验证最小闭环，再增加模块
+- 每增加一个模块，都要证明它带来了可测收益
+- 最小可跑版本不要求自动球场识别
+
+### 8.2 最小可跑版本
+
+建议第一版只做：
+
+`输入固定机位视频 -> 网球检测 -> 简单跟踪 -> 像素轨迹 -> 短时预测 -> 可视化与离线评测`
+
+这一版可以先不做：
+
+- 自动球场识别
+- 双相机融合
+- ROS2 实时通信
+- 真机底盘联动
+
+如果需要把像素轨迹映射到球场平面，优先采用手动标定球场关键点加单应性变换，而不是直接上自动球场识别。
+
+第一阶段的最小闭环验收标准建议明确为：
+
+- 能稳定处理固定机位离线视频
+- 能输出连续像素轨迹
+- 能输出短时未来位置或第一次落点预测
+- 能生成调试视频、结构化日志和基础指标文件
+
+建议将第一阶段的量化验收标准先定为可执行的 baseline：
+
+- 固定机位离线视频处理成功率达到 `>= 95%`
+- 连续轨迹平均长度达到 `>= 8` 帧
+- 丢失后重新捕获时间达到 `<= 5` 帧
+- 离线处理速度达到 `>= 15 FPS`
+- 短时 `0.2s` 预测误差中位数达到 `<= 25 px`
+- 如果已完成平面标定，则第一次落点误差中位数达到 `<= 1.0 m`
+
+以上阈值是第一阶段 baseline，不是最终目标。后续应根据真实采样条件和数据集统计结果再调整。
+
+也就是说，第一阶段的完成标准不是“模块写完”，而是“离线最小闭环跑通并可复盘”。
+
+### 8.3 推荐消融测试矩阵
+
+建议设计以下逐步增强方案：
+
+| 方案 | 检测 | 跟踪 | 标定 | 预测 | 双相机 | ROS2 | 目的 |
+|---|---|---|---|---|---|---|---|
+| A0 | 无 | 无 | 无 | 无 | 无 | 无 | 成像基线 |
+| A1 | 有 | 无 | 无 | 无 | 无 | 无 | 检测模型是否可用 |
+| A2 | 有 | 简单跟踪 | 无 | 无 | 无 | 无 | 检测能否连成轨迹 |
+| A3 | 有 | Kalman | 无 | 无 | 无 | 无 | 跟踪滤波是否提升稳定性 |
+| A4 | 有 | Kalman | 手动标定 | 无 | 无 | 无 | 像素到球场坐标是否可信 |
+| A5 | 有 | Kalman | 手动标定 | 线性预测 | 无 | 无 | 最弱预测 baseline |
+| A6 | 有 | Kalman | 手动标定 | 抛体预测 | 无 | 无 | 物理模型是否带来收益 |
+| A7 | 有 | Kalman | 手动标定 | 抛体预测 | 长焦优先切换 | 无 | 双相机切换是否有收益 |
+| A8 | 有 | Kalman | 手动标定 | 抛体预测 | 双相机融合 | 无 | 融合是否优于切换 |
+| A9 | 有 | Kalman | 手动标定 | 抛体预测 | 最优视觉方案 | 有 | 完整闭环验证 |
+
+
+## 9. 模块拆分与 ROS2 通信建议
+
+### 9.1 模块是否独立
+
+建议遵循两层设计：
+
+1. 算法层尽量模块化和独立
+2. 通信层在合适时机做 ROS2 节点化
+
+早期开发不建议把每个小模块一上来就拆成 ROS2 节点。更稳妥的顺序是：
+
+`离线单进程 pipeline -> 模块化实现 -> ROS2 wrapper -> rosbag 回放 -> 实时相机 -> 底盘闭环`
+
+更进一步的约束是：
+
+- 早期实时链路尽量短
+- 视觉内部可以分模块，但不必全部经 ROS2 Topic 串联
+- 对外只暴露稳定且必要的接口
+
+### 9.1.1 为什么会有职责冲突
+
+这里的职责冲突并不是指必须有弹地事件判断才会冲突，而是指多个模块如果都在各自维护一份“球当前真实状态”，系统会出现多份真相。
+
+例如：
+
+- 跟踪模块根据相邻帧估计了一份速度
+- 状态估计模块又根据轨迹重新滤波得到另一份速度
+- 预测模块再根据历史点单独拟合出第三份速度和未来轨迹
+
+如果不规定统一状态由谁拥有，就会出现：
+
+- 调试时看不出应该信哪一个结果
+- 下游模块接入的不是同一份状态
+- 不同模块各自缓存历史，结果不一致
+
+因此即使不做弹地事件判断，也仍然要明确：
+
+- `Ball Tracking` 负责生成连续观测轨迹，不负责定义全局物理状态
+- `Trajectory Estimation` 是唯一的状态拥有者，负责统一输出位置、速度和置信度
+- `Landing Prediction` 不再单独维护一份状态，只消费 `Trajectory Estimation` 的统一状态并输出未来预测结果
+
+这样边界会清楚很多。
+
+### 9.2 推荐子系统
+
+| 子系统 | 是否建议独立 | 是否建议 ROS2 节点化 | 说明 |
+|---|---:|---:|---|
+| Camera Capture | 是 | 是 | 图像采集、时间戳、发布图像 |
+| Camera Calibration | 半独立 | 可不常驻 | 标定一般离线执行，输出参数文件 |
+| Court Geometry | 半独立 | 可选 | 固定机位时可作为配置加载 |
+| Ball Detection | 是 | 早期不必单独节点化 | 输入图像，输出球框或球心 |
+| Ball Tracking | 是 | 早期不必单独节点化 | 输入检测结果，输出连续观测轨迹 |
+| Trajectory Estimation | 是 | 是 | 唯一状态拥有者，输出统一位置、速度和状态 |
+| Landing Prediction | 是 | 是 | 仅消费统一状态，输出落点和到达时间 |
+| Decision / Planner | 是 | 是 | 将预测结果转成机器人目标 |
+| Chassis Control | 是 | 是 | 底盘控制接口 |
+| Eval / Logging | 是 | 可选 | rosbag、指标统计、问题复盘 |
+
+### 9.3 推荐运行时架构
+
+早期不建议把视觉感知内部全部拆成 ROS2 链路。
+
+更推荐的最小实时路径是：
+
+`camera/image -> visual_perception_core -> ball/state -> ball/prediction -> robot/target_pose`
+
+其中：
+
+- `visual_perception_core` 内部包含检测、跟踪、状态估计
+- 视觉内部通过函数调用或进程内模块调用完成，避免早期 ROS2 串联过长
+- 对外只暴露稳定接口：`/ball/state`、`/ball/prediction`
+
+### 9.4 视觉内部如何调试
+
+虽然早期要压短实时路径，但视觉内部仍然必须可调试。推荐做法是：
+
+- 内部保留模块边界：`detector -> tracker -> state_estimator`
+- 每个内部模块都能单独离线运行
+- `visual_perception_core` 在 debug 模式下导出中间结果
+- 中间结果默认写日志和调试视频，不强制通过 ROS2 Topic 暴露
+
+建议调试输出包括：
+
+- 检测结果缓存：bbox、球心、置信度
+- 跟踪结果缓存：track_id、轨迹长度、丢失次数
+- 状态估计结果缓存：位置、速度、状态置信度
+- 单帧耗时分解：检测、跟踪、状态估计、总耗时
+
+如果后期确实需要在线观察中间结果，可以再增加 debug topic，例如：
+
+- `/debug/ball/detections`
+- `/debug/ball/track`
+- `/debug/ball/state_raw`
+
+这些 debug topic 默认只在调试模式开启，不作为稳定接口依赖。
+
+### 9.5 推荐 ROS2 Topic 流
+
+早期稳定接口建议为：
+
+`/camera/image_raw -> /visual_perception_core -> /ball/state -> /ball/prediction -> /intercept_planner -> /robot/target_pose -> /chassis_controller`
+
+其中 `/visual_perception_core` 内部不要求拆成 ROS2 多节点。
+
+后期如果系统已经稳定，再考虑扩展为可独立替换的细粒度 Topic 流。
+
+双相机场景：
+
+`/wide_camera/image_raw`
+
+`/tele_camera/image_raw`
+
+`/wide_camera/image_raw + /tele_camera/image_raw -> /visual_perception_core -> /ball/state -> /ball/prediction`
+
+### 9.5.1 双相机阶段最小规则
+
+虽然双相机不是第一阶段重点，但建议先定最小规则，避免后面进入双相机阶段时重新返工：
+
+- 默认以长焦为主观测源，广角为补偿观测源
+- 两路图像时间戳误差目标控制在 `<= 20 ms`
+- 当长焦目标出画、置信度连续下降或目标尺寸超出有效范围时，允许切换到广角
+- 如果双路同时有效，优先保持当前主观测源连续，避免频繁来回切换
+- 双相机结果冲突时，优先选择时间戳更近且轨迹连续性更好的观测
+
+第一版双相机不要求复杂融合，先把“稳定切换且不丢目标”作为验收目标。
+
+### 9.6 推荐核心消息内容
+
+建议至少定义以下统一消息结构：
+
+`/ball/state`
+
+- `header.stamp`
+- `position`
+- `velocity`
+- `coordinate_frame`
+- `confidence`
+- `source`
+- `last_observation_age_ms`
+- `tracking_status`
+- `is_predicted_only`
+- `position_covariance`
+- `velocity_covariance`
+
+`/ball/prediction`
+
+- `header.stamp`
+- `predicted_landing_point`
+- `time_to_landing`
+- `confidence`
+- `model_type`
+
+`/robot/target_pose`
+
+- `header.stamp`
+- `target_position`
+- `target_yaw`
+- `deadline`
+- `confidence`
+
+debug 模式下可额外输出：
+
+`/debug/ball/detections`
+
+- `header.stamp`
+- `camera_id`
+- `bbox`
+- `center_px`
+- `confidence`
+
+`/debug/ball/track`
+
+- `header.stamp`
+- `track_id`
+- `center_px`
+- `bbox`
+- `velocity_px`
+- `confidence`
+- `lost_count`
+
+
+## 10. 技术栈建议
+
+### 10.1 推荐技术栈
+
+建议采用如下组合：
+
+- Python：算法验证、数据处理、可视化、离线评测、快速迭代
+- C++：高实时性模块、ROS2 节点、性能敏感部分
+- OpenCV：图像处理、标定、几何变换、可视化
+- NumPy / SciPy：数值计算、拟合、基础滤波
+- PyTorch 或 ONNX Runtime：检测模型训练与离线验证
+- RKNN 或对应 NPU 推理 SDK：RK3576 上的部署推理
+- ROS2：模块通信、回放、节点编排、真机联调
+- rosbag2：数据记录与离线回放
+- YAML / JSON：标定参数、实验配置、模型配置
+
+### 10.2 是否需要 pybind11
+
+结论：可以预留，但不建议作为第一阶段的必选项。
+
+推荐策略：
+
+- 第一阶段：优先全 Python 跑通最小闭环
+- 第二阶段：将 ROS2 节点和性能敏感模块迁移到 C++
+- 第三阶段：如果需要复用已有 C++ 算法库，或者某些核心状态估计逻辑既要给 Python 评测脚本用，也要给 C++ ROS2 节点用，再引入 `pybind11`
+
+适合使用 `pybind11` 的情况：
+
+- 核心算法已经在 C++ 实现，但需要给 Python 调参和评测
+- 同一份高性能逻辑需要同时被 Python 和 C++ 调用
+- 某些模块 Python 实现无法满足实时性，且又不想维护两份逻辑
+
+不建议过早使用 `pybind11` 的原因：
+
+- 增加构建和调试复杂度
+- 早期算法迭代阶段，Python 修改速度通常更快
+- 项目当前更大的风险在成像、检测和跟踪效果，而不是语言边界开销
+
+### 10.3 推荐工程结构
+
+建议后续代码目录按如下思路组织：
+
+```text
+configs/
+data/
+docs/
+scripts/
+src/
+  camera_calib/
+  ball_detection/
+  ball_tracking/
+  trajectory_baseline/
+  court_geometry/
+  ros2_interface/
+  eval_tools/
+models/
+logs/
+```
+
+如果后期采用 ROS2 workspace，可以进一步拆成多个 package，但算法代码最好仍保留清晰边界，避免节点和算法强耦合。
+
+
+## 11. 调试、日志与可观测性设计
+
+### 11.1 目标
+
+建议每个环节都具备以下能力：
+
+- 可单独运行
+- 可保存输入输出
+- 可打印结构化日志
+- 可输出调试可视化结果
+- 可离线复盘
+
+不要把调试能力只放在最终整条 pipeline 上。每个模块都应该能单测和复盘。
+
+### 11.2 每个模块建议保留的调试输出
+
+相机采集：
+
+- 原始帧
+- 时间戳
+- 曝光、增益、帧率信息
+- 丢帧统计
+
+检测模块：
+
+- 原始检测框
+- 置信度
+- 检测耗时
+- NPU 或 CPU 推理耗时
+- 可视化叠加图
+
+跟踪模块：
+
+- 当前轨迹 ID
+- 轨迹长度
+- 丢失次数
+- 关联得分
+- 滤波前后轨迹对比图
+
+几何与标定模块：
+
+- 输入关键点
+- 单应性矩阵
+- 重投影误差
+- 球场平面映射结果图
+
+预测模块：
+
+- 拟合输入点数
+- 当前状态估计值
+- 预测未来轨迹
+- 第一次落点
+- 落地时间
+- 模型类型和参数
+
+ROS2 与控制模块：
+
+- Topic 发布频率
+- 消息延迟
+- 端到端延迟
+- 控制目标变化幅度
+- 关键节点处理耗时
+
+### 11.3 推荐日志方式
+
+建议同时保留三层日志：
+
+1. 控制台日志
+2. 结构化文件日志
+3. 可视化调试产物
+
+推荐形式：
+
+- 控制台：开发时快速看状态
+- 文件日志：JSON Lines 或带字段的文本日志，便于统计
+- 调试视频或图片：用于检查检测、跟踪和预测是否正确
+- CSV 指标文件：便于做消融实验对比
+
+### 11.4 现成可用框架
+
+可优先使用以下现成能力，而不是自己从零搭：
+
+- ROS2 `rclcpp` / `rclpy` logging：节点日志
+- `rosbag2`：录制 Topic，离线回放和复盘
+- RViz2：查看轨迹、预测点、坐标系和 Marker
+- OpenCV：输出调试可视化视频或图片
+- `plotjuggler`：查看时序曲线、延迟和状态变化
+- `foxglove`：查看 ROS2 数据流和可视化调试
+- Python `logging` 或 `loguru`：算法脚本日志
+- `hydra` 或简单 YAML 配置：统一管理实验参数
+- `pytest`：模块级回归测试
+- `mlflow` 或简单实验表格：记录消融实验配置和结果
+
+如果希望先轻量落地，最小组合可以是：
+
+`Python logging + YAML 配置 + OpenCV 调试视频 + CSV 指标 + rosbag2`
+
+### 11.5 推荐调试原则
+
+- 每个节点都记录输入时间戳和输出时间戳
+- 每个阶段都能独立回放，不依赖整套系统同时在线
+- 每个实验都固定配置文件和版本号
+- 每次消融实验都保存核心指标和代表性可视化结果
+- 出问题时先看成像和时间同步，再看算法参数
+
+### 11.6 最终定版方案
+
+本项目调试和日志方案定为：
+
+- Python 侧统一使用 `loguru`
+- ROS2 节点使用 `rclcpp` 或 `rclpy` 自带 logging
+- Topic 数据录制统一使用 `rosbag2`
+- 图像与视频调试统一使用 `OpenCV`
+- 时序数据分析统一使用 `PlotJuggler`
+- 结构化实验配置统一使用 `YAML`
+- 指标结果统一输出为 `CSV`
+- 事件级结构化日志统一输出为 `JSON Lines`
+
+不单独开发自定义日志框架。只在项目相关字段、目录规范、调试可视化和评测脚本层面做轻量封装。
+
+### 11.7 日志与调试目录规范
+
+建议固定如下目录布局：
+
+```text
+logs/
+  runs/
+    <run_id>/
+      run_meta.yaml
+      app.log
+      events.jsonl
+      metrics.csv
+      debug_video.mp4
+      debug_frames/
+      artifacts/
+  latest -> runs/<run_id>
+bags/
+  <session_name>/
+configs/
+  experiments/
+```
+
+约定说明：
+
+- `<run_id>` 建议格式为 `YYYYMMDD_HHMMSS_<experiment_name>`
+- `run_meta.yaml` 保存本次运行的配置摘要、代码版本、输入数据和模型信息
+- `app.log` 保存控制台文本日志
+- `events.jsonl` 保存结构化事件日志
+- `metrics.csv` 保存逐帧或逐段指标
+- `debug_video.mp4` 保存叠加可视化视频
+- `debug_frames/` 保存关键帧图片
+- `artifacts/` 保存额外产物，如轨迹图、误差曲线、标定结果图
+- `bags/` 专门保存 rosbag2 录包数据
+
+### 11.8 运行级元数据规范
+
+每次实验或调试运行都应生成一个 `run_meta.yaml`，建议至少包含：
+
+- `run_id`
+- `experiment_name`
+- `timestamp`
+- `git_commit`
+- `config_path`
+- `input_source`
+- `camera_id`
+- `model_name`
+- `model_path`
+- `device`
+- `operator`
+- `notes`
+
+目标是保证任何一次结果都可以被复现和追溯。
+
+### 11.9 结构化日志字段规范
+
+`events.jsonl` 建议按单行一个 JSON 事件写入。公共字段统一如下：
+
+- `ts`
+- `level`
+- `module`
+- `event`
+- `run_id`
+- `frame_id`
+- `track_id`
+- `camera_id`
+- `latency_ms`
+- `msg`
+
+其中：
+
+- `ts`：统一使用 ISO 8601 时间戳
+- `module`：如 `camera`、`detector`、`tracker`、`predictor`
+- `event`：如 `frame_received`、`detection_done`、`track_updated`、`prediction_ready`
+- `frame_id`、`track_id` 若无则填 `null`
+
+建议的模块扩展字段：
+
+相机模块：
+
+- `exposure_us`
+- `gain`
+- `fps`
+- `dropped_frames`
+
+检测模块：
+
+- `num_detections`
+- `top_confidence`
+- `infer_device`
+- `infer_ms`
+- `postprocess_ms`
+
+跟踪模块：
+
+- `num_tracks`
+- `association_score`
+- `lost_count`
+- `track_age`
+
+预测模块：
+
+- `history_len`
+- `state_x`
+- `state_y`
+- `state_vx`
+- `state_vy`
+- `landing_x`
+- `landing_y`
+- `time_to_landing`
+- `model_type`
+
+ROS2 与控制模块：
+
+- `topic_name`
+- `pub_hz`
+- `queue_size`
+- `e2e_latency_ms`
+- `target_x`
+- `target_y`
+
+### 11.10 指标文件规范
+
+`metrics.csv` 建议至少支持以下两类记录：
+
+1. 逐帧指标
+2. 汇总指标
+
+逐帧指标推荐列：
+
+- `frame_id`
+- `timestamp`
+- `detected`
+- `num_detections`
+- `track_id`
+- `track_confidence`
+- `predict_available`
+- `latency_ms`
+- `landing_x`
+- `landing_y`
+- `time_to_landing`
+
+汇总指标推荐列：
+
+- `run_id`
+- `precision`
+- `recall`
+- `fps`
+- `avg_latency_ms`
+- `track_continuity`
+- `id_switches`
+- `landing_error_mean`
+- `landing_error_median`
+- `landing_hit_rate`
+
+可以分文件保存，也可以在 `metrics.csv` 中用 `record_type` 字段区分。
+
+### 11.11 调试视频与关键帧规范
+
+`debug_video.mp4` 至少叠加以下内容：
+
+- 帧号
+- 时间戳
+- 检测框
+- 球心
+- `track_id`
+- 当前速度或状态
+- 预测轨迹
+- 第一次落点
+- 当前模块耗时摘要
+
+`debug_frames/` 至少保存以下几类关键帧：
+
+- 首次检测到球
+- 跟踪丢失前后
+- 检测置信度显著下降
+- 预测落点变化剧烈
+- 双相机切换瞬间
+
+关键帧文件名建议包含：
+
+- `frame_id`
+- `event`
+- `camera_id`
+
+### 11.12 rosbag2 录制规范
+
+rosbag2 作为统一回放和问题复盘工具，建议分级录制：
+
+基础录制集：
+
+- `/camera/image_raw`
+- `/ball/detections`
+- `/ball/track`
+- `/ball/state`
+- `/ball/prediction`
+
+联调录制集：
+
+- 基础录制集全部 Topic
+- `/robot/target_pose`
+- `/tf`
+- `/tf_static`
+- 相关控制和状态反馈 Topic
+
+双相机录制集：
+
+- `/wide_camera/image_raw`
+- `/tele_camera/image_raw`
+- `/wide_ball/detections`
+- `/tele_ball/detections`
+- `/ball/observation`
+- 后续统一状态 Topic
+
+录制原则：
+
+- 日常开发默认录基础录制集
+- 系统联调和异常复盘录联调录制集
+- 大带宽图像 Topic 可以在长时间运行时降低保存频率或按条件录制
+
+### 11.13 实施边界
+
+以下内容使用现成框架，不重复造轮子：
+
+- 控制台日志
+- ROS2 节点日志
+- rosbag 回放
+- 时序曲线查看
+- Marker 可视化
+
+以下内容由项目自己实现：
+
+- 统一 `run_id` 和目录生成
+- `run_meta.yaml` 写入
+- `events.jsonl` 字段封装
+- `metrics.csv` 输出
+- 调试视频叠加绘制
+- 关键帧抓取规则
+- 消融实验结果汇总脚本
