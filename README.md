@@ -61,6 +61,8 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 
 `sample track -> detector -> tracker -> state_estimator -> predictor -> logs/metrics/debug_frames`
 
+`metrics.csv` 中除了逐帧记录，还会追加一行 `record_type=summary` 的汇总指标，方便先做最基础的离线评测。
+
 运行方式：
 
 ```bash

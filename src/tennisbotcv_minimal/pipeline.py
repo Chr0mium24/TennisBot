@@ -5,6 +5,7 @@ from pathlib import Path
 import time
 
 from tennisbotcv_minimal.detector import ColorThresholdBallDetector, DummyBallDetector
+from tennisbotcv_minimal.eval_utils import summarize_run
 from tennisbotcv_minimal.io_utils import load_image_sequence, load_samples
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
 from tennisbotcv_minimal.predictor import LinearPredictor
@@ -43,6 +44,9 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     renderer = FrameRenderer(int(config["render"]["width"]), int(config["render"]["height"]))
 
     metrics_rows: list[dict] = []
+    detections: list = []
+    tracks: list = []
+    predictions: list = []
     total_start = time.perf_counter()
 
     for sample in samples:
@@ -51,6 +55,9 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         track = tracker.update(detection)
         state = estimator.update(track)
         prediction = predictor.predict(state)
+        detections.append(detection)
+        tracks.append(track)
+        predictions.append(prediction)
         latency_ms = (time.perf_counter() - frame_start) * 1000.0
 
         event = {
@@ -123,7 +130,25 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             )
 
     total_time = time.perf_counter() - total_start
+    summary_row = summarize_run(samples, metrics_rows, detections, tracks, predictions)
+    metrics_rows.append(summary_row)
     write_metrics_csv(output_root / "metrics.csv", metrics_rows)
+    append_jsonl(
+        output_root / "events.jsonl",
+        {
+            "ts": samples[-1].timestamp if samples else 0.0,
+            "level": "INFO",
+            "module": "eval",
+            "event": "summary_ready",
+            "run_id": run_id,
+            "frame_id": None,
+            "track_id": None,
+            "camera_id": "offline_sample",
+            "latency_ms": round(summary_row["avg_latency_ms"], 3),
+            "msg": "run summary generated",
+            **summary_row,
+        },
+    )
     logger.info("completed frames=%s total_time_s=%.3f", len(samples), total_time)
     return output_root
 

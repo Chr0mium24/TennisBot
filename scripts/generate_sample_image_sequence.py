@@ -47,6 +47,7 @@ def main() -> int:
                 "frame_id": frame_id,
                 "timestamp": timestamp,
                 "file_name": file_name,
+                "ball": {"x": x, "y": y},
             }
         )
 

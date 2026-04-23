@@ -37,8 +37,8 @@ def load_image_sequence(path: Path) -> list[FrameSample]:
             FrameSample(
                 frame_id=int(payload["frame_id"]),
                 timestamp=float(payload["timestamp"]),
-                ball_x=None,
-                ball_y=None,
+                ball_x=_optional_float((payload.get("ball") or {}).get("x")),
+                ball_y=_optional_float((payload.get("ball") or {}).get("y")),
                 image_path=str(path / payload["file_name"]),
             )
         )
