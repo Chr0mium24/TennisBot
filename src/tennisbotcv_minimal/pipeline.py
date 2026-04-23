@@ -4,8 +4,8 @@ from dataclasses import asdict
 from pathlib import Path
 import time
 
-from tennisbotcv_minimal.detector import DummyBallDetector
-from tennisbotcv_minimal.io_utils import load_samples
+from tennisbotcv_minimal.detector import ColorThresholdBallDetector, DummyBallDetector
+from tennisbotcv_minimal.io_utils import load_image_sequence, load_samples
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
 from tennisbotcv_minimal.predictor import LinearPredictor
 from tennisbotcv_minimal.render import FrameRenderer
@@ -15,6 +15,7 @@ from tennisbotcv_minimal.tracker import SimpleBallTracker
 
 def run_pipeline(config: dict, repo_root: Path) -> Path:
     experiment_name = str(config["experiment_name"])
+    input_mode = str(config["input"]["mode"])
     run_id = make_run_id(experiment_name)
     output_root = repo_root / str(config["output"]["root_dir"]) / run_id
     frames_dir = output_root / "debug_frames"
@@ -28,13 +29,14 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             "run_id": run_id,
             "experiment_name": experiment_name,
             "input_source": config["input"]["path"],
+            "input_mode": input_mode,
             "operator": "codex",
             "notes": "minimal offline loop scaffold",
         },
     )
 
-    samples = load_samples(repo_root / str(config["input"]["path"]))
-    detector = DummyBallDetector(float(config["pipeline"]["detector"]["confidence_threshold"]))
+    samples = _load_input_samples(input_mode, repo_root / str(config["input"]["path"]))
+    detector = _build_detector(config, input_mode)
     tracker = SimpleBallTracker(float(config["pipeline"]["tracker"]["max_match_distance_px"]))
     estimator = StateEstimator()
     predictor = LinearPredictor(int(config["pipeline"]["predictor"]["horizon_frames"]))
@@ -124,3 +126,26 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     write_metrics_csv(output_root / "metrics.csv", metrics_rows)
     logger.info("completed frames=%s total_time_s=%.3f", len(samples), total_time)
     return output_root
+
+
+def _load_input_samples(input_mode: str, input_path: Path):
+    if input_mode == "track_jsonl":
+        return load_samples(input_path)
+    if input_mode == "image_sequence":
+        return load_image_sequence(input_path)
+    raise ValueError(f"Unsupported input mode: {input_mode}")
+
+
+def _build_detector(config: dict, input_mode: str):
+    detector_config = config["pipeline"]["detector"]
+    confidence_threshold = float(detector_config["confidence_threshold"])
+    if input_mode == "track_jsonl":
+        return DummyBallDetector(confidence_threshold)
+
+    rgb_threshold = detector_config["ball_rgb_threshold"]
+    return ColorThresholdBallDetector(
+        confidence_threshold=confidence_threshold,
+        red_min=int(rgb_threshold["red_min"]),
+        green_min=int(rgb_threshold["green_min"]),
+        blue_max=int(rgb_threshold["blue_max"]),
+    )

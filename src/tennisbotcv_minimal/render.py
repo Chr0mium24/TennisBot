@@ -21,6 +21,8 @@ class FrameRenderer:
     ) -> None:
         pixels = [[(18, 18, 24) for _ in range(self.width)] for _ in range(self.height)]
 
+        if sample.ball_x is not None and sample.ball_y is not None:
+            self._draw_point(pixels, int(sample.ball_x), int(sample.ball_y), (240, 210, 60), radius=2)
         if detection is not None:
             self._draw_point(pixels, int(detection.x), int(detection.y), (255, 210, 0), radius=5)
         if track is not None:

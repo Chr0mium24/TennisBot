@@ -1,5 +1,8 @@
 from __future__ import annotations
 
+from pathlib import Path
+
+from tennisbotcv_minimal.io_utils import load_ppm_pixels
 from tennisbotcv_minimal.types import Detection, FrameSample
 
 
@@ -20,5 +23,47 @@ class DummyBallDetector:
             timestamp=sample.timestamp,
             x=sample.ball_x,
             y=sample.ball_y,
+            confidence=confidence,
+        )
+
+
+class ColorThresholdBallDetector:
+    def __init__(
+        self,
+        confidence_threshold: float,
+        red_min: int,
+        green_min: int,
+        blue_max: int,
+    ) -> None:
+        self.confidence_threshold = confidence_threshold
+        self.red_min = red_min
+        self.green_min = green_min
+        self.blue_max = blue_max
+
+    def detect(self, sample: FrameSample) -> Detection | None:
+        if not sample.image_path:
+            return None
+
+        width, _height, pixels = load_ppm_pixels(Path(sample.image_path))
+        xs: list[int] = []
+        ys: list[int] = []
+
+        for index, (red, green, blue) in enumerate(pixels):
+            if red >= self.red_min and green >= self.green_min and blue <= self.blue_max:
+                xs.append(index % width)
+                ys.append(index // width)
+
+        if not xs:
+            return None
+
+        confidence = min(1.0, len(xs) / 25.0)
+        if confidence < self.confidence_threshold:
+            return None
+
+        return Detection(
+            frame_id=sample.frame_id,
+            timestamp=sample.timestamp,
+            x=sum(xs) / len(xs),
+            y=sum(ys) / len(ys),
             confidence=confidence,
         )

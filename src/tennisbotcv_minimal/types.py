@@ -8,6 +8,7 @@ class FrameSample:
     timestamp: float
     ball_x: Optional[float]
     ball_y: Optional[float]
+    image_path: Optional[str] = None
 
 
 @dataclass
