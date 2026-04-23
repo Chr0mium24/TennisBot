@@ -4,9 +4,9 @@ from dataclasses import asdict
 from pathlib import Path
 import time
 
-from tennisbotcv_minimal.detector import ColorThresholdBallDetector, DummyBallDetector
+from tennisbotcv_minimal.datasets import DatasetSpec, build_dataset
+from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
-from tennisbotcv_minimal.io_utils import load_image_sequence, load_samples
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
 from tennisbotcv_minimal.predictor import LinearPredictor
 from tennisbotcv_minimal.render import FrameRenderer
@@ -36,8 +36,14 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         },
     )
 
-    samples = _load_input_samples(input_mode, repo_root / str(config["input"]["path"]))
-    detector = _build_detector(config, input_mode)
+    dataset = build_dataset(
+        DatasetSpec(
+            mode=input_mode,
+            path=repo_root / str(config["input"]["path"]),
+        )
+    )
+    samples = dataset.load()
+    detector = build_detector(_build_detector_spec(config, input_mode))
     tracker = SimpleBallTracker(float(config["pipeline"]["tracker"]["max_match_distance_px"]))
     estimator = StateEstimator()
     predictor = LinearPredictor(int(config["pipeline"]["predictor"]["horizon_frames"]))
@@ -153,22 +159,19 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     return output_root
 
 
-def _load_input_samples(input_mode: str, input_path: Path):
-    if input_mode == "track_jsonl":
-        return load_samples(input_path)
-    if input_mode == "image_sequence":
-        return load_image_sequence(input_path)
-    raise ValueError(f"Unsupported input mode: {input_mode}")
-
-
-def _build_detector(config: dict, input_mode: str):
+def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
     detector_config = config["pipeline"]["detector"]
+    detector_type = str(detector_config.get("type", "")).strip()
     confidence_threshold = float(detector_config["confidence_threshold"])
-    if input_mode == "track_jsonl":
-        return DummyBallDetector(confidence_threshold)
+    if detector_type == "ground_truth" or input_mode == "track_jsonl":
+        return DetectorSpec(
+            kind="ground_truth",
+            confidence_threshold=confidence_threshold,
+        )
 
     rgb_threshold = detector_config["ball_rgb_threshold"]
-    return ColorThresholdBallDetector(
+    return DetectorSpec(
+        kind=detector_type or "color_threshold",
         confidence_threshold=confidence_threshold,
         red_min=int(rgb_threshold["red_min"]),
         green_min=int(rgb_threshold["green_min"]),

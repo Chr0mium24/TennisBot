@@ -1,11 +1,12 @@
 experiment_name: minimal_image_sequence
 input:
-  mode: image_sequence
+  mode: frame_directory
   path: data/samples/image_sequence
 output:
   root_dir: logs/runs
 pipeline:
   detector:
+    type: color_threshold
     confidence_threshold: 0.2
     ball_rgb_threshold:
       red_min: 220

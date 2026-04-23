@@ -91,6 +91,8 @@ python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_imag
 - [scripts/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_minimal_pipeline.py)
 - [src/tennisbotcv_minimal/cli.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/cli.py)
 - [src/tennisbotcv_minimal/pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/pipeline.py)
+- [src/tennisbotcv_minimal/datasets.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/datasets.py)
+- [src/tennisbotcv_minimal/detectors.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/detectors.py)
 
 ## 当前里程碑
 

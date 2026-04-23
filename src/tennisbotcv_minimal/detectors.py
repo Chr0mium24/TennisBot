@@ -1,12 +1,18 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from tennisbotcv_minimal.io_utils import load_ppm_pixels
 from tennisbotcv_minimal.types import Detection, FrameSample
 
 
-class DummyBallDetector:
+class BallDetector:
+    def detect(self, sample: FrameSample) -> Detection | None:
+        raise NotImplementedError
+
+
+class GroundTruthBallDetector(BallDetector):
     def __init__(self, confidence_threshold: float) -> None:
         self.confidence_threshold = confidence_threshold
 
@@ -27,7 +33,7 @@ class DummyBallDetector:
         )
 
 
-class ColorThresholdBallDetector:
+class ColorThresholdBallDetector(BallDetector):
     def __init__(
         self,
         confidence_threshold: float,
@@ -67,3 +73,25 @@ class ColorThresholdBallDetector:
             y=sum(ys) / len(ys),
             confidence=confidence,
         )
+
+
+@dataclass
+class DetectorSpec:
+    kind: str
+    confidence_threshold: float
+    red_min: int = 220
+    green_min: int = 180
+    blue_max: int = 120
+
+
+def build_detector(spec: DetectorSpec) -> BallDetector:
+    if spec.kind == "ground_truth":
+        return GroundTruthBallDetector(spec.confidence_threshold)
+    if spec.kind == "color_threshold":
+        return ColorThresholdBallDetector(
+            confidence_threshold=spec.confidence_threshold,
+            red_min=spec.red_min,
+            green_min=spec.green_min,
+            blue_max=spec.blue_max,
+        )
+    raise ValueError(f"Unsupported detector type: {spec.kind}")
