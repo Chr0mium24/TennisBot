@@ -8,7 +8,7 @@ from tennisbotcv_minimal.types import Detection, FrameSample, Prediction, Track
 def summarize_run(
     samples: list[FrameSample],
     metrics_rows: list[dict],
-    detections: list[Detection | None],
+    detections: list[list[Detection]],
     tracks: list[Track | None],
     predictions: list[Prediction | None],
 ) -> dict:
@@ -20,15 +20,19 @@ def summarize_run(
     current_track_length = 0
     prediction_errors: list[float] = []
 
-    for sample, detection, track, prediction in zip(samples, detections, tracks, predictions):
+    for sample, frame_detections, track, prediction in zip(samples, detections, tracks, predictions):
         has_gt = sample.ball_x is not None and sample.ball_y is not None
         if has_gt:
             gt_frames += 1
 
-        if detection is not None:
+        if frame_detections:
             detected_frames += 1
             if has_gt:
-                detection_errors.append(math.dist((detection.x, detection.y), (sample.ball_x, sample.ball_y)))
+                best_detection = min(
+                    frame_detections,
+                    key=lambda item: math.dist((item.x, item.y), (sample.ball_x, sample.ball_y)),
+                )
+                detection_errors.append(math.dist((best_detection.x, best_detection.y), (sample.ball_x, sample.ball_y)))
 
         if track is not None and track.lost_count == 0:
             current_track_length += 1

@@ -11,8 +11,8 @@ class SimpleBallTracker:
         self.active_track_id = 1
         self.last_track: Track | None = None
 
-    def update(self, detection: Detection | None) -> Track | None:
-        if detection is None:
+    def update(self, detections: list[Detection]) -> Track | None:
+        if not detections:
             if self.last_track is None:
                 return None
             self.last_track = Track(
@@ -26,6 +26,7 @@ class SimpleBallTracker:
             )
             return self.last_track
 
+        detection = self._select_detection(detections)
         if self.last_track is not None:
             distance = math.dist((self.last_track.x, self.last_track.y), (detection.x, detection.y))
             if distance > self.max_match_distance_px:
@@ -41,3 +42,11 @@ class SimpleBallTracker:
             lost_count=0,
         )
         return self.last_track
+
+    def _select_detection(self, detections: list[Detection]) -> Detection:
+        if self.last_track is None:
+            return max(detections, key=lambda item: item.confidence)
+        return min(
+            detections,
+            key=lambda item: math.dist((self.last_track.x, self.last_track.y), (item.x, item.y)),
+        )

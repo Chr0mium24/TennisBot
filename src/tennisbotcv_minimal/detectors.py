@@ -8,7 +8,7 @@ from tennisbotcv_minimal.types import Detection, FrameSample
 
 
 class BallDetector:
-    def detect(self, sample: FrameSample) -> Detection | None:
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
         raise NotImplementedError
 
 
@@ -16,26 +16,28 @@ class GroundTruthBallDetector(BallDetector):
     def __init__(self, confidence_threshold: float) -> None:
         self.confidence_threshold = confidence_threshold
 
-    def detect(self, sample: FrameSample) -> Detection | None:
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
         if sample.ball_x is None or sample.ball_y is None:
-            return None
+            return []
 
         confidence = 0.95
         if confidence < self.confidence_threshold:
-            return None
+            return []
 
-        return Detection(
-            frame_id=sample.frame_id,
-            timestamp=sample.timestamp,
-            x=sample.ball_x,
-            y=sample.ball_y,
-            confidence=confidence,
-            bbox_x=sample.ball_x - 2.0,
-            bbox_y=sample.ball_y - 2.0,
-            bbox_w=4.0,
-            bbox_h=4.0,
-            source="ground_truth",
-        )
+        return [
+            Detection(
+                frame_id=sample.frame_id,
+                timestamp=sample.timestamp,
+                x=sample.ball_x,
+                y=sample.ball_y,
+                confidence=confidence,
+                bbox_x=sample.ball_x - 2.0,
+                bbox_y=sample.ball_y - 2.0,
+                bbox_w=4.0,
+                bbox_h=4.0,
+                source="ground_truth",
+            )
+        ]
 
 
 class ColorThresholdBallDetector(BallDetector):
@@ -51,9 +53,9 @@ class ColorThresholdBallDetector(BallDetector):
         self.green_min = green_min
         self.blue_max = blue_max
 
-    def detect(self, sample: FrameSample) -> Detection | None:
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
         if not sample.image_path:
-            return None
+            return []
 
         width, _height, pixels = load_ppm_pixels(Path(sample.image_path))
         xs: list[int] = []
@@ -65,24 +67,26 @@ class ColorThresholdBallDetector(BallDetector):
                 ys.append(index // width)
 
         if not xs:
-            return None
+            return []
 
         confidence = min(1.0, len(xs) / 25.0)
         if confidence < self.confidence_threshold:
-            return None
+            return []
 
-        return Detection(
-            frame_id=sample.frame_id,
-            timestamp=sample.timestamp,
-            x=sum(xs) / len(xs),
-            y=sum(ys) / len(ys),
-            confidence=confidence,
-            bbox_x=float(min(xs)),
-            bbox_y=float(min(ys)),
-            bbox_w=float(max(xs) - min(xs) + 1),
-            bbox_h=float(max(ys) - min(ys) + 1),
-            source="color_threshold",
-        )
+        return [
+            Detection(
+                frame_id=sample.frame_id,
+                timestamp=sample.timestamp,
+                x=sum(xs) / len(xs),
+                y=sum(ys) / len(ys),
+                confidence=confidence,
+                bbox_x=float(min(xs)),
+                bbox_y=float(min(ys)),
+                bbox_w=float(max(xs) - min(xs) + 1),
+                bbox_h=float(max(ys) - min(ys) + 1),
+                source="color_threshold",
+            )
+        ]
 
 
 class ExternalDetectionsBallDetector(BallDetector):
@@ -90,31 +94,37 @@ class ExternalDetectionsBallDetector(BallDetector):
         self.detections = load_detection_map(detections_path)
         self.confidence_threshold = confidence_threshold
 
-    def detect(self, sample: FrameSample) -> Detection | None:
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
         payload = self.detections.get(sample.frame_id)
         if payload is None:
-            return None
+            return []
 
-        detection_payload = payload.get("detection")
-        if not detection_payload:
-            return None
+        raw_detections = payload.get("detections")
+        if raw_detections is None:
+            single = payload.get("detection")
+            raw_detections = [] if not single else [single]
 
-        confidence = float(detection_payload.get("confidence", 0.0))
-        if confidence < self.confidence_threshold:
-            return None
+        results: list[Detection] = []
+        for detection_payload in raw_detections:
+            confidence = float(detection_payload.get("confidence", 0.0))
+            if confidence < self.confidence_threshold:
+                continue
 
-        return Detection(
-            frame_id=sample.frame_id,
-            timestamp=sample.timestamp,
-            x=float(detection_payload["x"]),
-            y=float(detection_payload["y"]),
-            confidence=confidence,
-            bbox_x=float(detection_payload.get("bbox_x", detection_payload["x"])),
-            bbox_y=float(detection_payload.get("bbox_y", detection_payload["y"])),
-            bbox_w=float(detection_payload.get("bbox_w", 0.0)),
-            bbox_h=float(detection_payload.get("bbox_h", 0.0)),
-            source=str(detection_payload.get("source", "external_detections")),
-        )
+            results.append(
+                Detection(
+                    frame_id=sample.frame_id,
+                    timestamp=sample.timestamp,
+                    x=float(detection_payload["x"]),
+                    y=float(detection_payload["y"]),
+                    confidence=confidence,
+                    bbox_x=float(detection_payload.get("bbox_x", detection_payload["x"])),
+                    bbox_y=float(detection_payload.get("bbox_y", detection_payload["y"])),
+                    bbox_w=float(detection_payload.get("bbox_w", 0.0)),
+                    bbox_h=float(detection_payload.get("bbox_h", 0.0)),
+                    source=str(detection_payload.get("source", "external_detections")),
+                )
+            )
+        return results
 
 
 @dataclass

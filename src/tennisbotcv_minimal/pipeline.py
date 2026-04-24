@@ -57,11 +57,12 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
 
     for sample in samples:
         frame_start = time.perf_counter()
-        detection = detector.detect(sample)
-        track = tracker.update(detection)
+        frame_detections = detector.detect_all(sample)
+        primary_detection = frame_detections[0] if frame_detections else None
+        track = tracker.update(frame_detections)
         state = estimator.update(track)
         prediction = predictor.predict(state)
-        detections.append(detection)
+        detections.append(frame_detections)
         tracks.append(track)
         predictions.append(prediction)
         latency_ms = (time.perf_counter() - frame_start) * 1000.0
@@ -77,18 +78,19 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             "camera_id": "offline_sample",
             "latency_ms": round(latency_ms, 3),
             "msg": "minimal frame processed",
-            "detected": detection is not None,
+            "detected": bool(frame_detections),
+            "num_detections": len(frame_detections),
             "predicted": prediction is not None,
         }
-        if detection is not None:
+        if primary_detection is not None:
             event.update(
                 {
-                    "detection_confidence": round(detection.confidence, 4),
-                    "detection_source": detection.source,
-                    "bbox_x": round(detection.bbox_x, 3),
-                    "bbox_y": round(detection.bbox_y, 3),
-                    "bbox_w": round(detection.bbox_w, 3),
-                    "bbox_h": round(detection.bbox_h, 3),
+                    "detection_confidence": round(primary_detection.confidence, 4),
+                    "detection_source": primary_detection.source,
+                    "bbox_x": round(primary_detection.bbox_x, 3),
+                    "bbox_y": round(primary_detection.bbox_y, 3),
+                    "bbox_w": round(primary_detection.bbox_w, 3),
+                    "bbox_h": round(primary_detection.bbox_h, 3),
                 }
             )
         append_jsonl(output_root / "events.jsonl", event)
@@ -97,14 +99,14 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             {
                 "frame_id": sample.frame_id,
                 "timestamp": sample.timestamp,
-                "detected": int(detection is not None),
-                "num_detections": 0 if detection is None else 1,
-                "detection_source": "" if detection is None else detection.source,
-                "detection_confidence": "" if detection is None else round(detection.confidence, 3),
-                "bbox_x": "" if detection is None else round(detection.bbox_x, 3),
-                "bbox_y": "" if detection is None else round(detection.bbox_y, 3),
-                "bbox_w": "" if detection is None else round(detection.bbox_w, 3),
-                "bbox_h": "" if detection is None else round(detection.bbox_h, 3),
+                "detected": int(bool(frame_detections)),
+                "num_detections": len(frame_detections),
+                "detection_source": "" if primary_detection is None else primary_detection.source,
+                "detection_confidence": "" if primary_detection is None else round(primary_detection.confidence, 3),
+                "bbox_x": "" if primary_detection is None else round(primary_detection.bbox_x, 3),
+                "bbox_y": "" if primary_detection is None else round(primary_detection.bbox_y, 3),
+                "bbox_w": "" if primary_detection is None else round(primary_detection.bbox_w, 3),
+                "bbox_h": "" if primary_detection is None else round(primary_detection.bbox_h, 3),
                 "track_id": "" if track is None else track.track_id,
                 "track_confidence": "" if track is None else round(track.confidence, 3),
                 "predict_available": int(prediction is not None),
@@ -119,7 +121,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             renderer.render(
                 frames_dir / f"frame_{sample.frame_id:04d}.ppm",
                 sample,
-                detection,
+                primary_detection,
                 track,
                 state,
                 prediction,
@@ -128,7 +130,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         logger.info(
             "frame=%s detected=%s track=%s predicted=%s latency_ms=%.3f",
             sample.frame_id,
-            detection is not None,
+            bool(frame_detections),
             None if track is None else track.track_id,
             prediction is not None,
             latency_ms,
