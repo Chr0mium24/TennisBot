@@ -169,6 +169,17 @@ def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
             confidence_threshold=confidence_threshold,
         )
 
+    if detector_type == "external_detections":
+        detections_path = detector_config.get("detections_path")
+        if not detections_path:
+            input_path = Path(str(config["input"]["path"]))
+            detections_path = str(input_path / "detections.jsonl")
+        return DetectorSpec(
+            kind="external_detections",
+            confidence_threshold=confidence_threshold,
+            detections_path=Path(str(detections_path)),
+        )
+
     rgb_threshold = detector_config["ball_rgb_threshold"]
     return DetectorSpec(
         kind=detector_type or "color_threshold",

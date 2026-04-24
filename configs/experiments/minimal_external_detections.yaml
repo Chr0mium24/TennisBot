@@ -1,0 +1,23 @@
+experiment_name: minimal_external_detections
+input:
+  mode: frame_directory
+  path: data/samples/frame_directory
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    type: external_detections
+    confidence_threshold: 0.5
+    detections_path: data/samples/frame_directory/detections.jsonl
+    ball_rgb_threshold:
+      red_min: 220
+      green_min: 180
+      blue_max: 120
+  tracker:
+    max_match_distance_px: 20
+  predictor:
+    horizon_frames: 2
+render:
+  width: 64
+  height: 36
+  save_debug_frames: true

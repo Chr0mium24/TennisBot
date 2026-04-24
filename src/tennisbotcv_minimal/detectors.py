@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from tennisbotcv_minimal.io_utils import load_ppm_pixels
+from tennisbotcv_minimal.io_utils import load_detection_map, load_ppm_pixels
 from tennisbotcv_minimal.types import Detection, FrameSample
 
 
@@ -75,6 +75,33 @@ class ColorThresholdBallDetector(BallDetector):
         )
 
 
+class ExternalDetectionsBallDetector(BallDetector):
+    def __init__(self, detections_path: Path, confidence_threshold: float) -> None:
+        self.detections = load_detection_map(detections_path)
+        self.confidence_threshold = confidence_threshold
+
+    def detect(self, sample: FrameSample) -> Detection | None:
+        payload = self.detections.get(sample.frame_id)
+        if payload is None:
+            return None
+
+        detection_payload = payload.get("detection")
+        if not detection_payload:
+            return None
+
+        confidence = float(detection_payload.get("confidence", 0.0))
+        if confidence < self.confidence_threshold:
+            return None
+
+        return Detection(
+            frame_id=sample.frame_id,
+            timestamp=sample.timestamp,
+            x=float(detection_payload["x"]),
+            y=float(detection_payload["y"]),
+            confidence=confidence,
+        )
+
+
 @dataclass
 class DetectorSpec:
     kind: str
@@ -82,6 +109,7 @@ class DetectorSpec:
     red_min: int = 220
     green_min: int = 180
     blue_max: int = 120
+    detections_path: Path | None = None
 
 
 def build_detector(spec: DetectorSpec) -> BallDetector:
@@ -93,5 +121,12 @@ def build_detector(spec: DetectorSpec) -> BallDetector:
             red_min=spec.red_min,
             green_min=spec.green_min,
             blue_max=spec.blue_max,
+        )
+    if spec.kind == "external_detections":
+        if spec.detections_path is None:
+            raise ValueError("external_detections detector requires detections_path.")
+        return ExternalDetectionsBallDetector(
+            detections_path=spec.detections_path,
+            confidence_threshold=spec.confidence_threshold,
         )
     raise ValueError(f"Unsupported detector type: {spec.kind}")

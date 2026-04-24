@@ -76,15 +76,25 @@ python scripts/generate_sample_image_sequence.py
 python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_image_sequence.yaml
 ```
 
+帧目录加外部检测结果模式：
+
+```bash
+python scripts/generate_sample_image_sequence.py
+python scripts/generate_frame_directory_sample.py
+python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_external_detections.yaml
+```
+
 默认配置文件：
 
 - [configs/experiments/minimal_offline.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_offline.yaml)
 - [configs/experiments/minimal_image_sequence.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_image_sequence.yaml)
+- [configs/experiments/minimal_external_detections.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_external_detections.yaml)
 
 默认样例输入：
 
 - [data/samples/minimal_track.jsonl](/home/cr/Codes/TennisBotCV/data/samples/minimal_track.jsonl)
 - `data/samples/image_sequence/` 下的 PPM 图像序列
+- `data/samples/frame_directory/` 下的 `frames/ + frames.jsonl + detections.jsonl`
 
 代码入口：
 

@@ -45,6 +45,36 @@ def load_image_sequence(path: Path) -> list[FrameSample]:
     return samples
 
 
+def load_frame_directory(path: Path) -> list[FrameSample]:
+    metadata_path = path / "frames.jsonl"
+    frames_root = path / "frames"
+    samples: list[FrameSample] = []
+    for line in metadata_path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        samples.append(
+            FrameSample(
+                frame_id=int(payload["frame_id"]),
+                timestamp=float(payload["timestamp"]),
+                ball_x=_optional_float((payload.get("ball") or {}).get("x")),
+                ball_y=_optional_float((payload.get("ball") or {}).get("y")),
+                image_path=str(frames_root / payload["file_name"]),
+            )
+        )
+    return samples
+
+
+def load_detection_map(path: Path) -> dict[int, dict]:
+    detections: dict[int, dict] = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        detections[int(payload["frame_id"])] = payload
+    return detections
+
+
 def load_ppm_pixels(path: Path) -> tuple[int, int, list[tuple[int, int, int]]]:
     with path.open("rb") as handle:
         magic = handle.readline().strip()

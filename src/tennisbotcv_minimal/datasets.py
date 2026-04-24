@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from tennisbotcv_minimal.io_utils import load_image_sequence, load_samples
+from tennisbotcv_minimal.io_utils import load_frame_directory, load_image_sequence, load_samples
 from tennisbotcv_minimal.types import FrameSample
 
 
@@ -35,7 +35,8 @@ class ImageSequenceDataset(FrameDataset):
 
 
 class FrameDirectoryDataset(ImageSequenceDataset):
-    """Alias kept for the future real-data directory format."""
+    def load(self) -> list[FrameSample]:
+        return load_frame_directory(self.path)
 
 
 def build_dataset(spec: DatasetSpec) -> FrameDataset:
