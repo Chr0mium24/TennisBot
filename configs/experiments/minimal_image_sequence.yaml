@@ -1,6 +1,6 @@
 experiment_name: minimal_image_sequence
 input:
-  mode: frame_directory
+  mode: image_sequence
   path: data/samples/image_sequence
 output:
   root_dir: logs/runs

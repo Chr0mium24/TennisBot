@@ -24,6 +24,14 @@ class FrameRenderer:
         if sample.ball_x is not None and sample.ball_y is not None:
             self._draw_point(pixels, int(sample.ball_x), int(sample.ball_y), (240, 210, 60), radius=2)
         if detection is not None:
+            self._draw_box(
+                pixels,
+                int(detection.bbox_x),
+                int(detection.bbox_y),
+                int(detection.bbox_w),
+                int(detection.bbox_h),
+                (255, 180, 0),
+            )
             self._draw_point(pixels, int(detection.x), int(detection.y), (255, 210, 0), radius=5)
         if track is not None:
             self._draw_point(pixels, int(track.x), int(track.y), (0, 180, 255), radius=3)
@@ -39,6 +47,20 @@ class FrameRenderer:
             for xx in range(max(0, x - radius), min(self.width, x + radius + 1)):
                 if (xx - x) ** 2 + (yy - y) ** 2 <= radius ** 2:
                     pixels[yy][xx] = color
+
+    def _draw_box(self, pixels, x: int, y: int, w: int, h: int, color) -> None:
+        if w <= 0 or h <= 0:
+            return
+        x0 = max(0, x)
+        y0 = max(0, y)
+        x1 = min(self.width - 1, x + w - 1)
+        y1 = min(self.height - 1, y + h - 1)
+        for xx in range(x0, x1 + 1):
+            pixels[y0][xx] = color
+            pixels[y1][xx] = color
+        for yy in range(y0, y1 + 1):
+            pixels[yy][x0] = color
+            pixels[yy][x1] = color
 
     def _draw_velocity_hint(self, pixels, x: int, y: int, vx: float, vy: float) -> None:
         target_x = max(0, min(self.width - 1, int(x + vx * 0.02)))

@@ -57,6 +57,12 @@ def summarize_run(
         "mean_track_length": round(_mean_or_zero(track_lengths), 4),
         "avg_latency_ms": round(avg_latency_ms, 4),
         "mean_prediction_error_px": round(_mean_or_zero(prediction_errors), 4),
+        "detection_source": "",
+        "detection_confidence": "",
+        "bbox_x": "",
+        "bbox_y": "",
+        "bbox_w": "",
+        "bbox_h": "",
     }
 
 

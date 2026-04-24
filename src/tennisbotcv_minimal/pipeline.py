@@ -80,6 +80,17 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             "detected": detection is not None,
             "predicted": prediction is not None,
         }
+        if detection is not None:
+            event.update(
+                {
+                    "detection_confidence": round(detection.confidence, 4),
+                    "detection_source": detection.source,
+                    "bbox_x": round(detection.bbox_x, 3),
+                    "bbox_y": round(detection.bbox_y, 3),
+                    "bbox_w": round(detection.bbox_w, 3),
+                    "bbox_h": round(detection.bbox_h, 3),
+                }
+            )
         append_jsonl(output_root / "events.jsonl", event)
 
         metrics_rows.append(
@@ -88,6 +99,12 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "timestamp": sample.timestamp,
                 "detected": int(detection is not None),
                 "num_detections": 0 if detection is None else 1,
+                "detection_source": "" if detection is None else detection.source,
+                "detection_confidence": "" if detection is None else round(detection.confidence, 3),
+                "bbox_x": "" if detection is None else round(detection.bbox_x, 3),
+                "bbox_y": "" if detection is None else round(detection.bbox_y, 3),
+                "bbox_w": "" if detection is None else round(detection.bbox_w, 3),
+                "bbox_h": "" if detection is None else round(detection.bbox_h, 3),
                 "track_id": "" if track is None else track.track_id,
                 "track_confidence": "" if track is None else round(track.confidence, 3),
                 "predict_available": int(prediction is not None),

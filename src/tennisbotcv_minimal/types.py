@@ -18,6 +18,11 @@ class Detection:
     x: float
     y: float
     confidence: float
+    bbox_x: float
+    bbox_y: float
+    bbox_w: float
+    bbox_h: float
+    source: str
 
 
 @dataclass

@@ -35,7 +35,12 @@ def main() -> int:
                 "detection": {
                     "x": ball.get("x"),
                     "y": ball.get("y"),
+                    "bbox_x": float(ball.get("x", 0) - 2),
+                    "bbox_y": float(ball.get("y", 0) - 2),
+                    "bbox_w": 4.0,
+                    "bbox_h": 4.0,
                     "confidence": 0.92,
+                    "source": "sample_external_file",
                 },
             }
         )

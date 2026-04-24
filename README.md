@@ -63,6 +63,8 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 
 `metrics.csv` 中除了逐帧记录，还会追加一行 `record_type=summary` 的汇总指标，方便先做最基础的离线评测。
 
+当前 detection 输出已经统一成更接近真实模型的结构：`bbox + center + confidence + source`。
+
 运行方式：
 
 ```bash

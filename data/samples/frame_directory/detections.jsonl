@@ -1,8 +1,8 @@
-{"frame_id": 0, "timestamp": 0.0, "detection": {"x": 8, "y": 24, "confidence": 0.92}}
-{"frame_id": 1, "timestamp": 0.04, "detection": {"x": 14, "y": 22, "confidence": 0.92}}
-{"frame_id": 2, "timestamp": 0.08, "detection": {"x": 20, "y": 20, "confidence": 0.92}}
-{"frame_id": 3, "timestamp": 0.12, "detection": {"x": 27, "y": 18, "confidence": 0.92}}
-{"frame_id": 4, "timestamp": 0.16, "detection": {"x": 35, "y": 17, "confidence": 0.92}}
-{"frame_id": 5, "timestamp": 0.2, "detection": {"x": 43, "y": 17, "confidence": 0.92}}
-{"frame_id": 6, "timestamp": 0.24, "detection": {"x": 50, "y": 18, "confidence": 0.92}}
-{"frame_id": 7, "timestamp": 0.28, "detection": {"x": 56, "y": 20, "confidence": 0.92}}
+{"frame_id": 0, "timestamp": 0.0, "detection": {"x": 8, "y": 24, "bbox_x": 6.0, "bbox_y": 22.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 1, "timestamp": 0.04, "detection": {"x": 14, "y": 22, "bbox_x": 12.0, "bbox_y": 20.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 2, "timestamp": 0.08, "detection": {"x": 20, "y": 20, "bbox_x": 18.0, "bbox_y": 18.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 3, "timestamp": 0.12, "detection": {"x": 27, "y": 18, "bbox_x": 25.0, "bbox_y": 16.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 4, "timestamp": 0.16, "detection": {"x": 35, "y": 17, "bbox_x": 33.0, "bbox_y": 15.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 5, "timestamp": 0.2, "detection": {"x": 43, "y": 17, "bbox_x": 41.0, "bbox_y": 15.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 6, "timestamp": 0.24, "detection": {"x": 50, "y": 18, "bbox_x": 48.0, "bbox_y": 16.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}
+{"frame_id": 7, "timestamp": 0.28, "detection": {"x": 56, "y": 20, "bbox_x": 54.0, "bbox_y": 18.0, "bbox_w": 4.0, "bbox_h": 4.0, "confidence": 0.92, "source": "sample_external_file"}}

@@ -30,6 +30,11 @@ class GroundTruthBallDetector(BallDetector):
             x=sample.ball_x,
             y=sample.ball_y,
             confidence=confidence,
+            bbox_x=sample.ball_x - 2.0,
+            bbox_y=sample.ball_y - 2.0,
+            bbox_w=4.0,
+            bbox_h=4.0,
+            source="ground_truth",
         )
 
 
@@ -72,6 +77,11 @@ class ColorThresholdBallDetector(BallDetector):
             x=sum(xs) / len(xs),
             y=sum(ys) / len(ys),
             confidence=confidence,
+            bbox_x=float(min(xs)),
+            bbox_y=float(min(ys)),
+            bbox_w=float(max(xs) - min(xs) + 1),
+            bbox_h=float(max(ys) - min(ys) + 1),
+            source="color_threshold",
         )
 
 
@@ -99,6 +109,11 @@ class ExternalDetectionsBallDetector(BallDetector):
             x=float(detection_payload["x"]),
             y=float(detection_payload["y"]),
             confidence=confidence,
+            bbox_x=float(detection_payload.get("bbox_x", detection_payload["x"])),
+            bbox_y=float(detection_payload.get("bbox_y", detection_payload["y"])),
+            bbox_w=float(detection_payload.get("bbox_w", 0.0)),
+            bbox_h=float(detection_payload.get("bbox_h", 0.0)),
+            source=str(detection_payload.get("source", "external_detections")),
         )
 
 
