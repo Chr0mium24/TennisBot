@@ -32,16 +32,28 @@ def main() -> int:
             {
                 "frame_id": payload["frame_id"],
                 "timestamp": payload["timestamp"],
-                "detection": {
-                    "x": ball.get("x"),
-                    "y": ball.get("y"),
-                    "bbox_x": float(ball.get("x", 0) - 2),
-                    "bbox_y": float(ball.get("y", 0) - 2),
-                    "bbox_w": 4.0,
-                    "bbox_h": 4.0,
-                    "confidence": 0.92,
-                    "source": "sample_external_file",
-                },
+                "detections": [
+                    {
+                        "x": ball.get("x"),
+                        "y": ball.get("y"),
+                        "bbox_x": float(ball.get("x", 0) - 2),
+                        "bbox_y": float(ball.get("y", 0) - 2),
+                        "bbox_w": 4.0,
+                        "bbox_h": 4.0,
+                        "confidence": 0.92,
+                        "source": "sample_external_file",
+                    },
+                    {
+                        "x": float((ball.get("x", 0) or 0) + 14),
+                        "y": float(max(2, (ball.get("y", 0) or 0) - 10)),
+                        "bbox_x": float((ball.get("x", 0) or 0) + 12),
+                        "bbox_y": float(max(0, (ball.get("y", 0) or 0) - 12)),
+                        "bbox_w": 5.0,
+                        "bbox_h": 5.0,
+                        "confidence": 0.88,
+                        "source": "sample_distractor",
+                    },
+                ],
             }
         )
 

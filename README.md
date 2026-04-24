@@ -65,6 +65,8 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 
 当前 detection 输出已经统一成更接近真实模型的结构：`bbox + center + confidence + source`。
 
+tracker 现在显式消费“每帧 detection 列表”，最小外部检测样例里也包含了 distractor 候选，用来验证基本的目标选择和轨迹连续性。
+
 运行方式：
 
 ```bash
@@ -112,11 +114,18 @@ python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_exte
 2. 再完成落点预测闭环
 3. 最后完成机器人拦截闭环
 
+## 当前进度
+
+- 文档规划阶段已完成
+- 阶段 1 的最小检测骨架已完成
+- 阶段 2 的最小离线检测加跟踪闭环已完成
+- 当前结果仍然是工程 baseline，下一步重点是换成真实采集帧和真实 detector 输出
+
 ## TODO
 
 1. 完成相机标定并固定机位方案
 2. 采集固定机位测试数据并验证成像条件
-3. 跑通离线最小闭环：检测、跟踪、短时预测、调试视频、基础指标
+3. 用真实采集帧替换当前样例数据并完成阶段 2 实测评估
 4. 明确统一 `ball/state` 和 `ball/prediction` 接口
-5. 在最小闭环稳定后接入 ROS2 planner 与控制链路
-6. 后续再评估双相机协同与更复杂闭环
+5. 进入阶段 3：手动球场标定与平面坐标映射
+6. 在阶段 3/4 稳定后接入 ROS2 planner 与控制链路

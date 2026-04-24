@@ -19,6 +19,9 @@ def summarize_run(
     track_lengths: list[int] = []
     current_track_length = 0
     prediction_errors: list[float] = []
+    tracked_gt_frames = 0
+    prev_track_id: int | None = None
+    id_switches = 0
 
     for sample, frame_detections, track, prediction in zip(samples, detections, tracks, predictions):
         has_gt = sample.ball_x is not None and sample.ball_y is not None
@@ -36,9 +39,18 @@ def summarize_run(
 
         if track is not None and track.lost_count == 0:
             current_track_length += 1
+            if has_gt:
+                tracked_gt_frames += 1
+                if prev_track_id is not None and track.track_id != prev_track_id:
+                    id_switches += 1
+                prev_track_id = track.track_id
         elif current_track_length > 0:
             track_lengths.append(current_track_length)
             current_track_length = 0
+            if has_gt:
+                prev_track_id = None
+        elif has_gt:
+            prev_track_id = None
 
         if prediction is not None:
             target_sample = _find_sample_by_frame_id(samples, prediction.future_frame_id)
@@ -59,6 +71,8 @@ def summarize_run(
         "detection_rate": round(_safe_div(detected_frames, gt_frames or total_frames), 4),
         "mean_detection_error_px": round(_mean_or_zero(detection_errors), 4),
         "mean_track_length": round(_mean_or_zero(track_lengths), 4),
+        "track_continuity": round(_safe_div(tracked_gt_frames, gt_frames or total_frames), 4),
+        "id_switches": id_switches,
         "avg_latency_ms": round(avg_latency_ms, 4),
         "mean_prediction_error_px": round(_mean_or_zero(prediction_errors), 4),
         "detection_source": "",

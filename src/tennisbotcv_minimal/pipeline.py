@@ -109,6 +109,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "bbox_h": "" if primary_detection is None else round(primary_detection.bbox_h, 3),
                 "track_id": "" if track is None else track.track_id,
                 "track_confidence": "" if track is None else round(track.confidence, 3),
+                "track_lost_count": "" if track is None else track.lost_count,
                 "predict_available": int(prediction is not None),
                 "latency_ms": round(latency_ms, 3),
                 "landing_x": "" if prediction is None else round(prediction.x, 3),
