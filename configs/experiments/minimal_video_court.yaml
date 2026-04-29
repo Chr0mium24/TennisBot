@@ -1,0 +1,36 @@
+experiment_name: minimal_video_court
+input:
+  mode: video_file
+  path: data/samples/sample_video.mp4
+  fps: 25.0
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    type: color_threshold
+    confidence_threshold: 0.2
+    ball_rgb_threshold:
+      red_min: 220
+      green_min: 180
+      blue_max: 120
+  tracker:
+    max_match_distance_px: 20
+  predictor:
+    horizon_frames: 2
+render:
+  width: 64
+  height: 36
+  save_debug_frames: false
+  save_debug_video: true
+court:
+  enabled: true
+  pixel_points:
+    - [0, 0]
+    - [63, 0]
+    - [0, 35]
+    - [63, 35]
+  world_points:
+    - [0, 0]
+    - [10.97, 0]
+    - [0, 23.77]
+    - [10.97, 23.77]

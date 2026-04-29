@@ -4,6 +4,7 @@ from dataclasses import asdict
 from pathlib import Path
 import time
 
+from tennisbotcv_minimal.court_calib import CalibratorSpec, CourtCalibrator
 from tennisbotcv_minimal.datasets import DatasetSpec, build_dataset
 from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
@@ -62,6 +63,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             int(config["render"]["height"]),
         )
 
+    calibrator = _build_calibrator(config)
+
     metrics_rows: list[dict] = []
     detections: list = []
     tracks: list = []
@@ -75,6 +78,10 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         track = tracker.update(frame_detections)
         state = estimator.update(track)
         prediction = predictor.predict(state)
+        wx: float | None = None
+        wy: float | None = None
+        if calibrator is not None and track is not None:
+            wx, wy = calibrator.pixel_to_world(track.x, track.y)
         detections.append(frame_detections)
         tracks.append(track)
         predictions.append(prediction)
@@ -128,6 +135,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "landing_x": "" if prediction is None else round(prediction.x, 3),
                 "landing_y": "" if prediction is None else round(prediction.y, 3),
                 "time_to_landing": "" if prediction is None else round(prediction.future_frame_id - sample.frame_id, 3),
+                "world_x": "" if wx is None else round(wx, 3),
+                "world_y": "" if wy is None else round(wy, 3),
             }
         )
 
@@ -161,6 +170,10 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         )
 
         if state is not None:
+            state_event = dict(asdict(state))
+            if wx is not None:
+                state_event["world_x"] = round(wx, 3)
+                state_event["world_y"] = round(wy, 3)
             append_jsonl(
                 output_root / "events.jsonl",
                 {
@@ -174,7 +187,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                     "camera_id": "offline_sample",
                     "latency_ms": round(latency_ms, 3),
                     "msg": "ball state updated",
-                    **asdict(state),
+                    **state_event,
                 },
             )
 
@@ -233,3 +246,24 @@ def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
         green_min=int(rgb_threshold["green_min"]),
         blue_max=int(rgb_threshold["blue_max"]),
     )
+
+
+def _build_calibrator(config: dict) -> CourtCalibrator | None:
+    court_config = config.get("court")
+    if not court_config or not court_config.get("enabled"):
+        return None
+
+    pixel_raw = court_config.get("pixel_points", [])
+    world_raw = court_config.get("world_points", [])
+    if len(pixel_raw) < 4 or len(world_raw) < 4:
+        return None
+
+    pixel_points = [_parse_bracket_pair(p) for p in pixel_raw]
+    world_points = [_parse_bracket_pair(p) for p in world_raw]
+    return CourtCalibrator(CalibratorSpec(pixel_points=pixel_points, world_points=world_points))
+
+
+def _parse_bracket_pair(raw) -> tuple[float, float]:
+    s = str(raw).strip("[]() ")
+    parts = s.split(",")
+    return float(parts[0].strip()), float(parts[1].strip())
