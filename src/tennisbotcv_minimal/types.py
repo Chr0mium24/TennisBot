@@ -1,5 +1,7 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Optional
+
+import numpy as np
 
 
 @dataclass
@@ -9,6 +11,7 @@ class FrameSample:
     ball_x: Optional[float]
     ball_y: Optional[float]
     image_path: Optional[str] = None
+    pixels: Optional[np.ndarray] = field(default=None, repr=False)
 
 
 @dataclass

@@ -3,6 +3,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
+
 from tennisbotcv_minimal.io_utils import load_detection_map, load_ppm_pixels
 from tennisbotcv_minimal.types import Detection, FrameSample
 
@@ -54,9 +56,47 @@ class ColorThresholdBallDetector(BallDetector):
         self.blue_max = blue_max
 
     def detect_all(self, sample: FrameSample) -> list[Detection]:
+        if sample.pixels is not None:
+            return self._detect_from_ndarray(sample)
         if not sample.image_path:
             return []
+        return self._detect_from_ppm(sample)
 
+    def _detect_from_ndarray(self, sample: FrameSample) -> list[Detection]:
+        bgr = sample.pixels
+        height, width = bgr.shape[:2]
+        blue = bgr[:, :, 0].astype(np.int32)
+        green = bgr[:, :, 1].astype(np.int32)
+        red = bgr[:, :, 2].astype(np.int32)
+
+        mask = (red >= self.red_min) & (green >= self.green_min) & (blue <= self.blue_max)
+        ys, xs_arr = np.where(mask)
+        ys = ys.tolist()
+        xs_arr = xs_arr.tolist()
+
+        if not xs_arr:
+            return []
+
+        confidence = min(1.0, len(xs_arr) / 25.0)
+        if confidence < self.confidence_threshold:
+            return []
+
+        return [
+            Detection(
+                frame_id=sample.frame_id,
+                timestamp=sample.timestamp,
+                x=sum(xs_arr) / len(xs_arr),
+                y=sum(ys) / len(ys),
+                confidence=confidence,
+                bbox_x=float(min(xs_arr)),
+                bbox_y=float(min(ys)),
+                bbox_w=float(max(xs_arr) - min(xs_arr) + 1),
+                bbox_h=float(max(ys) - min(ys) + 1),
+                source="color_threshold",
+            )
+        ]
+
+    def _detect_from_ppm(self, sample: FrameSample) -> list[Detection]:
         width, _height, pixels = load_ppm_pixels(Path(sample.image_path))
         xs: list[int] = []
         ys: list[int] = []

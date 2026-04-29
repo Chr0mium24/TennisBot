@@ -9,7 +9,7 @@ from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
 from tennisbotcv_minimal.predictor import LinearPredictor
-from tennisbotcv_minimal.render import FrameRenderer
+from tennisbotcv_minimal.render import FrameRenderer, VideoRenderer
 from tennisbotcv_minimal.state_estimator import StateEstimator
 from tennisbotcv_minimal.tracker import SimpleBallTracker
 
@@ -40,6 +40,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
         DatasetSpec(
             mode=input_mode,
             path=repo_root / str(config["input"]["path"]),
+            fps=float(config["input"].get("fps", 0)) or None,
         )
     )
     samples = dataset.load()
@@ -48,6 +49,18 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     estimator = StateEstimator()
     predictor = LinearPredictor(int(config["pipeline"]["predictor"]["horizon_frames"]))
     renderer = FrameRenderer(int(config["render"]["width"]), int(config["render"]["height"]))
+    video_path: Path | None = None
+    video_renderer: VideoRenderer | None = None
+    save_video = bool(config["render"].get("save_debug_video", False))
+    if input_mode == "video_file" and save_video:
+        fps = float(config["input"].get("fps", 25.0) or 25.0)
+        video_path = output_root / "debug_video.mp4"
+        video_renderer = VideoRenderer(
+            video_path,
+            fps,
+            int(config["render"]["width"]),
+            int(config["render"]["height"]),
+        )
 
     metrics_rows: list[dict] = []
     detections: list = []
@@ -128,6 +141,16 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 prediction,
             )
 
+        if video_renderer is not None and sample.pixels is not None:
+            video_renderer.render(
+                sample.pixels,
+                sample,
+                primary_detection,
+                track,
+                state,
+                prediction,
+            )
+
         logger.info(
             "frame=%s detected=%s track=%s predicted=%s latency_ms=%.3f",
             sample.frame_id,
@@ -175,6 +198,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             **summary_row,
         },
     )
+    if video_renderer is not None:
+        video_renderer.release()
     logger.info("completed frames=%s total_time_s=%.3f", len(samples), total_time)
     return output_root
 

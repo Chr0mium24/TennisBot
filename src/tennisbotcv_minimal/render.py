@@ -2,6 +2,9 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import cv2
+import numpy as np
+
 from tennisbotcv_minimal.types import BallState, Detection, FrameSample, Prediction, Track
 
 
@@ -77,3 +80,80 @@ class FrameRenderer:
             for row in pixels:
                 for red, green, blue in row:
                     handle.write(bytes((red, green, blue)))
+
+
+class VideoRenderer:
+    def __init__(self, output_path: Path, fps: float, width: int, height: int) -> None:
+        self.writer = cv2.VideoWriter(
+            str(output_path),
+            cv2.VideoWriter_fourcc(*"mp4v"),
+            fps,
+            (width, height),
+        )
+        self.width = width
+        self.height = height
+        self.track_history: list[tuple[int, int]] = []
+
+    def render(
+        self,
+        frame: np.ndarray,
+        sample: FrameSample,
+        detection: Detection | None,
+        track: Track | None,
+        state: BallState | None,
+        prediction: Prediction | None,
+    ) -> None:
+        overlay = frame.copy()
+        h, w = overlay.shape[:2]
+        scale_x = w / max(self.width, 1)
+        scale_y = h / max(self.height, 1)
+
+        if detection is not None:
+            dx = int(detection.x * scale_x)
+            dy = int(detection.y * scale_y)
+            cv2.circle(overlay, (dx, dy), max(3, int(5 * scale_x)), (0, 215, 255), -1)
+            bx = int(detection.bbox_x * scale_x)
+            by = int(detection.bbox_y * scale_y)
+            bw = int(detection.bbox_w * scale_x)
+            bh = int(detection.bbox_h * scale_y)
+            cv2.rectangle(overlay, (bx, by), (bx + bw, by + bh), (0, 180, 255), 1)
+
+        if track is not None:
+            tx = int(track.x * scale_x)
+            ty = int(track.y * scale_y)
+            self.track_history.append((tx, ty))
+            if len(self.track_history) > 50:
+                self.track_history.pop(0)
+            for i in range(1, len(self.track_history)):
+                cv2.line(overlay, self.track_history[i - 1], self.track_history[i], (0, 180, 255), 1)
+            cv2.circle(overlay, (tx, ty), 3, (0, 180, 255), -1)
+
+        if state is not None:
+            sx = int(state.x * scale_x)
+            sy = int(state.y * scale_y)
+            ex = int(sx + state.vx * 0.02 * scale_x)
+            ey = int(sy + state.vy * 0.02 * scale_y)
+            cv2.arrowedLine(overlay, (sx, sy), (ex, ey), (120, 255, 120), 1, tipLength=0.3)
+
+        if prediction is not None:
+            px = int(prediction.x * scale_x)
+            py = int(prediction.y * scale_y)
+            cv2.circle(overlay, (px, py), max(2, int(4 * scale_x)), (80, 80, 255), -1)
+
+        cv2.putText(
+            overlay,
+            f"frame={sample.frame_id} t={sample.timestamp:.3f}s",
+            (4, max(10, h - 6)),
+            cv2.FONT_HERSHEY_PLAIN,
+            1.0,
+            (220, 220, 220),
+            1,
+        )
+
+        cv2.addWeighted(overlay, 0.85, frame, 0.15, 0, dst=frame)
+        frame[:] = overlay[:]
+
+        self.writer.write(frame)
+
+    def release(self) -> None:
+        self.writer.release()
