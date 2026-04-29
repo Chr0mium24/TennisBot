@@ -139,6 +139,20 @@ class VideoRenderer:
             px = int(prediction.x * scale_x)
             py = int(prediction.y * scale_y)
             cv2.circle(overlay, (px, py), max(2, int(4 * scale_x)), (80, 80, 255), -1)
+            if prediction.trajectory_points is not None:
+                pts = [
+                    (int(x * scale_x), int(y * scale_y))
+                    for x, y in prediction.trajectory_points
+                ]
+                for i in range(1, len(pts)):
+                    cv2.line(overlay, pts[i - 1], pts[i], (80, 200, 255), 1)
+            if prediction.landing_x is not None and prediction.landing_y is not None:
+                lx = int(prediction.landing_x * scale_x)
+                ly = int(prediction.landing_y * scale_y)
+                cv2.drawMarker(
+                    overlay, (lx, ly), (80, 80, 255),
+                    cv2.MARKER_CROSS, max(4, int(6 * scale_x)), 1,
+                )
 
         cv2.putText(
             overlay,

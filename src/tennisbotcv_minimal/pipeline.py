@@ -9,9 +9,9 @@ from tennisbotcv_minimal.datasets import DatasetSpec, build_dataset
 from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
-from tennisbotcv_minimal.predictor import LinearPredictor
+from tennisbotcv_minimal.predictor import LinearPredictor, ProjectilePredictor
 from tennisbotcv_minimal.render import FrameRenderer, VideoRenderer
-from tennisbotcv_minimal.state_estimator import StateEstimator
+from tennisbotcv_minimal.state_estimator import KalmanStateEstimator, StateEstimator
 from tennisbotcv_minimal.tracker import SimpleBallTracker
 
 
@@ -47,8 +47,9 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     samples = dataset.load()
     detector = build_detector(_build_detector_spec(config, input_mode))
     tracker = SimpleBallTracker(float(config["pipeline"]["tracker"]["max_match_distance_px"]))
-    estimator = StateEstimator()
-    predictor = LinearPredictor(int(config["pipeline"]["predictor"]["horizon_frames"]))
+    estimator = _build_estimator(config)
+    predictor = _build_predictor(config)
+    calibrator = _build_calibrator(config)
     renderer = FrameRenderer(int(config["render"]["width"]), int(config["render"]["height"]))
     video_path: Path | None = None
     video_renderer: VideoRenderer | None = None
@@ -62,8 +63,6 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
             int(config["render"]["width"]),
             int(config["render"]["height"]),
         )
-
-    calibrator = _build_calibrator(config)
 
     metrics_rows: list[dict] = []
     detections: list = []
@@ -137,6 +136,9 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "time_to_landing": "" if prediction is None else round(prediction.future_frame_id - sample.frame_id, 3),
                 "world_x": "" if wx is None else round(wx, 3),
                 "world_y": "" if wy is None else round(wy, 3),
+                "pred_landing_x": "" if (prediction is None or prediction.landing_x is None) else round(prediction.landing_x, 3),
+                "pred_landing_y": "" if (prediction is None or prediction.landing_y is None) else round(prediction.landing_y, 3),
+                "pred_time_to_landing": "" if (prediction is None or prediction.time_to_landing is None) else round(prediction.time_to_landing, 3),
             }
         )
 
@@ -267,3 +269,23 @@ def _parse_bracket_pair(raw) -> tuple[float, float]:
     s = str(raw).strip("[]() ")
     parts = s.split(",")
     return float(parts[0].strip()), float(parts[1].strip())
+
+
+def _build_estimator(config: dict):
+    estimator_type = str(config["pipeline"].get("estimator", {}).get("type", "")).strip()
+    if estimator_type == "kalman":
+        process_noise = float(config["pipeline"]["estimator"].get("process_noise", 1.0))
+        measurement_noise = float(config["pipeline"]["estimator"].get("measurement_noise", 0.5))
+        return KalmanStateEstimator(process_noise=process_noise, measurement_noise=measurement_noise)
+    return StateEstimator()
+
+
+def _build_predictor(config: dict):
+    predictor_type = str(config["pipeline"].get("predictor", {}).get("type", "")).strip()
+    horizon = int(config["pipeline"]["predictor"]["horizon_frames"])
+    if predictor_type == "projectile":
+        gravity = float(config["pipeline"]["predictor"].get("gravity", 9.81))
+        y_ground_raw = config["pipeline"]["predictor"].get("y_ground")
+        y_ground = float(y_ground_raw) if y_ground_raw is not None and y_ground_raw != "" else None
+        return ProjectilePredictor(horizon_frames=horizon, gravity=gravity, y_ground=y_ground)
+    return LinearPredictor(horizon_frames=horizon)

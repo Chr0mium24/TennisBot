@@ -65,3 +65,7 @@ class Prediction:
     y: float
     confidence: float
     model_type: str
+    landing_x: Optional[float] = None
+    landing_y: Optional[float] = None
+    time_to_landing: Optional[float] = None
+    trajectory_points: Optional[list[tuple[float, float]]] = None
