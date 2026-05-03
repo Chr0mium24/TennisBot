@@ -90,7 +90,9 @@ class CourtDetector:
             approx = cv2.approxPolyDP(largest, frac * perim, True)
             n = len(approx)
             if n == 4:
-                return self._order_corners(approx.reshape(4, 2).astype(np.float32), h, w)
+                corners = self._order_corners(approx.reshape(4, 2).astype(np.float32), h, w)
+                if corners and not _corners_on_image_edge(corners, w, h):
+                    return corners
             if 4 < n <= 12 and best is None:
                 best = approx.reshape(-1, 2).astype(np.float64)
 
@@ -101,7 +103,10 @@ class CourtDetector:
         pts = self._cull_to_4(best, h, w)
         if pts is None or len(pts) != 4:
             return None
-        return self._order_corners(pts.astype(np.float32), h, w)
+        corners = self._order_corners(pts.astype(np.float32), h, w)
+        if corners and _corners_on_image_edge(corners, w, h):
+            return None
+        return corners
 
     @staticmethod
     def _cull_to_4(pts: np.ndarray, h: int, w: int) -> np.ndarray | None:
@@ -252,6 +257,21 @@ def _x_at_y(rho: float, theta: float, y: float) -> float:
     if abs(sin_t) < 1e-9:
         return float("inf")
     return (rho - y * sin_t) / cos_t
+
+
+def _corners_on_image_edge(
+    corners: list[tuple[float, float]], w: int, h: int, margin: int = 5
+) -> bool:
+    """True if 2+ corners are within `margin` pixels of any image edge."""
+    xs = [c[0] for c in corners]
+    ys = [c[1] for c in corners]
+    near = (
+        sum(1 for x in xs if x < margin)
+        + sum(1 for x in xs if x > w - margin)
+        + sum(1 for y in ys if y < margin)
+        + sum(1 for y in ys if y > h - margin)
+    )
+    return near >= 2
 
 
 # ── public API ─────────────────────────────────────────────────────────
