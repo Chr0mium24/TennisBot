@@ -81,7 +81,18 @@ def _build_config_dict(video_path: str,
                        width: int,
                        height: int,
                        g_pix: float,
-                       y_ground_px: float) -> dict:
+                       y_ground_px: float,
+                       auto_detect: bool = False) -> dict:
+    court_section: dict = {
+        "enabled": True,
+        "auto_detect": auto_detect,
+        "world_points": [[round(w[0], 1), round(w[1], 1)] for w in world_corners],
+    }
+    if not auto_detect:
+        court_section["pixel_points"] = [
+            [round(p[0], 1), round(p[1], 1)] for p in pixel_corners
+        ]
+
     return {
         "experiment_name": "batch_eval",
         "input": {"mode": "video_file", "path": video_path, "fps": fps},
@@ -107,11 +118,7 @@ def _build_config_dict(video_path: str,
             "save_debug_frames": False,
             "save_debug_video": False,
         },
-        "court": {
-            "enabled": True,
-            "pixel_points": [[round(p[0], 1), round(p[1], 1)] for p in pixel_corners],
-            "world_points": [[round(w[0], 1), round(w[1], 1)] for w in world_corners],
-        },
+        "court": court_section,
     }
 
 
@@ -212,7 +219,7 @@ def main() -> int:
 
             config = _build_config_dict(
                 str(video_path), pixel_corners, world_corners,
-                fps, width, height, g_pix, y_ground_px,
+                fps, width, height, g_pix, y_ground_px, auto_detect=True,
             )
 
             run_dir = run_pipeline_minimal(config, REPO_ROOT)

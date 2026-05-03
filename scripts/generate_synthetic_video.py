@@ -197,15 +197,32 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
     return img
 
 
-def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg: BallConfig, fps: float = 30.0) -> dict:
-    cam = CameraProjection(cam_cfg)
+def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg: BallConfig, fps: float = 30.0, lookat_velocity: tuple[float, float, float] | None = None) -> dict:
     traj, t_land, landing_3d = generate_trajectory(ball_cfg, fps)
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(str(output_path), fourcc, fps, (cam_cfg.width, cam_cfg.height))
 
+    # First camera used for GT corners
+    cam_first = CameraProjection(cam_cfg)
+
     traj_history: list[tuple[float, float, float]] = []
-    for _, bx, by, bz in traj:
+    current_lookat = list(cam_cfg.lookat)
+    for frame_idx, (_, bx, by, bz) in enumerate(traj):
+        if lookat_velocity is not None:
+            dt = frame_idx / fps
+            current_lookat = [
+                cam_cfg.lookat[0] + lookat_velocity[0] * dt,
+                cam_cfg.lookat[1] + lookat_velocity[1] * dt,
+                cam_cfg.lookat[2] + lookat_velocity[2] * dt,
+            ]
+            cam = CameraProjection(CameraConfig(
+                pos=cam_cfg.pos, lookat=tuple(current_lookat),
+                fov_deg=cam_cfg.fov_deg, width=cam_cfg.width, height=cam_cfg.height,
+            ))
+        else:
+            cam = cam_first
+
         ball = (bx, by, bz)
         traj_history.append(ball)
         frame = render_frame(cam, ball, traj_history)
@@ -222,7 +239,7 @@ def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg:
     ]
     pixel_corners = []
     for wx, wy in world_corners:
-        pt = cam.project((wx, wy, 0.0))
+        pt = cam_first.project((wx, wy, 0.0))
         if pt:
             pixel_corners.append([round(pt[0], 1), round(pt[1], 1)])
         else:

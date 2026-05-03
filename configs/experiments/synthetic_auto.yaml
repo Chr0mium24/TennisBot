@@ -1,0 +1,44 @@
+experiment_name: synthetic_auto
+input:
+  mode: video_file
+  path: data/samples/synthetic.mp4
+  fps: 30.0
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    type: color_threshold
+    confidence_threshold: 0.2
+    ball_rgb_threshold:
+      red_min: 220
+      green_min: 180
+      blue_max: 120
+  tracker:
+    max_match_distance_px: 50
+  estimator:
+    type: kalman
+    process_noise: 1.0
+    measurement_noise: 0.5
+  predictor:
+    type: projectile
+    horizon_frames: 5
+    gravity: 237.0
+    y_ground: 262.0
+render:
+  width: 640
+  height: 480
+  save_debug_frames: false
+  save_debug_video: true
+court:
+  enabled: true
+  auto_detect: true
+  pixel_points:
+    - [0, 0]
+    - [639, 0]
+    - [639, 479]
+    - [0, 479]
+  world_points:
+    - [0, 0]
+    - [8.23, 0]
+    - [8.23, 23.77]
+    - [0, 23.77]
