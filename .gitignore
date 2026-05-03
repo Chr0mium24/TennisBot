@@ -4,3 +4,5 @@ __pycache__/
 *.pyc
 .codex
 references/TennisProject/
+*.mp4
+*.gt.json
