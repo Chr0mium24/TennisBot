@@ -262,16 +262,20 @@ def _x_at_y(rho: float, theta: float, y: float) -> float:
 def _corners_on_image_edge(
     corners: list[tuple[float, float]], w: int, h: int, margin: int = 5
 ) -> bool:
-    """True if 2+ corners are within `margin` pixels of any image edge."""
+    """True when 2+ corners lie on the *same* image edge — indicating the
+    court contour follows the image boundary rather than a court line.
+
+    A corner legitimately touching one edge (e.g. near-right at x≈w) is
+    fine; the problem is when two corners are on the same edge, meaning
+    the green-mask boundary IS the image border.
+    """
     xs = [c[0] for c in corners]
     ys = [c[1] for c in corners]
-    near = (
-        sum(1 for x in xs if x < margin)
-        + sum(1 for x in xs if x > w - margin)
-        + sum(1 for y in ys if y < margin)
-        + sum(1 for y in ys if y > h - margin)
-    )
-    return near >= 2
+    left_near = sum(1 for x in xs if x < margin)
+    right_near = sum(1 for x in xs if x > w - margin)
+    top_near = sum(1 for y in ys if y < margin)
+    bottom_near = sum(1 for y in ys if y > h - margin)
+    return left_near >= 2 or right_near >= 2 or top_near >= 2 or bottom_near >= 2
 
 
 # ── public API ─────────────────────────────────────────────────────────
