@@ -6,6 +6,7 @@ import time
 
 from tennisbotcv_minimal.court_calib import CalibratorSpec, CourtCalibrator
 from tennisbotcv_minimal.court_detector import detect_court_corners
+from tennisbotcv_minimal.vp_calib import find_homography_from_lines
 from tennisbotcv_minimal.datasets import DatasetSpec, build_dataset
 from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
@@ -78,6 +79,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     for sample in samples:
         if auto_calibrate and not auto_calibrated and sample.pixels is not None:
             corners = detect_court_corners(sample.pixels)
+            if corners is None:
+                corners = find_homography_from_lines(sample.pixels)
             if corners is not None:
                 calibrator = _build_calibrator(config, auto_corners=corners)
             auto_calibrated = True
