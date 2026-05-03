@@ -89,10 +89,7 @@ class ProjectilePredictor:
         )
 
     def _will_land(self, y0: float, vy: float, g: float, y_ground: float) -> bool:
-        if g >= 0:
-            return vy > 0 and y0 > y_ground
-        discriminant = vy * vy - 2 * g * (y0 - y_ground)
-        return discriminant >= 0
+        return self._solve_landing_time(y0, vy, g, y_ground) is not None
 
     def _solve_landing_time(self, y0: float, vy: float, g: float, y_ground: float) -> float | None:
         if abs(g) < 1e-9:

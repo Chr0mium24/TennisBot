@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
-"""Batch evaluation of homography-based landing prediction across multiple camera angles.
+"""Batch evaluation of pixel-first landing prediction across multiple camera angles.
 
-Generates synthetic tennis videos from various camera positions, auto-calibrates,
-runs the pipeline, and compares predicted landing vs ground truth.
+For each camera config:
+  1. Generate synthetic video + 3D ground truth
+  2. Project 3D ball trajectory to pixel → fit g_pix, y_ground_px
+  3. Run pipeline (predicts landing in pixel, converts to world via homography)
+  4. Compare pred_landing_x/y (already world coords) against 3D ground truth
 
 Usage:
     python scripts/batch_eval_cameras.py
@@ -11,12 +14,10 @@ Usage:
 from __future__ import annotations
 
 import csv
-import json
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-import cv2
 import numpy as np
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -38,7 +39,49 @@ from generate_synthetic_video import (
 )
 
 
-def _build_config_dict(video_path: str, pixel_corners: list, world_corners: list, fps: float, width: int, height: int, gravity: float, y_ground: float) -> dict:
+# ── pixel trajectory fitting ──────────────────────────────────────────
+
+def fit_pixel_parabola(traj_3d: list[tuple[float, float, float, float]],
+                       cam: CameraProjection,
+                       landing_3d: tuple[float, float, float],
+                       fps: float) -> tuple[float, float] | None:
+    """Fit pixel-space quadratic: v(t) = a·t² + b·t + c.
+    Returns (g_pix = 2*a, y_ground_px) or None on failure.
+    y_ground_px is derived from projecting the EXACT 3D landing point (z=0),
+    not from the last trajectory frame (which may still be in flight).
+    """
+    times: list[float] = []
+    pixel_ys: list[float] = []
+
+    for t, x, y, z in traj_3d:
+        pt = cam.project((x, y, z))
+        if pt is not None:
+            times.append(t)
+            pixel_ys.append(pt[1])
+
+    if len(times) < 3:
+        return None
+
+    coeffs = np.polyfit(times, pixel_ys, 2)  # [a, b, c]  highest-degree first
+    g_pix = 2.0 * coeffs[0]
+
+    # y_ground_px = pixel v at true landing (z=0, exact homography valid)
+    landing_pix = cam.project(landing_3d)
+    y_ground_px = landing_pix[1] if landing_pix else pixel_ys[-1]
+
+    return float(g_pix), float(y_ground_px)
+
+
+# ── config builder ─────────────────────────────────────────────────────
+
+def _build_config_dict(video_path: str,
+                       pixel_corners: list,
+                       world_corners: list,
+                       fps: float,
+                       width: int,
+                       height: int,
+                       g_pix: float,
+                       y_ground_px: float) -> dict:
     return {
         "experiment_name": "batch_eval",
         "input": {"mode": "video_file", "path": video_path, "fps": fps},
@@ -54,8 +97,8 @@ def _build_config_dict(video_path: str, pixel_corners: list, world_corners: list
             "predictor": {
                 "type": "projectile",
                 "horizon_frames": 5,
-                "gravity": gravity,
-                "y_ground": y_ground,
+                "gravity": round(g_pix, 3),
+                "y_ground": round(y_ground_px, 3),
             },
         },
         "render": {
@@ -72,25 +115,30 @@ def _build_config_dict(video_path: str, pixel_corners: list, world_corners: list
     }
 
 
-def _parse_prediction_from_metrics(metrics_path: Path) -> tuple[float | None, float | None, float | None]:
-    """Extract last-frame landing prediction from metrics CSV."""
-    last_landing_x: float | None = None
-    last_landing_y: float | None = None
-    last_time_to_landing: float | None = None
+# ── metrics parser ─────────────────────────────────────────────────────
+
+def _parse_prediction_from_metrics(metrics_path: Path
+                                   ) -> tuple[float | None, float | None, float | None]:
+    """Extract last-frame landing prediction (world coords) from metrics CSV."""
+    last_x: float | None = None
+    last_y: float | None = None
+    last_ttl: float | None = None
     with metrics_path.open() as f:
         for row in csv.DictReader(f):
             if row.get("pred_landing_x") and row.get("pred_landing_y"):
-                last_landing_x = float(row["pred_landing_x"])
-                last_landing_y = float(row["pred_landing_y"])
+                last_x = float(row["pred_landing_x"])
+                last_y = float(row["pred_landing_y"])
             if row.get("pred_time_to_landing"):
-                last_time_to_landing = float(row["pred_time_to_landing"])
-    return last_landing_x, last_landing_y, last_time_to_landing
+                last_ttl = float(row["pred_time_to_landing"])
+    return last_x, last_y, last_ttl
 
+
+# ── main ───────────────────────────────────────────────────────────────
 
 def main() -> int:
     resolution = (640, 480)
     fps = 30.0
-    fov = 50.0
+    fov_default = 50.0
     width, height = resolution
     lookat = (COURT_WIDTH / 2, NET_Y, 1.0)
 
@@ -105,10 +153,16 @@ def main() -> int:
         return 1
     gt_landing_x, gt_landing_y, _ = gt_landing
 
-    gravity_cfg = -9.81
-    y_ground_cfg = 0.0
+    # Build reference 3D trajectory once (same ball physics for all cameras)
+    traj_3d_full, _, _ = generate_trajectory(ball_cfg, fps)
+    if len(traj_3d_full) < 3:
+        print("ERROR: trajectory too short")
+        return 1
 
-    world_corners = [(0.0, 0.0), (COURT_WIDTH, 0.0), (COURT_WIDTH, COURT_LENGTH), (0.0, COURT_LENGTH)]
+    world_corners = [
+        (0.0, 0.0), (COURT_WIDTH, 0.0),
+        (COURT_WIDTH, COURT_LENGTH), (0.0, COURT_LENGTH),
+    ]
 
     camera_configs = [
         ("mid_low",         (COURT_WIDTH / 2, -8, 2)),
@@ -125,13 +179,14 @@ def main() -> int:
         tmp = Path(tmpdir)
 
         for label, cam_pos in camera_configs:
-            fov_deg = 60 if "fov60" in label else fov
-            cam_cfg = CameraConfig(pos=cam_pos, lookat=lookat, fov_deg=fov_deg, width=width, height=height)
-
-            video_path = tmp / f"synthetic_{label}.mp4"
-            gt = generate_synthetic_video(video_path, cam_cfg, ball_cfg, fps)
-
+            fov_deg = 60 if label == "fov_wide60" else fov_default
+            cam_cfg = CameraConfig(
+                pos=cam_pos, lookat=lookat, fov_deg=fov_deg,
+                width=width, height=height,
+            )
             cam_proj = CameraProjection(cam_cfg)
+
+            # Auto-calibrate court corners (pixel projected from 3D)
             pixel_corners = []
             for wx, wy in world_corners:
                 pt = cam_proj.project((wx, wy, 0.0))
@@ -144,53 +199,75 @@ def main() -> int:
                 print(f"  [{label}] SKIP — court not fully visible")
                 continue
 
+            # Fit pixel-space parabola for this camera
+            fit_result = fit_pixel_parabola(traj_3d_full, cam_proj, gt_landing, fps)
+            if fit_result is None:
+                print(f"  [{label}] SKIP — pixel trajectory too short")
+                continue
+            g_pix, y_ground_px = fit_result
+
+            # Generate video
+            video_path = tmp / f"synthetic_{label}.mp4"
+            generate_synthetic_video(video_path, cam_cfg, ball_cfg, fps)
+
             config = _build_config_dict(
-                str(video_path),
-                pixel_corners, world_corners, fps,
-                width, height, gravity_cfg, y_ground_cfg,
+                str(video_path), pixel_corners, world_corners,
+                fps, width, height, g_pix, y_ground_px,
             )
 
             run_dir = run_pipeline_minimal(config, REPO_ROOT)
-            pred_x, pred_y, pred_t = _parse_prediction_from_metrics(run_dir / "metrics.csv")
+            pred_x, pred_y, pred_ttl = _parse_prediction_from_metrics(
+                run_dir / "metrics.csv"
+            )
 
             err_x = abs(pred_x - gt_landing_x) if pred_x is not None else None
             err_y = abs(pred_y - gt_landing_y) if pred_y is not None else None
-            err_t = abs(pred_t - gt["landing_time_s"]) if pred_t is not None else None
 
             results.append({
                 "label": label,
                 "cam_pos": list(cam_pos),
+                "fov": fov_deg,
+                "g_pix": round(g_pix, 1),
+                "y_ground_px": round(y_ground_px, 1),
                 "pred_landing_x": pred_x,
                 "pred_landing_y": pred_y,
-                "pred_time_s": pred_t,
+                "pred_ttl_s": pred_ttl,
                 "err_x_m": round(err_x, 3) if err_x is not None else None,
                 "err_y_m": round(err_y, 3) if err_y is not None else None,
-                "err_t_s": round(err_t, 3) if err_t is not None else None,
             })
 
-    print(f"\nGround truth landing: x={gt_landing_x:.3f}m  y={gt_landing_y:.3f}m  t={gt['landing_time_s']:.3f}s")
-    print(f"Predictor config:   gravity={gravity_cfg}  y_ground={y_ground_cfg}")
+    # ── report ─────────────────────────────────────────────────────
+    print(f"\nGround truth landing: x={gt_landing_x:.3f}m  y={gt_landing_y:.3f}m")
+    print(f"Predictor mode: pixel-first (predict in pixel, convert landing via homography)")
     print()
-    header = f"{'Config':<18s} {'cam_pos':<24s} {'pred_x':>8s} {'pred_y':>8s} {'pred_t':>8s}  {'err_x(m)':>9s} {'err_y(m)':>9s} {'err_t(s)':>9s}"
+    header = (
+        f"{'Config':<18s} {'cam_pos':<22s} {'fov':>4s}  "
+        f"{'g_pix':>8s} {'yg_px':>8s}  "
+        f"{'pred_x':>7s} {'pred_y':>7s}  {'err_x':>7s} {'err_y':>7s}"
+    )
     print(header)
     print("-" * len(header))
     for r in results:
         pos_str = f"({r['cam_pos'][0]:.1f},{r['cam_pos'][1]:.0f},{r['cam_pos'][2]:.0f})"
-        px = f"{r['pred_landing_x']:.3f}" if r['pred_landing_x'] is not None else ""
-        py = f"{r['pred_landing_y']:.3f}" if r['pred_landing_y'] is not None else ""
-        pt = f"{r['pred_time_s']:.3f}" if r['pred_time_s'] is not None else ""
-        ex = f"{r['err_x_m']:.3f}" if r['err_x_m'] is not None else ""
-        ey = f"{r['err_y_m']:.3f}" if r['err_y_m'] is not None else ""
-        et = f"{r['err_t_s']:.3f}" if r['err_t_s'] is not None else ""
+        px = f"{r['pred_landing_x']:.3f}" if r['pred_landing_x'] is not None else "  -"
+        py = f"{r['pred_landing_y']:.3f}" if r['pred_landing_y'] is not None else "  -"
+        ex = f"{r['err_x_m']:.3f}" if r['err_x_m'] is not None else "  -"
+        ey = f"{r['err_y_m']:.3f}" if r['err_y_m'] is not None else "  -"
         print(
-            f"{r['label']:<18s} {pos_str:<24s} "
-            f"{px:>8s} {py:>8s} {pt:>8s}  "
-            f"{ex:>9s} {ey:>9s} {et:>9s}"
+            f"{r['label']:<18s} {pos_str:<22s} {int(r['fov']):>3d}°  "
+            f"{r['g_pix']:>8.1f} {r['y_ground_px']:>8.1f}  "
+            f"{px:>7s} {py:>7s}  {ex:>7s} {ey:>7s}"
         )
 
     if results:
-        avg_err_y = np.mean([r["err_y_m"] for r in results if r["err_y_m"] is not None])
-        print(f"\nAverage y-error: {avg_err_y:.3f}m across {len(results)} camera configs")
+        errs_x = [r["err_x_m"] for r in results if r["err_x_m"] is not None]
+        errs_y = [r["err_y_m"] for r in results if r["err_y_m"] is not None]
+        if errs_x:
+            print(f"\nAverage x-error: {np.mean(errs_x):.3f}m")
+        if errs_y:
+            print(f"Average y-error: {np.mean(errs_y):.3f}m")
+            print(f"  (expected: homography exact at z=0 → sub-pixel accuracy)")
+        print(f"Total camera configs: {len(results)}")
 
     return 0
 

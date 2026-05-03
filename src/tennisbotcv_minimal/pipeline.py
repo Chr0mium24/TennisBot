@@ -16,32 +16,6 @@ from tennisbotcv_minimal.tracker import SimpleBallTracker
 from tennisbotcv_minimal.types import BallState, Prediction
 
 
-def _world_pred_to_pixel(calibrator: CourtCalibrator, pred: Prediction) -> Prediction:
-    pix_traj = None
-    if pred.trajectory_points:
-        pix_traj = [calibrator.world_to_pixel(x, y) for x, y in pred.trajectory_points]
-
-    pix_x, pix_y = calibrator.world_to_pixel(pred.x, pred.y)
-
-    pix_landing: tuple[float, float] | None = None
-    if pred.landing_x is not None and pred.landing_y is not None:
-        pix_landing = calibrator.world_to_pixel(pred.landing_x, pred.landing_y)
-
-    return Prediction(
-        frame_id=pred.frame_id,
-        timestamp=pred.timestamp,
-        future_frame_id=pred.future_frame_id,
-        x=pix_x,
-        y=pix_y,
-        confidence=pred.confidence,
-        model_type=pred.model_type,
-        landing_x=pix_landing[0] if pix_landing else None,
-        landing_y=pix_landing[1] if pix_landing else None,
-        time_to_landing=pred.time_to_landing,
-        trajectory_points=pix_traj,
-    )
-
-
 def run_pipeline(config: dict, repo_root: Path) -> Path:
     experiment_name = str(config["experiment_name"])
     input_mode = str(config["input"]["mode"])
@@ -106,28 +80,21 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
 
         wx: float | None = None
         wy: float | None = None
-        if calibrator is not None and state is not None:
-            wx, wy, vx_w, vy_w = calibrator.pixel_to_world_full(state.x, state.y, state.vx, state.vy)
-            world_state = BallState(
-                frame_id=state.frame_id,
-                timestamp=state.timestamp,
-                x=wx,
-                y=wy,
-                vx=vx_w,
-                vy=vy_w,
-                confidence=state.confidence,
-                source=state.source,
-                last_observation_age_ms=state.last_observation_age_ms,
-                tracking_status=state.tracking_status,
-                is_predicted_only=state.is_predicted_only,
-                position_covariance=state.position_covariance,
-                velocity_covariance=state.velocity_covariance,
-            )
-            prediction = predictor.predict(world_state)
-            render_prediction = _world_pred_to_pixel(calibrator, prediction) if prediction else None
-        else:
-            prediction = predictor.predict(state)
-            render_prediction = prediction
+        if calibrator is not None and track is not None:
+            wx, wy = calibrator.pixel_to_world(track.x, track.y)
+
+        prediction = predictor.predict(state)
+
+        world_landing_x: float | None = None
+        world_landing_y: float | None = None
+        world_traj: list[tuple[float, float]] | None = None
+        if calibrator is not None and prediction is not None:
+            if prediction.trajectory_points is not None:
+                world_traj = [calibrator.pixel_to_world(x, y) for x, y in prediction.trajectory_points]
+            if prediction.landing_x is not None and prediction.landing_y is not None:
+                world_landing_x, world_landing_y = calibrator.pixel_to_world(
+                    prediction.landing_x, prediction.landing_y
+                )
         detections.append(frame_detections)
         tracks.append(track)
         predictions.append(prediction)
@@ -183,8 +150,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "time_to_landing": "" if prediction is None else round(prediction.future_frame_id - sample.frame_id, 3),
                 "world_x": "" if wx is None else round(wx, 3),
                 "world_y": "" if wy is None else round(wy, 3),
-                "pred_landing_x": "" if (prediction is None or prediction.landing_x is None) else round(prediction.landing_x, 3),
-                "pred_landing_y": "" if (prediction is None or prediction.landing_y is None) else round(prediction.landing_y, 3),
+                "pred_landing_x": "" if world_landing_x is None else round(world_landing_x, 3),
+                "pred_landing_y": "" if world_landing_y is None else round(world_landing_y, 3),
                 "pred_time_to_landing": "" if (prediction is None or prediction.time_to_landing is None) else round(prediction.time_to_landing, 3),
             }
         )
@@ -196,7 +163,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 primary_detection,
                 track,
                 state,
-                render_prediction,
+                prediction,
             )
 
         if video_renderer is not None and sample.pixels is not None:
@@ -206,7 +173,7 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 primary_detection,
                 track,
                 state,
-                render_prediction,
+                prediction,
             )
 
         logger.info(

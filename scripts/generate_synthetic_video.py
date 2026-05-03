@@ -98,7 +98,7 @@ def generate_trajectory(cfg: BallConfig, fps: float, max_duration: float = 10.0)
         t_land = (vz + np.sqrt(max(0.0, disc))) / g
 
     t_land = min(t_land, max_duration)
-    num_frames = max(2, int(t_land * fps) + 1)
+    num_frames = max(3, int(t_land * fps) + 2)
 
     traj: list[tuple[float, float, float, float]] = []
     for i in range(num_frames):
@@ -117,6 +117,8 @@ def generate_trajectory(cfg: BallConfig, fps: float, max_duration: float = 10.0)
         lx = x0 + vx * t_land
         ly = y0 + vy * t_land
         landing_3d = (lx, ly, 0.0)
+        if len(traj) > 0 and traj[-1][0] < t_land - 1e-6:
+            traj.append((t_land, lx, ly, 0.0))
 
     return traj, t_land, landing_3d
 

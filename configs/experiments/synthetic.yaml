@@ -22,8 +22,8 @@ pipeline:
   predictor:
     type: projectile
     horizon_frames: 5
-    gravity: -9.81
-    y_ground: 0.0
+    gravity: 237.0
+    y_ground: 262.0
 render:
   width: 640
   height: 480
