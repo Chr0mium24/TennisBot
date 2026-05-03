@@ -5,6 +5,7 @@ from pathlib import Path
 import time
 
 from tennisbotcv_minimal.court_calib import CalibratorSpec, CourtCalibrator
+from tennisbotcv_minimal.court_detector import detect_court_corners
 from tennisbotcv_minimal.datasets import DatasetSpec, build_dataset
 from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.eval_utils import summarize_run
@@ -51,6 +52,9 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     estimator = _build_estimator(config)
     predictor = _build_predictor(config)
     calibrator = _build_calibrator(config)
+    auto_calibrate = bool(config.get("court", {}).get("auto_detect", False))
+    auto_calibrated = False
+
     renderer = FrameRenderer(int(config["render"]["width"]), int(config["render"]["height"]))
     video_path: Path | None = None
     video_renderer: VideoRenderer | None = None
@@ -72,6 +76,12 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
     total_start = time.perf_counter()
 
     for sample in samples:
+        if auto_calibrate and not auto_calibrated and sample.pixels is not None:
+            corners = detect_court_corners(sample.pixels)
+            if corners is not None:
+                calibrator = _build_calibrator(config, auto_corners=corners)
+            auto_calibrated = True
+
         frame_start = time.perf_counter()
         frame_detections = detector.detect_all(sample)
         primary_detection = frame_detections[0] if frame_detections else None
@@ -264,18 +274,28 @@ def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
     )
 
 
-def _build_calibrator(config: dict) -> CourtCalibrator | None:
+def _build_calibrator(config: dict, auto_corners: list[tuple[float, float]] | None = None) -> CourtCalibrator | None:
     court_config = config.get("court")
     if not court_config or not court_config.get("enabled"):
         return None
 
-    pixel_raw = court_config.get("pixel_points", [])
     world_raw = court_config.get("world_points", [])
-    if len(pixel_raw) < 4 or len(world_raw) < 4:
+    if len(world_raw) < 4:
+        return None
+    world_points = [_parse_bracket_pair(p) for p in world_raw]
+
+    auto_detect = court_config.get("auto_detect", False)
+    if auto_detect and auto_corners is not None and len(auto_corners) >= 4:
+        return CourtCalibrator(CalibratorSpec(
+            pixel_points=list(auto_corners),
+            world_points=world_points,
+        ))
+
+    pixel_raw = court_config.get("pixel_points", [])
+    if len(pixel_raw) < 4:
         return None
 
     pixel_points = [_parse_bracket_pair(p) for p in pixel_raw]
-    world_points = [_parse_bracket_pair(p) for p in world_raw]
     return CourtCalibrator(CalibratorSpec(pixel_points=pixel_points, world_points=world_points))
 
 
