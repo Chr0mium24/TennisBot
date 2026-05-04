@@ -84,6 +84,11 @@ def _apply_roi(
     return roi_mask
 
 
+def _odd_kernel_size(value: int) -> int:
+    value = max(1, int(value))
+    return value if value % 2 == 1 else value + 1
+
+
 class GroundTruthBallDetector(BallDetector):
     def __init__(self, confidence_threshold: float) -> None:
         self.confidence_threshold = confidence_threshold
@@ -277,6 +282,188 @@ class HsvThresholdBallDetector(BallDetector):
         )
 
 
+class MotionHsvBallDetector(BallDetector):
+    def __init__(
+        self,
+        confidence_threshold: float,
+        hue_min: int,
+        hue_max: int,
+        saturation_min: int,
+        value_min: int,
+        motion_threshold: int,
+        motion_blur_kernel: int,
+        min_area_px: int,
+        max_area_px: int | None,
+        min_box_size_px: int,
+        max_box_size_px: int,
+        max_aspect_ratio: float,
+        roi_padding_px: int,
+        temporal_max_distance_px: float,
+        temporal_score_weight: float,
+        roi_x_min: int | None,
+        roi_y_min: int | None,
+        roi_x_max: int | None,
+        roi_y_max: int | None,
+    ) -> None:
+        self.confidence_threshold = confidence_threshold
+        self.hue_min = hue_min
+        self.hue_max = hue_max
+        self.saturation_min = saturation_min
+        self.value_min = value_min
+        self.motion_threshold = motion_threshold
+        self.motion_blur_kernel = _odd_kernel_size(motion_blur_kernel)
+        self.min_area_px = min_area_px
+        self.max_area_px = max_area_px
+        self.min_box_size_px = min_box_size_px
+        self.max_box_size_px = max_box_size_px
+        self.max_aspect_ratio = max_aspect_ratio
+        self.roi_padding_px = roi_padding_px
+        self.temporal_max_distance_px = temporal_max_distance_px
+        self.temporal_score_weight = temporal_score_weight
+        self.roi_x_min = roi_x_min
+        self.roi_y_min = roi_y_min
+        self.roi_x_max = roi_x_max
+        self.roi_y_max = roi_y_max
+        self.previous_gray: np.ndarray | None = None
+        self.previous_detection: Detection | None = None
+
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
+        if sample.pixels is None:
+            return []
+
+        gray = cv2.cvtColor(sample.pixels, cv2.COLOR_BGR2GRAY)
+        gray = cv2.GaussianBlur(gray, (self.motion_blur_kernel, self.motion_blur_kernel), 0)
+        if self.previous_gray is None:
+            self.previous_gray = gray
+            return []
+
+        diff = cv2.absdiff(gray, self.previous_gray)
+        self.previous_gray = gray
+        _, motion_mask = cv2.threshold(diff, self.motion_threshold, 255, cv2.THRESH_BINARY)
+        motion_mask = cv2.morphologyEx(motion_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+        motion_mask = _apply_roi(
+            motion_mask,
+            self.roi_x_min,
+            self.roi_y_min,
+            self.roi_x_max,
+            self.roi_y_max,
+        )
+
+        detections = self._detections_from_motion_mask(motion_mask, sample)
+        detections.sort(key=lambda item: item.confidence, reverse=True)
+        if detections:
+            self.previous_detection = detections[0]
+        return detections
+
+    def _detections_from_motion_mask(self, motion_mask: np.ndarray, sample: FrameSample) -> list[Detection]:
+        num_labels, _labels, stats, centroids = cv2.connectedComponentsWithStats(
+            motion_mask.astype(np.uint8),
+            8,
+        )
+        detections: list[Detection] = []
+
+        for label_id in range(1, num_labels):
+            area = int(stats[label_id, cv2.CC_STAT_AREA])
+            if not self._valid_area(area):
+                continue
+
+            x = int(stats[label_id, cv2.CC_STAT_LEFT])
+            y = int(stats[label_id, cv2.CC_STAT_TOP])
+            w = int(stats[label_id, cv2.CC_STAT_WIDTH])
+            h = int(stats[label_id, cv2.CC_STAT_HEIGHT])
+            if not self._valid_shape(w, h):
+                continue
+
+            cx, cy = centroids[label_id]
+            confidence = self._score_candidate(sample.pixels, area, x, y, w, h, float(cx), float(cy))
+            if confidence < self.confidence_threshold:
+                continue
+
+            detections.append(
+                Detection(
+                    frame_id=sample.frame_id,
+                    timestamp=sample.timestamp,
+                    x=float(cx),
+                    y=float(cy),
+                    confidence=confidence,
+                    bbox_x=float(x),
+                    bbox_y=float(y),
+                    bbox_w=float(w),
+                    bbox_h=float(h),
+                    source="motion_hsv",
+                )
+            )
+
+        return detections
+
+    def _valid_area(self, area: int) -> bool:
+        if area < self.min_area_px:
+            return False
+        if self.max_area_px is not None and area > self.max_area_px:
+            return False
+        return True
+
+    def _valid_shape(self, w: int, h: int) -> bool:
+        if w < self.min_box_size_px or h < self.min_box_size_px:
+            return False
+        if w > self.max_box_size_px or h > self.max_box_size_px:
+            return False
+        aspect_ratio = max(w / max(h, 1), h / max(w, 1))
+        return aspect_ratio <= self.max_aspect_ratio
+
+    def _score_candidate(
+        self,
+        frame: np.ndarray,
+        area: int,
+        x: int,
+        y: int,
+        w: int,
+        h: int,
+        cx: float,
+        cy: float,
+    ) -> float:
+        motion_score = min(1.0, area / max(float(self.max_area_px or 25), 1.0))
+        color_score = self._local_color_score(frame, x, y, w, h)
+        shape_score = self._shape_score(w, h)
+        temporal_score = self._temporal_score(cx, cy)
+        base_score = 0.35 * motion_score + 0.35 * color_score + 0.30 * shape_score
+        confidence = base_score * (1.0 - self.temporal_score_weight) + temporal_score * self.temporal_score_weight
+        return max(0.0, min(1.0, confidence))
+
+    def _local_color_score(self, frame: np.ndarray, x: int, y: int, w: int, h: int) -> float:
+        height, width = frame.shape[:2]
+        x0 = max(0, x - self.roi_padding_px)
+        y0 = max(0, y - self.roi_padding_px)
+        x1 = min(width, x + w + self.roi_padding_px)
+        y1 = min(height, y + h + self.roi_padding_px)
+        if x0 >= x1 or y0 >= y1:
+            return 0.0
+
+        crop = frame[y0:y1, x0:x1]
+        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+        lower = np.array([self.hue_min, self.saturation_min, self.value_min], dtype=np.uint8)
+        upper = np.array([self.hue_max, 255, 255], dtype=np.uint8)
+        hsv_mask = cv2.inRange(hsv, lower, upper)
+        hsv_ratio = float(np.count_nonzero(hsv_mask)) / max(float(hsv_mask.size), 1.0)
+        value_mean = float(hsv[:, :, 2].mean()) / 255.0
+        return max(hsv_ratio, value_mean * 0.65)
+
+    def _shape_score(self, w: int, h: int) -> float:
+        aspect_ratio = max(w / max(h, 1), h / max(w, 1))
+        aspect_score = max(0.0, 1.0 - (aspect_ratio - 1.0) / max(self.max_aspect_ratio - 1.0, 1e-6))
+        size = max(w, h)
+        size_score = max(0.0, 1.0 - abs(size - 10.0) / max(self.max_box_size_px, 1))
+        return 0.65 * aspect_score + 0.35 * size_score
+
+    def _temporal_score(self, x: float, y: float) -> float:
+        if self.previous_detection is None:
+            return 0.5
+        distance = float(np.hypot(x - self.previous_detection.x, y - self.previous_detection.y))
+        if distance > self.temporal_max_distance_px:
+            return 0.0
+        return 1.0 - distance / max(self.temporal_max_distance_px, 1.0)
+
+
 class YoloBallDetector(BallDetector):
     def __init__(
         self,
@@ -409,6 +596,14 @@ class DetectorSpec:
     yolo_class_ids: tuple[int, ...] = ()
     yolo_imgsz: int | None = None
     yolo_device: str | None = None
+    motion_threshold: int = 12
+    motion_blur_kernel: int = 5
+    min_box_size_px: int = 2
+    max_box_size_px: int = 40
+    max_aspect_ratio: float = 3.0
+    roi_padding_px: int = 20
+    temporal_max_distance_px: float = 160.0
+    temporal_score_weight: float = 0.35
 
 
 def build_detector(spec: DetectorSpec) -> BallDetector:
@@ -441,6 +636,28 @@ def build_detector(spec: DetectorSpec) -> BallDetector:
             value_min=spec.value_min,
             min_area_px=spec.min_area_px,
             max_area_px=spec.max_area_px,
+            roi_x_min=spec.roi_x_min,
+            roi_y_min=spec.roi_y_min,
+            roi_x_max=spec.roi_x_max,
+            roi_y_max=spec.roi_y_max,
+        )
+    if spec.kind == "motion_hsv":
+        return MotionHsvBallDetector(
+            confidence_threshold=spec.confidence_threshold,
+            hue_min=spec.hue_min,
+            hue_max=spec.hue_max,
+            saturation_min=spec.saturation_min,
+            value_min=spec.value_min,
+            motion_threshold=spec.motion_threshold,
+            motion_blur_kernel=spec.motion_blur_kernel,
+            min_area_px=spec.min_area_px,
+            max_area_px=spec.max_area_px,
+            min_box_size_px=spec.min_box_size_px,
+            max_box_size_px=spec.max_box_size_px,
+            max_aspect_ratio=spec.max_aspect_ratio,
+            roi_padding_px=spec.roi_padding_px,
+            temporal_max_distance_px=spec.temporal_max_distance_px,
+            temporal_score_weight=spec.temporal_score_weight,
             roi_x_min=spec.roi_x_min,
             roi_y_min=spec.roi_y_min,
             roi_x_max=spec.roi_x_max,
