@@ -44,10 +44,14 @@ TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网�
 
 详细研发流程、测试流程、首批开发项和迭代策略见：
 
+- [docs/project_principles_and_usage.md](/Users/cr/Codes/TennisBotCV/docs/project_principles_and_usage.md)
 - [docs/pipeline_and_test_plan.md](/home/cr/Codes/TennisBotCV/docs/pipeline_and_test_plan.md)
 
 文档中已补充：
 
+- 当前标定、预测、motion_hsv、YOLO 对照和合成仿真的运行命令
+- 当前投影坐标的物理含义，以及真实落点输出的边界
+- ROS2 当前是否需要接入的判断
 - 分阶段系统设计与消融测试方案
 - 模块拆分与 ROS2 通信建议
 - Python / C++ / ROS2 / NPU 的技术栈建议
