@@ -1,0 +1,34 @@
+experiment_name: stereo_synthetic
+input:
+  mode: stereo_video_pair
+  left_path: data/samples/stereo_synthetic/left.mp4
+  right_path: data/samples/stereo_synthetic/right.mp4
+  fps: 30.0
+output:
+  root_dir: logs/runs
+stereo:
+  calibration_path: data/samples/stereo_synthetic/stereo_calibration.json
+  rectify: true
+  max_epipolar_error_px: 3.0
+  min_disparity_px: 1.0
+  max_disparity_px: 300.0
+  temporal_weight: 0.15
+pipeline:
+  detector:
+    type: color_threshold
+    confidence_threshold: 0.2
+    ball_rgb_threshold:
+      red_min: 220
+      green_min: 180
+      blue_max: 120
+  tracker_3d:
+    process_noise: 0.3
+    measurement_noise: 0.02
+  predictor_3d:
+    gravity_mps2: 9.81
+    horizon_frames: 6
+render:
+  width: 1280
+  height: 720
+  save_debug_frames: false
+  save_debug_video: true
