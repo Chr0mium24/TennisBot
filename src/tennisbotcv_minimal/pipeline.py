@@ -268,12 +268,26 @@ def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
         )
 
     rgb_threshold = detector_config["ball_rgb_threshold"]
+    hsv_threshold = detector_config.get("ball_hsv_threshold", {})
+    roi = detector_config.get("roi", {})
+    max_area_raw = detector_config.get("max_area_px")
+    max_area_px = int(max_area_raw) if max_area_raw not in (None, "") else None
     return DetectorSpec(
         kind=detector_type or "color_threshold",
         confidence_threshold=confidence_threshold,
         red_min=int(rgb_threshold["red_min"]),
         green_min=int(rgb_threshold["green_min"]),
         blue_max=int(rgb_threshold["blue_max"]),
+        hue_min=int(hsv_threshold.get("hue_min", 25)),
+        hue_max=int(hsv_threshold.get("hue_max", 45)),
+        saturation_min=int(hsv_threshold.get("saturation_min", 70)),
+        value_min=int(hsv_threshold.get("value_min", 150)),
+        min_area_px=int(detector_config.get("min_area_px", 1)),
+        max_area_px=max_area_px,
+        roi_x_min=_optional_int(roi.get("x_min")),
+        roi_y_min=_optional_int(roi.get("y_min")),
+        roi_x_max=_optional_int(roi.get("x_max")),
+        roi_y_max=_optional_int(roi.get("y_max")),
     )
 
 
@@ -306,6 +320,12 @@ def _parse_bracket_pair(raw) -> tuple[float, float]:
     s = str(raw).strip("[]() ")
     parts = s.split(",")
     return float(parts[0].strip()), float(parts[1].strip())
+
+
+def _optional_int(raw) -> int | None:
+    if raw in (None, ""):
+        return None
+    return int(raw)
 
 
 def _build_estimator(config: dict):

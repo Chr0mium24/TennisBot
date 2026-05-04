@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 from tennisbotcv_minimal.io_utils import load_detection_map, load_ppm_pixels
@@ -12,6 +13,74 @@ from tennisbotcv_minimal.types import Detection, FrameSample
 class BallDetector:
     def detect_all(self, sample: FrameSample) -> list[Detection]:
         raise NotImplementedError
+
+
+def _detections_from_mask(
+    mask: np.ndarray,
+    sample: FrameSample,
+    source: str,
+    confidence_threshold: float,
+    min_area_px: int,
+    max_area_px: int | None,
+) -> list[Detection]:
+    num_labels, _labels, stats, centroids = cv2.connectedComponentsWithStats(mask.astype(np.uint8), 8)
+    detections: list[Detection] = []
+
+    for label_id in range(1, num_labels):
+        area = int(stats[label_id, cv2.CC_STAT_AREA])
+        if area < min_area_px:
+            continue
+        if max_area_px is not None and area > max_area_px:
+            continue
+
+        confidence = min(1.0, area / 25.0)
+        if confidence < confidence_threshold:
+            continue
+
+        bbox_x = float(stats[label_id, cv2.CC_STAT_LEFT])
+        bbox_y = float(stats[label_id, cv2.CC_STAT_TOP])
+        bbox_w = float(stats[label_id, cv2.CC_STAT_WIDTH])
+        bbox_h = float(stats[label_id, cv2.CC_STAT_HEIGHT])
+        cx, cy = centroids[label_id]
+        detections.append(
+            Detection(
+                frame_id=sample.frame_id,
+                timestamp=sample.timestamp,
+                x=float(cx),
+                y=float(cy),
+                confidence=confidence,
+                bbox_x=bbox_x,
+                bbox_y=bbox_y,
+                bbox_w=bbox_w,
+                bbox_h=bbox_h,
+                source=source,
+            )
+        )
+
+    detections.sort(key=lambda item: item.confidence, reverse=True)
+    return detections
+
+
+def _apply_roi(
+    mask: np.ndarray,
+    x_min: int | None,
+    y_min: int | None,
+    x_max: int | None,
+    y_max: int | None,
+) -> np.ndarray:
+    if x_min is None and y_min is None and x_max is None and y_max is None:
+        return mask
+
+    h, w = mask.shape[:2]
+    x0 = max(0, x_min if x_min is not None else 0)
+    y0 = max(0, y_min if y_min is not None else 0)
+    x1 = min(w, x_max if x_max is not None else w)
+    y1 = min(h, y_max if y_max is not None else h)
+
+    roi_mask = np.zeros_like(mask)
+    if x0 < x1 and y0 < y1:
+        roi_mask[y0:y1, x0:x1] = mask[y0:y1, x0:x1]
+    return roi_mask
 
 
 class GroundTruthBallDetector(BallDetector):
@@ -49,11 +118,21 @@ class ColorThresholdBallDetector(BallDetector):
         red_min: int,
         green_min: int,
         blue_max: int,
+        roi_x_min: int | None = None,
+        roi_y_min: int | None = None,
+        roi_x_max: int | None = None,
+        roi_y_max: int | None = None,
     ) -> None:
         self.confidence_threshold = confidence_threshold
         self.red_min = red_min
         self.green_min = green_min
         self.blue_max = blue_max
+        self.min_area_px = 1
+        self.max_area_px: int | None = None
+        self.roi_x_min = roi_x_min
+        self.roi_y_min = roi_y_min
+        self.roi_x_max = roi_x_max
+        self.roi_y_max = roi_y_max
 
     def detect_all(self, sample: FrameSample) -> list[Detection]:
         if sample.pixels is not None:
@@ -70,31 +149,15 @@ class ColorThresholdBallDetector(BallDetector):
         red = bgr[:, :, 2].astype(np.int32)
 
         mask = (red >= self.red_min) & (green >= self.green_min) & (blue <= self.blue_max)
-        ys, xs_arr = np.where(mask)
-        ys = ys.tolist()
-        xs_arr = xs_arr.tolist()
-
-        if not xs_arr:
-            return []
-
-        confidence = min(1.0, len(xs_arr) / 25.0)
-        if confidence < self.confidence_threshold:
-            return []
-
-        return [
-            Detection(
-                frame_id=sample.frame_id,
-                timestamp=sample.timestamp,
-                x=sum(xs_arr) / len(xs_arr),
-                y=sum(ys) / len(ys),
-                confidence=confidence,
-                bbox_x=float(min(xs_arr)),
-                bbox_y=float(min(ys)),
-                bbox_w=float(max(xs_arr) - min(xs_arr) + 1),
-                bbox_h=float(max(ys) - min(ys) + 1),
-                source="color_threshold",
-            )
-        ]
+        mask = _apply_roi(mask, self.roi_x_min, self.roi_y_min, self.roi_x_max, self.roi_y_max)
+        return _detections_from_mask(
+            mask,
+            sample,
+            "color_threshold",
+            self.confidence_threshold,
+            self.min_area_px,
+            self.max_area_px,
+        )
 
     def _detect_from_ppm(self, sample: FrameSample) -> list[Detection]:
         width, _height, pixels = load_ppm_pixels(Path(sample.image_path))
@@ -167,6 +230,52 @@ class ExternalDetectionsBallDetector(BallDetector):
         return results
 
 
+class HsvThresholdBallDetector(BallDetector):
+    def __init__(
+        self,
+        confidence_threshold: float,
+        hue_min: int,
+        hue_max: int,
+        saturation_min: int,
+        value_min: int,
+        min_area_px: int,
+        max_area_px: int | None,
+        roi_x_min: int | None,
+        roi_y_min: int | None,
+        roi_x_max: int | None,
+        roi_y_max: int | None,
+    ) -> None:
+        self.confidence_threshold = confidence_threshold
+        self.hue_min = hue_min
+        self.hue_max = hue_max
+        self.saturation_min = saturation_min
+        self.value_min = value_min
+        self.min_area_px = min_area_px
+        self.max_area_px = max_area_px
+        self.roi_x_min = roi_x_min
+        self.roi_y_min = roi_y_min
+        self.roi_x_max = roi_x_max
+        self.roi_y_max = roi_y_max
+
+    def detect_all(self, sample: FrameSample) -> list[Detection]:
+        if sample.pixels is None:
+            return []
+
+        hsv = cv2.cvtColor(sample.pixels, cv2.COLOR_BGR2HSV)
+        lower = np.array([self.hue_min, self.saturation_min, self.value_min], dtype=np.uint8)
+        upper = np.array([self.hue_max, 255, 255], dtype=np.uint8)
+        mask = cv2.inRange(hsv, lower, upper)
+        mask = _apply_roi(mask, self.roi_x_min, self.roi_y_min, self.roi_x_max, self.roi_y_max)
+        return _detections_from_mask(
+            mask,
+            sample,
+            "hsv_threshold",
+            self.confidence_threshold,
+            self.min_area_px,
+            self.max_area_px,
+        )
+
+
 @dataclass
 class DetectorSpec:
     kind: str
@@ -174,6 +283,16 @@ class DetectorSpec:
     red_min: int = 220
     green_min: int = 180
     blue_max: int = 120
+    hue_min: int = 25
+    hue_max: int = 45
+    saturation_min: int = 70
+    value_min: int = 150
+    min_area_px: int = 1
+    max_area_px: int | None = None
+    roi_x_min: int | None = None
+    roi_y_min: int | None = None
+    roi_x_max: int | None = None
+    roi_y_max: int | None = None
     detections_path: Path | None = None
 
 
@@ -186,6 +305,10 @@ def build_detector(spec: DetectorSpec) -> BallDetector:
             red_min=spec.red_min,
             green_min=spec.green_min,
             blue_max=spec.blue_max,
+            roi_x_min=spec.roi_x_min,
+            roi_y_min=spec.roi_y_min,
+            roi_x_max=spec.roi_x_max,
+            roi_y_max=spec.roi_y_max,
         )
     if spec.kind == "external_detections":
         if spec.detections_path is None:
@@ -193,5 +316,19 @@ def build_detector(spec: DetectorSpec) -> BallDetector:
         return ExternalDetectionsBallDetector(
             detections_path=spec.detections_path,
             confidence_threshold=spec.confidence_threshold,
+        )
+    if spec.kind == "hsv_threshold":
+        return HsvThresholdBallDetector(
+            confidence_threshold=spec.confidence_threshold,
+            hue_min=spec.hue_min,
+            hue_max=spec.hue_max,
+            saturation_min=spec.saturation_min,
+            value_min=spec.value_min,
+            min_area_px=spec.min_area_px,
+            max_area_px=spec.max_area_px,
+            roi_x_min=spec.roi_x_min,
+            roi_y_min=spec.roi_y_min,
+            roi_x_max=spec.roi_x_max,
+            roi_y_max=spec.roi_y_max,
         )
     raise ValueError(f"Unsupported detector type: {spec.kind}")

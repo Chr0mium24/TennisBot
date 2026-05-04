@@ -88,11 +88,27 @@ python scripts/generate_frame_directory_sample.py
 python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_external_detections.yaml
 ```
 
+真实记录视频加手动球场标定：
+
+```bash
+python scripts/calibrate_court.py \
+  --video data/samples/record/VID_20260504_100653.mp4 \
+  --output /tmp/record_court.yaml \
+  --experiment-output configs/experiments/record_video_court.yaml
+
+python scripts/run_minimal_pipeline.py --config configs/experiments/record_video_court.yaml
+```
+
+该标定工具支持点击任意已知的场内白线交点，不要求全场四角都可见。当前 `record_video_court` 配置使用双打场坐标：`x=0..10.97m`，`y=0..23.77m`，`world_x/world_y` 表示球心像素投影到该球场平面后的米制坐标。
+
+标定窗口打开后，左侧是视频帧，右侧是双打场俯视示意图。先在左侧点击一个白线交点，再在右侧示意图中点击对应交点圆点，该点才会加入标定。常用快捷键：`u` 撤销或取消待选点、`r` 重置、`s` 保存、`q` 退出；鼠标右键可取消当前待匹配的视频点。
+
 默认配置文件：
 
 - [configs/experiments/minimal_offline.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_offline.yaml)
 - [configs/experiments/minimal_image_sequence.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_image_sequence.yaml)
 - [configs/experiments/minimal_external_detections.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_external_detections.yaml)
+- [configs/experiments/record_video_court.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/record_video_court.yaml)
 
 默认样例输入：
 
