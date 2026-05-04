@@ -6,3 +6,4 @@ __pycache__/
 references/TennisProject/
 *.mp4
 *.gt.json
+.DS_Store
