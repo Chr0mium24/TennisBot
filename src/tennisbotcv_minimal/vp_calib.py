@@ -88,10 +88,17 @@ def find_homography_from_lines(
     mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, close_kernel)
     mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, open_kernel)
 
-    # Canny on the mask → only court boundary edges
+    # Try mask edges first (clean court boundary, works for full-court)
     edges = cv2.Canny(mask, CANNY_LOW, CANNY_HIGH)
-
     lines = _detect_merged_lines(edges)
+
+    # Fall back to frame edges (needed for in-court views where green mask
+    # fills the frame and the boundary edges are just the image border)
+    if lines is None or len(lines) < 4:
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+        edges = cv2.Canny(gray, CANNY_LOW, CANNY_HIGH)
+        lines = _detect_merged_lines(edges)
+
     if lines is None or len(lines) < 4:
         return None
 
@@ -218,8 +225,10 @@ def _positional_corners(
     h_top = horiz_sorted[0]
 
     # Select the two non-horiz lines with largest x-span (diagonal court
-    # sidelines span the full vertical extent of the image), then classify
-    # left/right by x-position at mid-image-height.
+    # sidelines span the full vertical extent of the image).  When all
+    # non-horizontals are near-vertical (sidelines appear as vertical in
+    # in-court views), fall back to x-position ordering with image-edge
+    # synthesis.
     def _x_span(rho: float, theta: float) -> float:
         sin_t, cos_t = math.sin(theta), math.cos(theta)
         if abs(cos_t) < 1e-3:
@@ -238,10 +247,56 @@ def _positional_corners(
     if len(ranked) < 2:
         return None
 
-    top2 = ranked[:2]
-    top2_sorted = sorted(top2, key=lambda l: _x_at_mid(l[0], l[1]))
-    t_left = top2_sorted[0]   # smaller x at mid → left sideline
-    t_right = top2_sorted[-1]  # larger x at mid → right sideline
+    spans = [_x_span(l[0], l[1]) for l in ranked[:2]]
+    if max(spans) < 10.0:
+        # No diagonal lines — all near-vertical.  For in-court views
+        # the court sidelines appear as short near-vertical segments
+        # near the image edges.  Use x-position from detected verticals,
+        # supplemented by HoughLinesP segment endpoints when available.
+        def _x_rho(rho: float, theta: float) -> float:
+            cos_t = math.cos(theta)
+            return rho * cos_t
+
+        # Also scan edge image for extreme left/right edge pixels at the
+        # far-baseline row (h_bot[0] ≈ y-coordinate in image) to find
+        # where the court boundary actually is.
+        bot_y = int(max(0, min(h - 1, h_bot[0])))
+
+        left_x = w - 1
+        right_x = 0
+        for x in range(w):
+            if edges[bot_y, x] > 0:
+                left_x = min(left_x, x)
+                right_x = max(right_x, x)
+
+        # Prefer edge-scan pixels if they differ significantly from
+        # the detected vertical-cluster centre.
+        vert_sorted = sorted(non_horiz, key=lambda l: _x_rho(l[0], l[1]))
+        leftmost_x = _x_rho(*vert_sorted[0])
+        rightmost_x = _x_rho(*vert_sorted[-1])
+
+        if leftmost_x > w * 0.15 and left_x < w * 0.2:
+            left_candidates = [(float(left_x), 0.0)] + list(vert_sorted)
+        else:
+            left_candidates = list(vert_sorted)
+            if leftmost_x > w * 0.15:
+                left_candidates.insert(0, (0.0, 0.0))
+
+        if rightmost_x < w * 0.85 and right_x > w * 0.8:
+            right_candidates = list(vert_sorted) + [(float(right_x), 0.0)]
+        else:
+            right_candidates = list(vert_sorted)
+            if rightmost_x < w * 0.85:
+                right_candidates.append((float(w - 1), 0.0))
+
+        t_left = min(left_candidates, key=lambda l: _x_rho(l[0], l[1]))
+        t_right = max(right_candidates, key=lambda l: _x_rho(l[0], l[1]))
+    else:
+        # Diagonal lines present — use x-span ranking
+        top2 = ranked[:2]
+        top2_sorted = sorted(top2, key=lambda l: _x_at_mid(l[0], l[1]))
+        t_left = top2_sorted[0]
+        t_right = top2_sorted[-1]
 
     # Intersect: bottom-left, bottom-right, top-right, top-left
     bl = _line_intersection(*h_bot, *t_left)
