@@ -100,8 +100,11 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
 
         world_landing_x: float | None = None
         world_landing_y: float | None = None
+        pred_world_x: float | None = None
+        pred_world_y: float | None = None
         world_traj: list[tuple[float, float]] | None = None
         if calibrator is not None and prediction is not None:
+            pred_world_x, pred_world_y = calibrator.pixel_to_world(prediction.x, prediction.y)
             if prediction.trajectory_points is not None:
                 world_traj = [calibrator.pixel_to_world(x, y) for x, y in prediction.trajectory_points]
             if prediction.landing_x is not None and prediction.landing_y is not None:
@@ -163,6 +166,8 @@ def run_pipeline(config: dict, repo_root: Path) -> Path:
                 "time_to_landing": "" if prediction is None else round(prediction.future_frame_id - sample.frame_id, 3),
                 "world_x": "" if wx is None else round(wx, 3),
                 "world_y": "" if wy is None else round(wy, 3),
+                "pred_world_x": "" if pred_world_x is None else round(pred_world_x, 3),
+                "pred_world_y": "" if pred_world_y is None else round(pred_world_y, 3),
                 "pred_landing_x": "" if world_landing_x is None else round(world_landing_x, 3),
                 "pred_landing_y": "" if world_landing_y is None else round(world_landing_y, 3),
                 "pred_time_to_landing": "" if (prediction is None or prediction.time_to_landing is None) else round(prediction.time_to_landing, 3),
@@ -267,6 +272,24 @@ def _build_detector_spec(config: dict, input_mode: str) -> DetectorSpec:
             detections_path=Path(str(detections_path)),
         )
 
+    if detector_type == "yolo":
+        roi = detector_config.get("roi", {})
+        return DetectorSpec(
+            kind="yolo",
+            confidence_threshold=confidence_threshold,
+            yolo_model_path=str(detector_config.get("model_path", "yolov8n.pt")),
+            yolo_class_names=_parse_str_tuple(
+                detector_config.get("class_names", ["sports ball", "tennis ball", "ball"])
+            ),
+            yolo_class_ids=_parse_int_tuple(detector_config.get("class_ids", [])),
+            yolo_imgsz=_optional_int(detector_config.get("imgsz")),
+            yolo_device=_optional_str(detector_config.get("device")),
+            roi_x_min=_optional_int(roi.get("x_min")),
+            roi_y_min=_optional_int(roi.get("y_min")),
+            roi_x_max=_optional_int(roi.get("x_max")),
+            roi_y_max=_optional_int(roi.get("y_max")),
+        )
+
     rgb_threshold = detector_config["ball_rgb_threshold"]
     hsv_threshold = detector_config.get("ball_hsv_threshold", {})
     roi = detector_config.get("roi", {})
@@ -326,6 +349,30 @@ def _optional_int(raw) -> int | None:
     if raw in (None, ""):
         return None
     return int(raw)
+
+
+def _optional_str(raw) -> str | None:
+    if raw in (None, ""):
+        return None
+    return str(raw)
+
+
+def _parse_str_tuple(raw) -> tuple[str, ...]:
+    if raw in (None, ""):
+        return ()
+    if isinstance(raw, str):
+        return (raw,)
+    return tuple(str(item) for item in raw)
+
+
+def _parse_int_tuple(raw) -> tuple[int, ...]:
+    if raw in (None, ""):
+        return ()
+    if isinstance(raw, int):
+        return (raw,)
+    if isinstance(raw, str):
+        return (int(raw),)
+    return tuple(int(item) for item in raw)
 
 
 def _build_estimator(config: dict):

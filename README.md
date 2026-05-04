@@ -99,7 +99,9 @@ python scripts/calibrate_court.py \
 python scripts/run_minimal_pipeline.py --config configs/experiments/record_video_court.yaml
 ```
 
-该标定工具支持点击任意已知的场内白线交点，不要求全场四角都可见。当前 `record_video_court` 配置使用双打场坐标：`x=0..10.97m`，`y=0..23.77m`，`world_x/world_y` 表示球心像素投影到该球场平面后的米制坐标。
+该标定工具支持点击任意已知的场内白线交点，不要求全场四角都可见。当前 `record_video_court` 配置使用双打场坐标：`x=0..10.97m`，`y=0..23.77m`，`world_x/world_y` 表示球心像素投影到该球场平面后的米制坐标，`pred_world_x/pred_world_y` 表示短时预测点投影到球场平面后的米制坐标。
+
+真实视频配置默认使用 YOLO `sports ball` 检测。首次运行会下载 `yolov8n.pt`，如果后续有自训网球权重，把 `configs/experiments/record_video_court.yaml` 里的 `model_path` 改成对应 `.pt` 文件即可。
 
 标定窗口打开后，左侧是视频帧，右侧是双打场俯视示意图。先在左侧点击一个白线交点，再在右侧示意图中点击对应交点圆点，该点才会加入标定。常用快捷键：`u` 撤销或取消待选点、`r` 重置、`s` 保存、`q` 退出；鼠标右键可取消当前待匹配的视频点。
 

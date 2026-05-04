@@ -7,24 +7,15 @@ output:
   root_dir: logs/runs
 pipeline:
   detector:
-    type: hsv_threshold
-    confidence_threshold: 0.04
-    min_area_px: 2
-    max_area_px: 80
-    ball_rgb_threshold:
-      red_min: 150
-      green_min: 180
-      blue_max: 185
-    ball_hsv_threshold:
-      hue_min: 25
-      hue_max: 45
-      saturation_min: 70
-      value_min: 150
-    roi:
-      x_min: 1300
-      y_min: 180
-      x_max: 1920
-      y_max: 900
+    type: yolo
+    confidence_threshold: 0.05
+    model_path: yolov8n.pt
+    class_names:
+      - sports ball
+      - tennis ball
+      - ball
+    imgsz: 1280
+    device: cpu
   tracker:
     max_match_distance_px: 120
   estimator:
@@ -42,16 +33,12 @@ render:
 court:
   enabled: true
   pixel_points:
-    - [1381, 751]
-    - [998, 692]
-    - [1392, 518]
-    - [848, 471]
-    - [451, 437]
-    - [1788, 386]
+    - [1382, 757]
+    - [998, 698]
+    - [1392, 519]
+    - [848, 473]
   world_points:
     - [10.97, 0.0]
     - [9.600000000000001, 0.0]
     - [9.600000000000001, 5.484999999999999]
     - [5.485, 5.484999999999999]
-    - [1.37, 5.484999999999999]
-    - [10.97, 23.77]
