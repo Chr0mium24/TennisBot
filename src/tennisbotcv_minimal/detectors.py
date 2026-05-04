@@ -337,9 +337,9 @@ class MotionHsvBallDetector(BallDetector):
             self.previous_gray = gray
             return []
 
-        diff = cv2.absdiff(gray, self.previous_gray)
+        frame_delta = gray.astype(np.int16) - self.previous_gray.astype(np.int16)
         self.previous_gray = gray
-        _, motion_mask = cv2.threshold(diff, self.motion_threshold, 255, cv2.THRESH_BINARY)
+        motion_mask = (frame_delta >= self.motion_threshold).astype(np.uint8) * 255
         motion_mask = cv2.morphologyEx(motion_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
         motion_mask = _apply_roi(
             motion_mask,
@@ -374,27 +374,95 @@ class MotionHsvBallDetector(BallDetector):
             if not self._valid_shape(w, h):
                 continue
 
-            cx, cy = centroids[label_id]
-            confidence = self._score_candidate(sample.pixels, area, x, y, w, h, float(cx), float(cy))
-            if confidence < self.confidence_threshold:
-                continue
-
-            detections.append(
-                Detection(
-                    frame_id=sample.frame_id,
-                    timestamp=sample.timestamp,
-                    x=float(cx),
-                    y=float(cy),
-                    confidence=confidence,
-                    bbox_x=float(x),
-                    bbox_y=float(y),
-                    bbox_w=float(w),
-                    bbox_h=float(h),
-                    source="motion_hsv",
-                )
-            )
+            detection = self._best_hsv_blob_in_motion_roi(sample, motion_mask, area, x, y, w, h)
+            if detection is not None:
+                detections.append(detection)
 
         return detections
+
+    def _best_hsv_blob_in_motion_roi(
+        self,
+        sample: FrameSample,
+        motion_mask: np.ndarray,
+        motion_area: int,
+        x: int,
+        y: int,
+        w: int,
+        h: int,
+    ) -> Detection | None:
+        frame = sample.pixels
+        if frame is None:
+            return None
+
+        frame_h, frame_w = frame.shape[:2]
+        x0 = max(0, x - self.roi_padding_px)
+        y0 = max(0, y - self.roi_padding_px)
+        x1 = min(frame_w, x + w + self.roi_padding_px)
+        y1 = min(frame_h, y + h + self.roi_padding_px)
+        if x0 >= x1 or y0 >= y1:
+            return None
+
+        crop = frame[y0:y1, x0:x1]
+        hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
+        lower = np.array([self.hue_min, self.saturation_min, self.value_min], dtype=np.uint8)
+        upper = np.array([self.hue_max, 255, 255], dtype=np.uint8)
+        hsv_mask = cv2.inRange(hsv, lower, upper)
+        local_motion_mask = motion_mask[y0:y1, x0:x1]
+        hsv_mask = cv2.morphologyEx(hsv_mask, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+
+        num_labels, labels, stats, centroids = cv2.connectedComponentsWithStats(hsv_mask, 8)
+        best_detection: Detection | None = None
+        best_confidence = 0.0
+
+        for label_id in range(1, num_labels):
+            blob_area = int(stats[label_id, cv2.CC_STAT_AREA])
+            if not self._valid_area(blob_area):
+                continue
+
+            bx = int(stats[label_id, cv2.CC_STAT_LEFT])
+            by = int(stats[label_id, cv2.CC_STAT_TOP])
+            bw = int(stats[label_id, cv2.CC_STAT_WIDTH])
+            bh = int(stats[label_id, cv2.CC_STAT_HEIGHT])
+            if not self._valid_shape(bw, bh):
+                continue
+
+            blob_mask = labels == label_id
+            motion_overlap = int(np.count_nonzero(local_motion_mask[blob_mask]))
+            if motion_overlap == 0:
+                continue
+
+            local_cx, local_cy = centroids[label_id]
+            cx = x0 + float(local_cx)
+            cy = y0 + float(local_cy)
+            confidence = self._score_candidate(
+                crop,
+                motion_area,
+                blob_area,
+                bx,
+                by,
+                bw,
+                bh,
+                cx,
+                cy,
+            )
+            if confidence < self.confidence_threshold or confidence <= best_confidence:
+                continue
+
+            best_confidence = confidence
+            best_detection = Detection(
+                frame_id=sample.frame_id,
+                timestamp=sample.timestamp,
+                x=cx,
+                y=cy,
+                confidence=confidence,
+                bbox_x=float(x0 + bx),
+                bbox_y=float(y0 + by),
+                bbox_w=float(bw),
+                bbox_h=float(bh),
+                source="motion_hsv",
+            )
+
+        return best_detection
 
     def _valid_area(self, area: int) -> bool:
         if area < self.min_area_px:
@@ -414,7 +482,8 @@ class MotionHsvBallDetector(BallDetector):
     def _score_candidate(
         self,
         frame: np.ndarray,
-        area: int,
+        motion_area: int,
+        blob_area: int,
         x: int,
         y: int,
         w: int,
@@ -422,11 +491,12 @@ class MotionHsvBallDetector(BallDetector):
         cx: float,
         cy: float,
     ) -> float:
-        motion_score = min(1.0, area / max(float(self.max_area_px or 25), 1.0))
+        motion_score = min(1.0, motion_area / max(float(self.max_area_px or 25), 1.0))
+        area_score = min(1.0, blob_area / 25.0)
         color_score = self._local_color_score(frame, x, y, w, h)
         shape_score = self._shape_score(w, h)
         temporal_score = self._temporal_score(cx, cy)
-        base_score = 0.35 * motion_score + 0.35 * color_score + 0.30 * shape_score
+        base_score = 0.20 * motion_score + 0.25 * area_score + 0.25 * color_score + 0.30 * shape_score
         confidence = base_score * (1.0 - self.temporal_score_weight) + temporal_score * self.temporal_score_weight
         return max(0.0, min(1.0, confidence))
 

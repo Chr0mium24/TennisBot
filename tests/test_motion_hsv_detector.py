@@ -60,6 +60,37 @@ def test_motion_hsv_detects_small_moving_bright_blob():
     assert 20 <= detection.y <= 26
 
 
+def test_motion_hsv_uses_current_bright_position_not_previous_ghost():
+    detector = _detector(confidence_threshold=0.05, temporal_score_weight=0.0)
+    first = np.zeros((80, 80, 3), dtype=np.uint8)
+    first[20:26, 20:26] = (0, 255, 255)
+    second = np.zeros((80, 80, 3), dtype=np.uint8)
+    second[20:26, 42:48] = (0, 255, 255)
+
+    detector.detect_all(_sample(0, first))
+    detections = detector.detect_all(_sample(1, second))
+
+    assert detections
+    assert 42 <= detections[0].x <= 48
+    assert 20 <= detections[0].y <= 26
+
+
+def test_motion_hsv_returns_full_hsv_blob_not_motion_edge_only():
+    detector = _detector(confidence_threshold=0.05, temporal_score_weight=0.0, roi_padding_px=8)
+    first = np.zeros((80, 80, 3), dtype=np.uint8)
+    first[20:28, 20:28] = (0, 255, 255)
+    second = np.zeros((80, 80, 3), dtype=np.uint8)
+    second[20:28, 24:32] = (0, 255, 255)
+
+    detector.detect_all(_sample(0, first))
+    detections = detector.detect_all(_sample(1, second))
+
+    assert detections
+    assert 24 <= detections[0].bbox_x <= 25
+    assert 7 <= detections[0].bbox_w <= 8
+    assert 27 <= detections[0].x <= 29
+
+
 def test_motion_hsv_rejects_large_motion_block():
     detector = _detector(max_area_px=50, max_box_size_px=20)
     first = np.zeros((80, 80, 3), dtype=np.uint8)
@@ -69,6 +100,40 @@ def test_motion_hsv_rejects_large_motion_block():
     detector.detect_all(_sample(0, first))
 
     assert detector.detect_all(_sample(1, second)) == []
+
+
+def test_motion_hsv_drops_motion_roi_without_hsv_blob():
+    detector = _detector(confidence_threshold=0.05)
+    first = np.zeros((80, 80, 3), dtype=np.uint8)
+    second = first.copy()
+    second[20:26, 30:36] = (255, 255, 255)
+
+    detector.detect_all(_sample(0, first))
+
+    assert detector.detect_all(_sample(1, second)) == []
+
+
+def test_motion_hsv_prefers_temporally_consistent_hsv_blob_inside_motion_roi():
+    detector = _detector(
+        confidence_threshold=0.05,
+        temporal_max_distance_px=25.0,
+        temporal_score_weight=0.7,
+        roi_padding_px=25,
+    )
+    first = np.zeros((96, 96, 3), dtype=np.uint8)
+    second = first.copy()
+    second[20:26, 20:26] = (0, 255, 255)
+    third = np.zeros((96, 96, 3), dtype=np.uint8)
+    third[24:30, 26:32] = (0, 255, 255)
+    third[42:48, 45:51] = (0, 255, 255)
+
+    detector.detect_all(_sample(0, first))
+    detector.detect_all(_sample(1, second))
+    detections = detector.detect_all(_sample(2, third))
+
+    assert detections
+    assert 26 <= detections[0].x <= 32
+    assert 24 <= detections[0].y <= 30
 
 
 def test_motion_hsv_static_roi_excludes_outside_candidates():
