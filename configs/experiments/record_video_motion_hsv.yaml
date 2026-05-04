@@ -1,0 +1,61 @@
+experiment_name: record_video_motion_hsv
+input:
+  mode: video_file
+  path: data/samples/record/VID_20260504_100653.mp4
+  fps: 60.0
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    type: motion_hsv
+    confidence_threshold: 0.2
+    motion_threshold: 12
+    motion_blur_kernel: 5
+    min_area_px: 2
+    max_area_px: 300
+    min_box_size_px: 2
+    max_box_size_px: 40
+    max_aspect_ratio: 3.0
+    roi_padding_px: 20
+    temporal_max_distance_px: 160
+    temporal_score_weight: 0.35
+    ball_rgb_threshold:
+      red_min: 220
+      green_min: 180
+      blue_max: 120
+    ball_hsv_threshold:
+      hue_min: 22
+      hue_max: 55
+      saturation_min: 35
+      value_min: 115
+    roi:
+      x_min: 250
+      y_min: 80
+      x_max: 1500
+      y_max: 520
+  tracker:
+    max_match_distance_px: 120
+  estimator:
+    type: kalman
+    process_noise: 1.0
+    measurement_noise: 2.0
+  predictor:
+    type: linear
+    horizon_frames: 6
+render:
+  width: 1920
+  height: 1080
+  save_debug_frames: false
+  save_debug_video: true
+court:
+  enabled: true
+  pixel_points:
+    - [1382, 757]
+    - [998, 698]
+    - [1392, 519]
+    - [848, 473]
+  world_points:
+    - [10.97, 0.0]
+    - [9.600000000000001, 0.0]
+    - [9.600000000000001, 5.484999999999999]
+    - [5.485, 5.484999999999999]

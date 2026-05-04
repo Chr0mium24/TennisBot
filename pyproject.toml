@@ -8,3 +8,11 @@ dependencies = [
     "opencv-python>=4.13.0.92",
     "ultralytics>=8.4.46",
 ]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
