@@ -125,10 +125,116 @@ python scripts/run_minimal_pipeline.py --config configs/experiments/record_video
 代码入口：
 
 - [scripts/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_minimal_pipeline.py)
+- [scripts/run_stereo_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_stereo_pipeline.py)
 - [src/tennisbotcv_minimal/cli.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/cli.py)
 - [src/tennisbotcv_minimal/pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/pipeline.py)
+- [src/tennisbotcv_minimal/stereo_pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/stereo_pipeline.py)
 - [src/tennisbotcv_minimal/datasets.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/datasets.py)
 - [src/tennisbotcv_minimal/detectors.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/detectors.py)
+
+## 双目使用流程
+
+当前仓库已经新增一条不依赖 ROS2 的双目离线链路，用于：
+
+- 双目标定
+- 双路录像
+- 左右路检测合并
+- 三角化恢复球的 3D 空间位置
+- 3D 速度估计与落点预测
+
+推荐按下面顺序使用。
+
+### 1. 先用 ChArUco 做双目标定
+
+准备左右相机同步拍摄的 ChArUco 图片目录：
+
+```bash
+uv run python scripts/calibrate_stereo_charuco.py \
+  --left-dir data/calib/left \
+  --right-dir data/calib/right \
+  --output data/calibration/stereo_front_10cm.json
+```
+
+脚本会打印：
+
+- 每对图像检测到的角点数
+- 有效配对数
+- 左右单目标定误差
+- 双目标定误差
+- 估计出的基线长度
+
+### 2. 录制左右双视频
+
+```bash
+uv run python scripts/record_stereo_video.py \
+  --left-device /dev/video0 \
+  --right-device /dev/video1 \
+  --fps 30 \
+  --width 1920 \
+  --height 1080 \
+  --duration 10 \
+  --output-dir data/recordings/session_001
+```
+
+输出：
+
+- `data/recordings/session_001/left.mp4`
+- `data/recordings/session_001/right.mp4`
+- `data/recordings/session_001/session_meta.json`
+
+录制过程中会持续打印：
+
+- 已录制时长
+- 左右帧数
+- 左右丢帧数
+
+### 3. 跑双目识别、三角化和轨迹预测
+
+把配置文件中的视频和标定路径改成你的数据：
+
+- [configs/experiments/stereo_video_pair.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/stereo_video_pair.yaml)
+
+然后运行：
+
+```bash
+uv run python scripts/run_stereo_pipeline.py \
+  --config configs/experiments/stereo_video_pair.yaml
+```
+
+输出目录里会包含：
+
+- `app.log`：人类可读运行日志
+- `events.jsonl`：结构化逐帧事件
+- `metrics.csv`：逐帧结果和汇总统计
+- `debug_video.mp4`：左右拼接调试视频
+
+日志中会看到这些关键状态：
+
+- 标定文件是否成功加载
+- 每帧左右检测数
+- 是否完成左右配对
+- 当前视差和极线误差
+- 三角化后的 3D 位置和重投影误差
+- 3D 跟踪状态
+- 预测落点和落地时间
+
+### 4. 没有实拍时先跑合成双目验证
+
+先生成一组双目合成数据和对应标定：
+
+```bash
+uv run python scripts/generate_synthetic_stereo.py \
+  --output-dir data/samples/stereo_synthetic
+```
+
+再直接跑：
+
+```bash
+uv run python scripts/run_stereo_pipeline.py \
+  --config configs/experiments/stereo_synthetic.yaml
+```
+
+第一版双目 pipeline 已经在这套合成数据上验证通过，可用于先检查环境、日志、目录结构和整体链路是否正常。
 
 ## 当前里程碑
 
