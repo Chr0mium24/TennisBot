@@ -188,6 +188,33 @@ uv run python scripts/record_stereo_video.py \
 - 左右帧数
 - 左右丢帧数
 
+如果当前硬件仍然使用单 UVC gadget 对外导出，那么 PC 侧无法直接同时拿到两路画面。这种情况下需要在板端本机直接录制两路 ISP 输出：
+
+```bash
+bash scripts/record_board_stereo.sh /data/stereo/session_001
+```
+
+可通过环境变量覆盖默认设备和参数：
+
+```bash
+LEFT_DEVICE=/dev/video22 \
+RIGHT_DEVICE=/dev/video31 \
+WIDTH=3840 HEIGHT=2160 FPS=30 DURATION=10 \
+bash scripts/record_board_stereo.sh /data/stereo/session_001
+```
+
+这个脚本必须运行在板端 Linux 上，它直接读取板端的 `/dev/video22` 和 `/dev/video31`，绕过单路 USB UVC 导出限制。输出同样是：
+
+- `left.mp4`
+- `right.mp4`
+- `session_meta.json`
+- `left_gst.log`
+- `right_gst.log`
+
+真实双目标定和板端采集的完整流程已经拆到：
+
+- [docs/stereo_calibration_workflow.md](/home/cr/Codes/TennisBotCV/docs/stereo_calibration_workflow.md)
+
 ### 3. 跑双目识别、三角化和轨迹预测
 
 把配置文件中的视频和标定路径改成你的数据：
