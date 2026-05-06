@@ -13,5 +13,5 @@ data/calibration/board_charuco_pairs/
 data/calibration/board_stereo_charuco.json
 data/recordings/board_test_001/
 data/samples/stereo_synthetic/
-scripts/test_camera_ffmpeg.py
-scripts/test_camera_views.py
+scripts/hardware/test_camera_ffmpeg.py
+scripts/hardware/test_camera_views.py

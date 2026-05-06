@@ -1,20 +1,11 @@
-#!/usr/bin/env python3
-"""Generate synthetic tennis ball videos with 3D physics and pinhole camera projection.
+"""Synthetic tennis ball video generation with 3D physics and pinhole camera projection.
 
-Outputs an MP4 video + ground_truth.json for downstream calibration and pipeline evaluation.
-
-Usage:
-    python scripts/generate_synthetic_video.py --output data/samples/syn.mp4
-    python scripts/generate_synthetic_video.py --cam-y -10 --fov 60 --output data/samples/syn_wide.mp4
+Shared library used by CLI scripts. No script-to-script imports.
 """
 
 from __future__ import annotations
 
-import argparse
-import json
-import sys
 from dataclasses import dataclass
-from pathlib import Path
 
 import cv2
 import numpy as np
@@ -126,7 +117,6 @@ def generate_trajectory(cfg: BallConfig, fps: float, max_duration: float = 10.0)
 def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], traj_history: list[tuple[float, float, float]]) -> np.ndarray:
     img = np.full((cam.height, cam.width, 3), COLOR_SKY, dtype=np.uint8)
 
-    # Court surface
     corners_3d = np.array([
         [0, 0, 0], [COURT_WIDTH, 0, 0],
         [COURT_WIDTH, COURT_LENGTH, 0], [0, COURT_LENGTH, 0],
@@ -140,7 +130,6 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
         pts_arr = np.array(corner_pts, dtype=np.int32)
         cv2.fillPoly(img, [pts_arr], COLOR_COURT)
 
-    # Court lines
     segments = [
         ((0, 0, 0), (COURT_WIDTH, 0, 0)),
         ((0, COURT_LENGTH, 0), (COURT_WIDTH, COURT_LENGTH, 0)),
@@ -158,7 +147,6 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
         if a and b:
             cv2.line(img, (int(a[0]), int(a[1])), (int(b[0]), int(b[1])), COLOR_LINES, 2)
 
-    # Net
     for base_x_factor in (0.0, 1.0):
         base = np.array([COURT_WIDTH * base_x_factor, NET_Y, 0.0])
         top = np.array([COURT_WIDTH * base_x_factor, NET_Y, NET_HEIGHT])
@@ -171,7 +159,6 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
     if ptl and ptr:
         cv2.line(img, (int(ptl[0]), int(ptl[1])), (int(ptr[0]), int(ptr[1])), COLOR_NET, 2)
 
-    # Trail history
     trail_pts: list[tuple[int, int]] = []
     for hist in traj_history[-TRAIL_LENGTH:]:
         pt = cam.project(hist)
@@ -181,13 +168,11 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
         alpha = int(255 * i / len(trail_pts))
         cv2.line(img, trail_pts[i - 1], trail_pts[i], (alpha, 180, 255 - alpha // 2), 1)
 
-    # Ball shadow
     sh_pt = cam.project((ball_3d[0], ball_3d[1], 0.02))
     if sh_pt:
         sr = max(2, int(BALL_RADIUS_PX * 0.7))
         cv2.circle(img, (int(sh_pt[0]), int(sh_pt[1])), sr, COLOR_SHADOW, -1)
 
-    # Ball
     b_pt = cam.project(ball_3d)
     if b_pt:
         bx, by = int(b_pt[0]), int(b_pt[1])
@@ -197,13 +182,14 @@ def render_frame(cam: CameraProjection, ball_3d: tuple[float, float, float], tra
     return img
 
 
-def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg: BallConfig, fps: float = 30.0, lookat_velocity: tuple[float, float, float] | None = None) -> dict:
+def generate_synthetic_video(output_path, cam_cfg: CameraConfig, ball_cfg: BallConfig, fps: float = 30.0, lookat_velocity: tuple[float, float, float] | None = None) -> dict:
+    from pathlib import Path
+
     traj, t_land, landing_3d = generate_trajectory(ball_cfg, fps)
 
     fourcc = cv2.VideoWriter_fourcc(*"mp4v")
     writer = cv2.VideoWriter(str(output_path), fourcc, fps, (cam_cfg.width, cam_cfg.height))
 
-    # First camera used for GT corners
     cam_first = CameraProjection(cam_cfg)
 
     traj_history: list[tuple[float, float, float]] = []
@@ -226,13 +212,12 @@ def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg:
         ball = (bx, by, bz)
         traj_history.append(ball)
         frame = render_frame(cam, ball, traj_history)
-        cv2.putText(frame, f"t={traj_history[-1][0] if hasattr(traj_history[-1], '__getitem__') else ''}", (8, 28),
+        cv2.putText(frame, f"t={frame_idx / fps:.2f}s", (8, 28),
                     cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         writer.write(frame)
 
     writer.release()
 
-    # Auto-calibration points: court corners (pixel, world)
     world_corners = [
         (0.0, 0.0), (COURT_WIDTH, 0.0),
         (COURT_WIDTH, COURT_LENGTH), (0.0, COURT_LENGTH),
@@ -261,60 +246,3 @@ def generate_synthetic_video(output_path: Path, cam_cfg: CameraConfig, ball_cfg:
         "trajectory_3d": [[round(t, 4), round(x, 4), round(y, 4), round(z, 4)] for t, x, y, z in traj],
     }
     return gt
-
-
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Generate synthetic tennis ball video")
-    parser.add_argument("--output", default="data/samples/synthetic.mp4")
-    parser.add_argument("--width", type=int, default=640)
-    parser.add_argument("--height", type=int, default=480)
-    parser.add_argument("--fps", type=float, default=30.0)
-    parser.add_argument("--fov", type=float, default=50.0)
-    parser.add_argument("--cam-x", type=float, default=COURT_WIDTH / 2)
-    parser.add_argument("--cam-y", type=float, default=-8.0)
-    parser.add_argument("--cam-z", type=float, default=4.0)
-    parser.add_argument("--look-x", type=float, default=COURT_WIDTH / 2)
-    parser.add_argument("--look-y", type=float, default=11.885)
-    parser.add_argument("--look-z", type=float, default=1.0)
-    parser.add_argument("--ball-x", type=float, default=COURT_WIDTH / 2)
-    parser.add_argument("--ball-y", type=float, default=18.0)
-    parser.add_argument("--ball-z", type=float, default=1.5)
-    parser.add_argument("--vel-x", type=float, default=0.0)
-    parser.add_argument("--vel-y", type=float, default=-5.0)
-    parser.add_argument("--vel-z", type=float, default=4.0)
-    parser.add_argument("--gravity", type=float, default=9.81)
-    parser.add_argument("--gt", default=None, help="Ground truth JSON path (default: <output>.json)")
-    args = parser.parse_args()
-
-    cam_cfg = CameraConfig(
-        pos=(args.cam_x, args.cam_y, args.cam_z),
-        lookat=(args.look_x, args.look_y, args.look_z),
-        fov_deg=args.fov,
-        width=args.width,
-        height=args.height,
-    )
-    ball_cfg = BallConfig(
-        start=(args.ball_x, args.ball_y, args.ball_z),
-        velocity=(args.vel_x, args.vel_y, args.vel_z),
-        gravity=args.gravity,
-    )
-
-    out_video = Path(args.output)
-    out_video.parent.mkdir(parents=True, exist_ok=True)
-    gt = generate_synthetic_video(out_video, cam_cfg, ball_cfg, args.fps)
-
-    gt_path = Path(args.gt) if args.gt else out_video.with_suffix(".gt.json")
-    gt_path.write_text(json.dumps(gt, indent=2), encoding="utf-8")
-
-    print(f"Video: {out_video} ({len(gt['trajectory_3d'])} frames)")
-    print(f"Ground truth: {gt_path}")
-    if gt["landing_3d"]:
-        print(f"Landing (3D): ({gt['landing_3d'][0]:.3f}, {gt['landing_3d'][1]:.3f}) at t={gt['landing_time_s']:.3f}s")
-    print(f"Calibration corners (pixel→world):")
-    for pw, ww in zip(gt["court_corners_pixel"], gt["court_corners_world"]):
-        print(f"  {pw} → {ww}")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

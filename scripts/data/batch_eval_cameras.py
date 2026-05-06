@@ -8,7 +8,7 @@ For each camera config:
   4. Compare pred_landing_x/y (already world coords) against 3D ground truth
 
 Usage:
-    python scripts/batch_eval_cameras.py
+    python scripts/data/batch_eval_cameras.py
 """
 
 from __future__ import annotations
@@ -20,14 +20,12 @@ from tempfile import TemporaryDirectory
 
 import numpy as np
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
-SCRIPTS_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(SRC_ROOT))
-sys.path.insert(0, str(SCRIPTS_DIR))
 
 from tennisbotcv_minimal.pipeline import run_pipeline as run_pipeline_minimal
-from generate_synthetic_video import (
+from tennisbotcv_minimal.synthetic import (
     BallConfig,
     CameraConfig,
     CameraProjection,

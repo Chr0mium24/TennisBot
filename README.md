@@ -74,33 +74,33 @@ tracker 现在显式消费“每帧 detection 列表”，最小外部检测样�
 运行方式：
 
 ```bash
-python scripts/run_minimal_pipeline.py
+python scripts/pipeline/run_minimal_pipeline.py
 ```
 
 图像序列模式：
 
 ```bash
-python scripts/generate_sample_image_sequence.py
-python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_image_sequence.yaml
+python scripts/data/generate_sample_image_sequence.py
+python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/minimal_image_sequence.yaml
 ```
 
 帧目录加外部检测结果模式：
 
 ```bash
-python scripts/generate_sample_image_sequence.py
-python scripts/generate_frame_directory_sample.py
-python scripts/run_minimal_pipeline.py --config configs/experiments/minimal_external_detections.yaml
+python scripts/data/generate_sample_image_sequence.py
+python scripts/data/generate_frame_directory_sample.py
+python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/minimal_external_detections.yaml
 ```
 
 真实记录视频加手动球场标定：
 
 ```bash
-python scripts/calibrate_court.py \
+python scripts/calibration/calibrate_court.py \
   --video data/samples/record/VID_20260504_100653.mp4 \
   --output /tmp/record_court.yaml \
   --experiment-output configs/experiments/record_video_court.yaml
 
-python scripts/run_minimal_pipeline.py --config configs/experiments/record_video_court.yaml
+python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/record_video_court.yaml
 ```
 
 该标定工具支持点击任意已知的场内白线交点，不要求全场四角都可见。当前 `record_video_court` 配置使用双打场坐标：`x=0..10.97m`，`y=0..23.77m`，`world_x/world_y` 表示球心像素投影到该球场平面后的米制坐标，`pred_world_x/pred_world_y` 表示短时预测点投影到球场平面后的米制坐标。
@@ -124,8 +124,8 @@ python scripts/run_minimal_pipeline.py --config configs/experiments/record_video
 
 代码入口：
 
-- [scripts/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_minimal_pipeline.py)
-- [scripts/run_stereo_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/run_stereo_pipeline.py)
+- [scripts/pipeline/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/pipeline/run_minimal_pipeline.py)
+- [scripts/pipeline/run_stereo_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/pipeline/run_stereo_pipeline.py)
 - [src/tennisbotcv_minimal/cli.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/cli.py)
 - [src/tennisbotcv_minimal/pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/pipeline.py)
 - [src/tennisbotcv_minimal/stereo_pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/stereo_pipeline.py)
@@ -149,7 +149,7 @@ python scripts/run_minimal_pipeline.py --config configs/experiments/record_video
 准备左右相机同步拍摄的 ChArUco 图片目录：
 
 ```bash
-uv run python scripts/calibrate_stereo_charuco.py \
+uv run python scripts/calibration/calibrate_stereo_charuco.py \
   --left-dir data/calib/left \
   --right-dir data/calib/right \
   --output data/calibration/stereo_front_10cm.json
@@ -224,7 +224,7 @@ bash scripts/record_board_stereo.sh /data/stereo/session_001
 然后运行：
 
 ```bash
-uv run python scripts/run_stereo_pipeline.py \
+uv run python scripts/pipeline/run_stereo_pipeline.py \
   --config configs/experiments/stereo_video_pair.yaml
 ```
 
@@ -257,7 +257,7 @@ uv run python scripts/generate_synthetic_stereo.py \
 再直接跑：
 
 ```bash
-uv run python scripts/run_stereo_pipeline.py \
+uv run python scripts/pipeline/run_stereo_pipeline.py \
   --config configs/experiments/stereo_synthetic.yaml
 ```
 

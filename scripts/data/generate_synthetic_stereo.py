@@ -1,38 +1,31 @@
 #!/usr/bin/env python3
+"""Generate synthetic stereo tennis videos from a pair of pinhole cameras.
+
+Outputs left.mp4 + right.mp4 + stereo_calibration.json + stereo_gt.json.
+
+Usage:
+    python scripts/data/generate_synthetic_stereo.py --output-dir data/samples/stereo_synthetic
+"""
 
 from __future__ import annotations
 
 import argparse
-import importlib.util
 import json
-from pathlib import Path
 import sys
+from pathlib import Path
 
-import cv2
 import numpy as np
 
-
-REPO_ROOT = Path(__file__).resolve().parents[1]
-SRC_ROOT = REPO_ROOT / "src"
-
-if str(SRC_ROOT) not in sys.path:
-    sys.path.insert(0, str(SRC_ROOT))
+REPO_ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO_ROOT / "src"))
 
 from tennisbotcv_minimal.stereo_calib import create_stereo_calibration
-
-
-_MODULE_PATH = REPO_ROOT / "scripts" / "generate_synthetic_video.py"
-_SPEC = importlib.util.spec_from_file_location("generate_synthetic_video_module", _MODULE_PATH)
-if _SPEC is None or _SPEC.loader is None:
-    raise RuntimeError(f"Cannot load synthetic video module from {_MODULE_PATH}")
-_MODULE = importlib.util.module_from_spec(_SPEC)
-sys.modules[_SPEC.name] = _MODULE
-_SPEC.loader.exec_module(_MODULE)
-
-BallConfig = _MODULE.BallConfig
-CameraConfig = _MODULE.CameraConfig
-CameraProjection = _MODULE.CameraProjection
-generate_synthetic_video = _MODULE.generate_synthetic_video
+from tennisbotcv_minimal.synthetic import (
+    BallConfig,
+    CameraConfig,
+    CameraProjection,
+    generate_synthetic_video,
+)
 
 
 def main() -> int:
@@ -119,7 +112,7 @@ def main() -> int:
         "left_gt": left_gt,
         "right_gt": right_gt,
         "baseline_m": args.baseline,
-        "calibration_path": str(calibration_path.relative_to(REPO_ROOT)),
+        "calibration_path": str(calibration_path),
     }
     (output_dir / "stereo_gt.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
     print(f"Left video: {left_video}")
@@ -130,8 +123,6 @@ def main() -> int:
 
 
 def _camera_matrix_from_projection(projection: CameraProjection):
-    import numpy as np
-
     return np.array(
         [
             [projection.fx, 0.0, projection.cx],
@@ -143,14 +134,10 @@ def _camera_matrix_from_projection(projection: CameraProjection):
 
 
 def _as_col(values: tuple[float, float, float]):
-    import numpy as np
-
     return np.array(values, dtype=np.float64).reshape(3, 1)
 
 
 def _skew(translation):
-    import numpy as np
-
     tx, ty, tz = translation.reshape(3)
     return np.array([[0.0, -tz, ty], [tz, 0.0, -tx], [-ty, tx, 0.0]], dtype=np.float64)
 
