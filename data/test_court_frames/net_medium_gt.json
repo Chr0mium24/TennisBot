@@ -1,0 +1,163 @@
+{
+  "scenario": "net_medium",
+  "camera": {
+    "pos": [
+      5.485,
+      11.885,
+      2.5
+    ],
+    "lookat": [
+      5.485,
+      5.0,
+      0.0
+    ],
+    "fov_deg": 60,
+    "width": 1280,
+    "height": 720
+  },
+  "homography_H": [
+    [
+      0.019911237633106336,
+      -0.04106030204003625,
+      -7.258192364248346
+    ],
+    [
+      6.318673598207144e-11,
+      -0.09576745037240164,
+      26.001821344887382
+    ],
+    [
+      2.372220828470143e-11,
+      -0.007485925733149795,
+      1.0
+    ]
+  ],
+  "visible_reference_points": [
+    {
+      "name": "near_svc_x_center",
+      "world_x": 5.485,
+      "world_y": 5.484999999999999,
+      "pixel_x": 640.0,
+      "pixel_y": 375.03
+    },
+    {
+      "name": "near_svc_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 5.484999999999999,
+      "pixel_x": 1013.54,
+      "pixel_y": 375.03
+    },
+    {
+      "name": "near_svc_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 5.484999999999999,
+      "pixel_x": 266.46,
+      "pixel_y": 375.03
+    },
+    {
+      "name": "near_base_x_left_doubles",
+      "world_x": 0.0,
+      "world_y": 0.0,
+      "pixel_x": 924.43,
+      "pixel_y": 271.51
+    },
+    {
+      "name": "near_base_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 0.0,
+      "pixel_x": 853.38,
+      "pixel_y": 271.51
+    },
+    {
+      "name": "near_base_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 0.0,
+      "pixel_x": 426.62,
+      "pixel_y": 271.51
+    },
+    {
+      "name": "near_base_x_right_doubles",
+      "world_x": 10.97,
+      "world_y": 0.0,
+      "pixel_x": 355.57,
+      "pixel_y": 271.51
+    },
+    {
+      "name": "net_x_left_doubles",
+      "world_x": 0.0,
+      "world_y": 11.885,
+      "pixel_x": 4648.28,
+      "pixel_y": 2077.22
+    },
+    {
+      "name": "net_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 11.885,
+      "pixel_x": 3647.12,
+      "pixel_y": 2077.22
+    },
+    {
+      "name": "net_x_center",
+      "world_x": 5.485,
+      "world_y": 11.885,
+      "pixel_x": 640.0,
+      "pixel_y": 2077.22
+    },
+    {
+      "name": "net_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 11.885,
+      "pixel_x": -2367.12,
+      "pixel_y": 2077.22
+    },
+    {
+      "name": "net_x_right_doubles",
+      "world_x": 10.97,
+      "world_y": 11.885,
+      "pixel_x": -3368.28,
+      "pixel_y": 2077.22
+    }
+  ],
+  "visible_court_lines": [
+    {
+      "name": "near_baseline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        0.0
+      ],
+      "pixel_p1": [
+        924.43,
+        271.51
+      ],
+      "pixel_p2": [
+        355.57,
+        271.51
+      ]
+    },
+    {
+      "name": "near_service_line",
+      "world_p1": [
+        1.37,
+        5.484999999999999
+      ],
+      "world_p2": [
+        9.600000000000001,
+        5.484999999999999
+      ],
+      "pixel_p1": [
+        1013.54,
+        375.03
+      ],
+      "pixel_p2": [
+        266.46,
+        375.03
+      ]
+    }
+  ],
+  "num_visible_ref_points": 12,
+  "num_visible_court_lines": 2
+}

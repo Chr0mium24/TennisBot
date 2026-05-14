@@ -1,0 +1,109 @@
+{
+  "scenario": "close_service",
+  "camera": {
+    "pos": [
+      4.0,
+      8.0,
+      1.2
+    ],
+    "lookat": [
+      4.0,
+      5.5,
+      0.0
+    ],
+    "fov_deg": 55,
+    "width": 1280,
+    "height": 720
+  },
+  "homography_H": [
+    [
+      0.0474325559804344,
+      -0.14254220390563324,
+      -26.35678289328375
+    ],
+    [
+      -3.873701870554085e-08,
+      -0.3056098464330756,
+      44.961338761055195
+    ],
+    [
+      -8.550187926630595e-08,
+      -0.03563533269554721,
+      1.0
+    ]
+  ],
+  "visible_reference_points": [
+    {
+      "name": "near_svc_x_center",
+      "world_x": 5.485,
+      "world_y": 5.484999999999999,
+      "pixel_x": 271.47,
+      "pixel_y": 358.39
+    },
+    {
+      "name": "near_svc_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 5.484999999999999,
+      "pixel_x": 1292.69,
+      "pixel_y": 358.39
+    },
+    {
+      "name": "near_svc_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 5.484999999999999,
+      "pixel_x": -749.75,
+      "pixel_y": 358.39
+    },
+    {
+      "name": "near_base_x_left_doubles",
+      "world_x": 0.0,
+      "world_y": 0.0,
+      "pixel_x": 997.79,
+      "pixel_y": 147.12
+    },
+    {
+      "name": "near_base_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 0.0,
+      "pixel_x": 875.24,
+      "pixel_y": 147.12
+    },
+    {
+      "name": "near_base_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 0.0,
+      "pixel_x": 139.1,
+      "pixel_y": 147.12
+    },
+    {
+      "name": "near_base_x_right_doubles",
+      "world_x": 10.97,
+      "world_y": 0.0,
+      "pixel_x": 16.56,
+      "pixel_y": 147.12
+    }
+  ],
+  "visible_court_lines": [
+    {
+      "name": "near_baseline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        0.0
+      ],
+      "pixel_p1": [
+        997.79,
+        147.12
+      ],
+      "pixel_p2": [
+        16.56,
+        147.12
+      ]
+    }
+  ],
+  "num_visible_ref_points": 7,
+  "num_visible_court_lines": 1
+}
