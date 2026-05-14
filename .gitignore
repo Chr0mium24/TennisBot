@@ -15,3 +15,5 @@ data/recordings/board_test_001/
 data/samples/stereo_synthetic/
 scripts/hardware/test_camera_ffmpeg.py
 scripts/hardware/test_camera_views.py
+*.safetensors
+*.egg-info/

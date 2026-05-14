@@ -1,0 +1,54 @@
+experiment_name: record_video_da3
+input:
+  mode: video_file
+  path: data/samples/record/VID_20260504_100653.mp4
+  fps: 60.0
+output:
+  root_dir: logs/runs
+pipeline:
+  detector:
+    type: motion_hsv
+    confidence_threshold: 0.1
+    hue_min: 25
+    hue_max: 55
+    saturation_min: 30
+    value_min: 90
+    motion_threshold: 8
+    motion_blur_kernel: 3
+    min_area_px: 2
+    max_area_px: 300
+    min_box_size_px: 2
+    max_box_size_px: 40
+    max_aspect_ratio: 3.0
+    roi_padding_px: 20
+    temporal_max_distance_px: 160
+    temporal_score_weight: 0.35
+  tracker:
+    max_match_distance_px: 120
+  estimator:
+    type: kalman
+    process_noise: 1.0
+    measurement_noise: 2.0
+  predictor:
+    type: linear
+    horizon_frames: 6
+da3:
+  model_path: models/da3/DA3METRIC-LARGE
+  process_res: 504
+  depth_aggregation: median
+  device: cuda
+court:
+  enabled: true
+  pixel_points:
+    - [1382, 757]
+    - [998, 698]
+    - [1392, 519]
+    - [848, 473]
+  world_points:
+    - [10.97, 0.0]
+    - [9.600000000000001, 0.0]
+    - [9.600000000000001, 5.484999999999999]
+    - [5.485, 5.484999999999999]
+  # When false, skip world-coordinate mapping and report pixel+depth only.
+  # Useful when the calibration quadrilateral does not cover the ball trajectory.
+  compute_world_coords: true
