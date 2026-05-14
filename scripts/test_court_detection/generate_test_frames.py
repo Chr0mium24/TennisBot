@@ -92,10 +92,10 @@ class TestScenario:
 SCENARIOS = [
     TestScenario("overhead", (5.485, -2.0, 18.0), (5.485, 11.885, 0.0), 60, 1280, 720),
     TestScenario("side_low", (5.485, -1.5, 1.5), (5.485, 12.0, 0.0), 70, 1280, 720),
-    TestScenario("net_low", (5.485, 11.885, 1.5), (5.485, 4.0, 0.0), 70, 1280, 720),
-    TestScenario("net_medium", (5.485, 11.885, 2.5), (5.485, 5.0, 0.0), 60, 1280, 720),
+    TestScenario("net_wide", (5.485, 10.0, 3.5), (5.485, 5.0, 0.5), 90, 1280, 720),
+    TestScenario("net_medium", (5.485, 11.0, 4.0), (5.485, 6.0, 0.0), 80, 1280, 720),
     TestScenario("corner", (1.0, -1.0, 2.0), (5.485, 10.0, 0.0), 65, 1280, 720),
-    TestScenario("close_service", (4.0, 8.0, 1.2), (4.0, 5.5, 0.0), 55, 1280, 720),
+    TestScenario("service_near", (4.0, 7.0, 2.5), (4.5, 4.0, 0.0), 70, 1280, 720),
     TestScenario("behind_baseline", (5.485, -4.0, 3.0), (5.485, 8.0, 0.0), 50, 1280, 720),
     TestScenario("diagonal_far", (1.0, 1.0, 3.0), (6.0, 18.0, 0.0), 55, 1280, 720),
 ]
@@ -116,6 +116,53 @@ def compute_ground_truth_homography(cam: CameraProjection) -> np.ndarray | None:
     dst = np.array(world_pts, dtype=np.float32)
     H, mask = cv2.findHomography(src, dst)
     return H
+
+
+def compute_visible_lines(cam: CameraProjection, frame_w: int, frame_h: int) -> list[dict]:
+    result = []
+    for name, p1, p2 in COURT_LINES:
+        n_samples = 200
+        projected = []
+        for i in range(n_samples + 1):
+            t = i / n_samples
+            wx = p1[0] + (p2[0] - p1[0]) * t
+            wy = p1[1] + (p2[1] - p1[1]) * t
+            pt = cam.project((wx, wy, 0.0))
+            if pt is not None:
+                projected.append((pt[0], pt[1]))
+        in_frame = [(x, y) for x, y in projected if 0 <= x <= frame_w and 0 <= y <= frame_h]
+        if len(in_frame) < 2:
+            continue
+        min_t_visible = None
+        max_t_visible = None
+        for i in range(n_samples + 1):
+            t = i / n_samples
+            wx = p1[0] + (p2[0] - p1[0]) * t
+            wy = p1[1] + (p2[1] - p1[1]) * t
+            pt = cam.project((wx, wy, 0.0))
+            if pt is not None and 0 <= pt[0] <= frame_w and 0 <= pt[1] <= frame_h:
+                if min_t_visible is None:
+                    min_t_visible = t
+                max_t_visible = t
+        if min_t_visible is None or max_t_visible is None:
+            continue
+        clip_p1 = (p1[0] + (p2[0] - p1[0]) * min_t_visible, p1[1] + (p2[1] - p1[1]) * min_t_visible)
+        clip_p2 = (p1[0] + (p2[0] - p1[0]) * max_t_visible, p1[1] + (p2[1] - p1[1]) * max_t_visible)
+        px1 = cam.project((clip_p1[0], clip_p1[1], 0.0))
+        px2 = cam.project((clip_p2[0], clip_p2[1], 0.0))
+        if px1 is None or px2 is None:
+            continue
+        result.append({
+            "name": name,
+            "world_p1": list(p1),
+            "world_p2": list(p2),
+            "world_type": "constant_y" if abs(p2[1] - p1[1]) < 0.01 else "constant_x" if abs(p2[0] - p1[0]) < 0.01 else "diagonal",
+            "pixel_clip_p1": [round(px1[0], 2), round(px1[1], 2)],
+            "pixel_clip_p2": [round(px2[0], 2), round(px2[1], 2)],
+            "pixel_world_p1": [round(cam.project((p1[0], p1[1], 0.0))[0], 2), round(cam.project((p1[0], p1[1], 0.0))[1], 2)] if cam.project((p1[0], p1[1], 0.0)) else None,
+            "pixel_world_p2": [round(cam.project((p2[0], p2[1], 0.0))[0], 2), round(cam.project((p2[0], p2[1], 0.0))[1], 2)] if cam.project((p2[0], p2[1], 0.0)) else None,
+        })
+    return result
 
 
 def visible_reference_points(cam: CameraProjection) -> list[dict]:
@@ -219,25 +266,7 @@ def main() -> int:
         H = compute_ground_truth_homography(cam)
         visible = visible_reference_points(cam)
 
-        visible_lines = []
-        for name, p1, p2 in COURT_LINES:
-            a = cam.project((p1[0], p1[1], 0.0))
-            b = cam.project((p2[0], p2[1], 0.0))
-            if a is not None and b is not None:
-                in_frame = (
-                    -100 <= a[0] <= scenario.width + 100
-                    and -100 <= a[1] <= scenario.height + 100
-                    and -100 <= b[0] <= scenario.width + 100
-                    and -100 <= b[1] <= scenario.height + 100
-                )
-                if in_frame:
-                    visible_lines.append({
-                        "name": name,
-                        "world_p1": list(p1),
-                        "world_p2": list(p2),
-                        "pixel_p1": [round(a[0], 2), round(a[1], 2)],
-                        "pixel_p2": [round(b[0], 2), round(b[1], 2)],
-                    })
+        visible_lines = compute_visible_lines(cam, scenario.width, scenario.height)
 
         gt = {
             "scenario": scenario.name,

@@ -1,0 +1,271 @@
+{
+  "scenario": "service_near",
+  "camera": {
+    "pos": [
+      4.0,
+      7.0,
+      2.5
+    ],
+    "lookat": [
+      4.5,
+      4.0,
+      0.0
+    ],
+    "fov_deg": 70,
+    "width": 1280,
+    "height": 720
+  },
+  "homography_H": [
+    [
+      -0.050971852474130844,
+      0.05847492292945062,
+      41.93804907880003
+    ],
+    [
+      -0.008495604097015339,
+      0.14413845625551175,
+      -19.460001484127726
+    ],
+    [
+      -7.998089337066105e-08,
+      0.015967315465515736,
+      1.0
+    ]
+  ],
+  "visible_reference_points": [
+    {
+      "name": "near_svc_x_center",
+      "world_x": 5.485,
+      "world_y": 5.484999999999999,
+      "pixel_x": 426.71,
+      "pixel_y": 505.15
+    },
+    {
+      "name": "near_svc_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 5.484999999999999,
+      "pixel_x": 1247.09,
+      "pixel_y": 628.37
+    },
+    {
+      "name": "near_svc_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 5.484999999999999,
+      "pixel_x": -145.35,
+      "pixel_y": 419.22
+    },
+    {
+      "name": "near_base_x_left_doubles",
+      "world_x": 0.0,
+      "world_y": 0.0,
+      "pixel_x": 1048.55,
+      "pixel_y": 196.81
+    },
+    {
+      "name": "near_base_x_left_singles",
+      "world_x": 1.37,
+      "world_y": 0.0,
+      "pixel_x": 932.29,
+      "pixel_y": 189.96
+    },
+    {
+      "name": "near_base_x_right_singles",
+      "world_x": 9.600000000000001,
+      "world_y": 0.0,
+      "pixel_x": 345.44,
+      "pixel_y": 155.37
+    },
+    {
+      "name": "near_base_x_right_doubles",
+      "world_x": 10.97,
+      "world_y": 0.0,
+      "pixel_x": 263.0,
+      "pixel_y": 150.51
+    }
+  ],
+  "visible_court_lines": [
+    {
+      "name": "near_baseline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        0.0
+      ],
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
+        1048.55,
+        196.81
+      ],
+      "pixel_clip_p2": [
+        263.0,
+        150.51
+      ],
+      "pixel_world_p1": [
+        1048.55,
+        196.81
+      ],
+      "pixel_world_p2": [
+        263.0,
+        150.51
+      ]
+    },
+    {
+      "name": "left_doubles_sideline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        0.0,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        1048.55,
+        196.81
+      ],
+      "pixel_clip_p2": [
+        1267.29,
+        387.49
+      ],
+      "pixel_world_p1": [
+        1048.55,
+        196.81
+      ],
+      "pixel_world_p2": null
+    },
+    {
+      "name": "right_doubles_sideline",
+      "world_p1": [
+        10.97,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        263.0,
+        150.51
+      ],
+      "pixel_clip_p2": [
+        2.56,
+        264.28
+      ],
+      "pixel_world_p1": [
+        263.0,
+        150.51
+      ],
+      "pixel_world_p2": null
+    },
+    {
+      "name": "left_singles_sideline",
+      "world_p1": [
+        1.37,
+        0.0
+      ],
+      "world_p2": [
+        1.37,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        932.29,
+        189.96
+      ],
+      "pixel_clip_p2": [
+        1263.46,
+        651.17
+      ],
+      "pixel_world_p1": [
+        932.29,
+        189.96
+      ],
+      "pixel_world_p2": null
+    },
+    {
+      "name": "right_singles_sideline",
+      "world_p1": [
+        9.600000000000001,
+        0.0
+      ],
+      "world_p2": [
+        9.600000000000001,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        345.44,
+        155.37
+      ],
+      "pixel_clip_p2": [
+        12.5,
+        334.36
+      ],
+      "pixel_world_p1": [
+        345.44,
+        155.37
+      ],
+      "pixel_world_p2": null
+    },
+    {
+      "name": "near_service_line",
+      "world_p1": [
+        1.37,
+        5.484999999999999
+      ],
+      "world_p2": [
+        9.600000000000001,
+        5.484999999999999
+      ],
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
+        1247.09,
+        628.37
+      ],
+      "pixel_clip_p2": [
+        1.9,
+        441.34
+      ],
+      "pixel_world_p1": [
+        1247.09,
+        628.37
+      ],
+      "pixel_world_p2": [
+        -145.35,
+        419.22
+      ]
+    },
+    {
+      "name": "center_service_line",
+      "world_p1": [
+        5.485,
+        5.484999999999999
+      ],
+      "world_p2": [
+        5.485,
+        18.285
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        426.71,
+        505.15
+      ],
+      "pixel_clip_p2": [
+        309.06,
+        711.18
+      ],
+      "pixel_world_p1": [
+        426.71,
+        505.15
+      ],
+      "pixel_world_p2": null
+    }
+  ],
+  "num_visible_ref_points": 7,
+  "num_visible_court_lines": 7
+}

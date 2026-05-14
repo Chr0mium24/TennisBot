@@ -169,25 +169,6 @@
   ],
   "visible_court_lines": [
     {
-      "name": "near_baseline",
-      "world_p1": [
-        0.0,
-        0.0
-      ],
-      "world_p2": [
-        10.97,
-        0.0
-      ],
-      "pixel_p1": [
-        418.98,
-        739.21
-      ],
-      "pixel_p2": [
-        861.02,
-        739.21
-      ]
-    },
-    {
       "name": "far_baseline",
       "world_p1": [
         0.0,
@@ -197,11 +178,20 @@
         10.97,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         525.97,
         164.36
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        754.03,
+        164.36
+      ],
+      "pixel_world_p1": [
+        525.97,
+        164.36
+      ],
+      "pixel_world_p2": [
         754.03,
         164.36
       ]
@@ -216,11 +206,20 @@
         0.0,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        423.05,
+        717.33
+      ],
+      "pixel_clip_p2": [
+        525.97,
+        164.36
+      ],
+      "pixel_world_p1": [
         418.98,
         739.21
       ],
-      "pixel_p2": [
+      "pixel_world_p2": [
         525.97,
         164.36
       ]
@@ -235,11 +234,20 @@
         10.97,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        856.95,
+        717.33
+      ],
+      "pixel_clip_p2": [
+        754.03,
+        164.36
+      ],
+      "pixel_world_p1": [
         861.02,
         739.21
       ],
-      "pixel_p2": [
+      "pixel_world_p2": [
         754.03,
         164.36
       ]
@@ -254,11 +262,20 @@
         1.37,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        477.24,
+        717.33
+      ],
+      "pixel_clip_p2": [
+        554.45,
+        164.36
+      ],
+      "pixel_world_p1": [
         474.18,
         739.21
       ],
-      "pixel_p2": [
+      "pixel_world_p2": [
         554.45,
         164.36
       ]
@@ -273,11 +290,20 @@
         9.600000000000001,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        802.76,
+        717.33
+      ],
+      "pixel_clip_p2": [
+        725.55,
+        164.36
+      ],
+      "pixel_world_p1": [
         805.82,
         739.21
       ],
-      "pixel_p2": [
+      "pixel_world_p2": [
         725.55,
         164.36
       ]
@@ -292,11 +318,20 @@
         9.600000000000001,
         5.484999999999999
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         503.69,
         527.86
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        776.31,
+        527.86
+      ],
+      "pixel_world_p1": [
+        503.69,
+        527.86
+      ],
+      "pixel_world_p2": [
         776.31,
         527.86
       ]
@@ -311,11 +346,20 @@
         9.600000000000001,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         543.69,
         241.4
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        736.31,
+        241.4
+      ],
+      "pixel_world_p1": [
+        543.69,
+        241.4
+      ],
+      "pixel_world_p2": [
         736.31,
         241.4
       ]
@@ -330,11 +374,20 @@
         5.485,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
         640.0,
         527.86
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        640.0,
+        241.4
+      ],
+      "pixel_world_p1": [
+        640.0,
+        527.86
+      ],
+      "pixel_world_p2": [
         640.0,
         241.4
       ]
@@ -349,16 +402,25 @@
         10.97,
         11.885
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         489.55,
         360.0
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        790.45,
+        360.0
+      ],
+      "pixel_world_p1": [
+        489.55,
+        360.0
+      ],
+      "pixel_world_p2": [
         790.45,
         360.0
       ]
     }
   ],
   "num_visible_ref_points": 19,
-  "num_visible_court_lines": 10
+  "num_visible_court_lines": 9
 }

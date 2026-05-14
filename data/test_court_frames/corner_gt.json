@@ -169,6 +169,34 @@
   ],
   "visible_court_lines": [
     {
+      "name": "near_baseline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        0.0
+      ],
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
+        1268.48,
+        718.39
+      ],
+      "pixel_clip_p2": [
+        1274.71,
+        714.76
+      ],
+      "pixel_world_p1": [
+        -203.89,
+        1577.85
+      ],
+      "pixel_world_p2": [
+        1649.37,
+        496.06
+      ]
+    },
+    {
       "name": "far_baseline",
       "world_p1": [
         0.0,
@@ -178,13 +206,134 @@
         10.97,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         382.76,
         315.62
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
         637.46,
         307.85
+      ],
+      "pixel_world_p1": [
+        382.76,
+        315.62
+      ],
+      "pixel_world_p2": [
+        637.46,
+        307.85
+      ]
+    },
+    {
+      "name": "left_doubles_sideline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        0.0,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        202.21,
+        704.09
+      ],
+      "pixel_clip_p2": [
+        382.76,
+        315.62
+      ],
+      "pixel_world_p1": [
+        -203.89,
+        1577.85
+      ],
+      "pixel_world_p2": [
+        382.76,
+        315.62
+      ]
+    },
+    {
+      "name": "right_doubles_sideline",
+      "world_p1": [
+        10.97,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        1270.85,
+        425.65
+      ],
+      "pixel_clip_p2": [
+        637.46,
+        307.85
+      ],
+      "pixel_world_p1": [
+        1649.37,
+        496.06
+      ],
+      "pixel_world_p2": [
+        637.46,
+        307.85
+      ]
+    },
+    {
+      "name": "left_singles_sideline",
+      "world_p1": [
+        1.37,
+        0.0
+      ],
+      "world_p2": [
+        1.37,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        524.09,
+        709.64
+      ],
+      "pixel_clip_p2": [
+        419.5,
+        314.5
+      ],
+      "pixel_world_p1": [
+        625.73,
+        1093.59
+      ],
+      "pixel_world_p2": [
+        419.5,
+        314.5
+      ]
+    },
+    {
+      "name": "right_singles_sideline",
+      "world_p1": [
+        9.600000000000001,
+        0.0
+      ],
+      "world_p2": [
+        9.600000000000001,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        1267.64,
+        450.21
+      ],
+      "pixel_clip_p2": [
+        610.0,
+        308.68
+      ],
+      "pixel_world_p1": [
+        1603.94,
+        522.58
+      ],
+      "pixel_world_p2": [
+        610.0,
+        308.68
       ]
     },
     {
@@ -197,11 +346,20 @@
         9.600000000000001,
         5.484999999999999
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         453.82,
         444.17
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        969.59,
+        386.07
+      ],
+      "pixel_world_p1": [
+        453.82,
+        444.17
+      ],
+      "pixel_world_p2": [
         969.59,
         386.07
       ]
@@ -216,11 +374,20 @@
         9.600000000000001,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         423.14,
         328.25
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        658.24,
+        319.07
+      ],
+      "pixel_world_p1": [
+        423.14,
+        328.25
+      ],
+      "pixel_world_p2": [
         658.24,
         319.07
       ]
@@ -235,11 +402,20 @@
         5.485,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
         761.57,
         409.5
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        549.87,
+        323.3
+      ],
+      "pixel_world_p1": [
+        761.57,
+        409.5
+      ],
+      "pixel_world_p2": [
         549.87,
         323.3
       ]
@@ -254,16 +430,25 @@
         10.97,
         11.885
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         360.93,
         362.6
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        796.1,
+        337.35
+      ],
+      "pixel_world_p1": [
+        360.93,
+        362.6
+      ],
+      "pixel_world_p2": [
         796.1,
         337.35
       ]
     }
   ],
   "num_visible_ref_points": 19,
-  "num_visible_court_lines": 5
+  "num_visible_court_lines": 10
 }

@@ -178,12 +178,133 @@
         10.97,
         23.77
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         528.45,
         333.57
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
         751.55,
+        333.57
+      ],
+      "pixel_world_p1": [
+        528.45,
+        333.57
+      ],
+      "pixel_world_p2": [
+        751.55,
+        333.57
+      ]
+    },
+    {
+      "name": "left_doubles_sideline",
+      "world_p1": [
+        0.0,
+        0.0
+      ],
+      "world_p2": [
+        0.0,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        12.13,
+        475.64
+      ],
+      "pixel_clip_p2": [
+        528.45,
+        333.57
+      ],
+      "pixel_world_p1": [
+        -1062.43,
+        771.31
+      ],
+      "pixel_world_p2": [
+        528.45,
+        333.57
+      ]
+    },
+    {
+      "name": "right_doubles_sideline",
+      "world_p1": [
+        10.97,
+        0.0
+      ],
+      "world_p2": [
+        10.97,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        1267.87,
+        475.64
+      ],
+      "pixel_clip_p2": [
+        751.55,
+        333.57
+      ],
+      "pixel_world_p1": [
+        2342.43,
+        771.31
+      ],
+      "pixel_world_p2": [
+        751.55,
+        333.57
+      ]
+    },
+    {
+      "name": "left_singles_sideline",
+      "world_p1": [
+        1.37,
+        0.0
+      ],
+      "world_p2": [
+        1.37,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        0.87,
+        537.28
+      ],
+      "pixel_clip_p2": [
+        556.31,
+        333.57
+      ],
+      "pixel_world_p1": [
+        -637.21,
+        771.31
+      ],
+      "pixel_world_p2": [
+        556.31,
+        333.57
+      ]
+    },
+    {
+      "name": "right_singles_sideline",
+      "world_p1": [
+        9.600000000000001,
+        0.0
+      ],
+      "world_p2": [
+        9.600000000000001,
+        23.77
+      ],
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
+        1279.13,
+        537.28
+      ],
+      "pixel_clip_p2": [
+        723.69,
+        333.57
+      ],
+      "pixel_world_p1": [
+        1917.21,
+        771.31
+      ],
+      "pixel_world_p2": [
+        723.69,
         333.57
       ]
     },
@@ -197,11 +318,20 @@
         9.600000000000001,
         5.484999999999999
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         342.35,
         412.04
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        937.65,
+        412.04
+      ],
+      "pixel_world_p1": [
+        342.35,
+        412.04
+      ],
+      "pixel_world_p2": [
         937.65,
         412.04
       ]
@@ -216,11 +346,20 @@
         9.600000000000001,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         533.31,
         342.0
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        746.69,
+        342.0
+      ],
+      "pixel_world_p1": [
+        533.31,
+        342.0
+      ],
+      "pixel_world_p2": [
         746.69,
         342.0
       ]
@@ -235,11 +374,20 @@
         5.485,
         18.285
       ],
-      "pixel_p1": [
+      "world_type": "constant_x",
+      "pixel_clip_p1": [
         640.0,
         412.04
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        640.0,
+        342.0
+      ],
+      "pixel_world_p1": [
+        640.0,
+        412.04
+      ],
+      "pixel_world_p2": [
         640.0,
         342.0
       ]
@@ -254,16 +402,25 @@
         10.97,
         11.885
       ],
-      "pixel_p1": [
+      "world_type": "constant_y",
+      "pixel_clip_p1": [
         430.63,
         360.48
       ],
-      "pixel_p2": [
+      "pixel_clip_p2": [
+        849.37,
+        360.48
+      ],
+      "pixel_world_p1": [
+        430.63,
+        360.48
+      ],
+      "pixel_world_p2": [
         849.37,
         360.48
       ]
     }
   ],
   "num_visible_ref_points": 19,
-  "num_visible_court_lines": 5
+  "num_visible_court_lines": 9
 }
