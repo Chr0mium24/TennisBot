@@ -1,10 +1,9 @@
 import { useState } from 'react';
-import { Camera, Crosshair, Pause, Play, SlidersHorizontal } from 'lucide-react';
+import { Crosshair, Pause, Play, SlidersHorizontal, Activity } from 'lucide-react';
 import { CAMERA_MOUNTS } from '../../constants/simulation.js';
 import { getCameraPose, getRobotStart } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
 import { CameraFeed } from './CameraFeed.jsx';
-import { CameraRigReadout } from './CameraRigReadout.jsx';
 import { Field } from './Field.jsx';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
 
@@ -23,9 +22,8 @@ export function ControlPanel({
   const fallbackFeeds = getFallbackFeeds();
   const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
   const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
-  const [activeTab, setActiveTab] = useState('cameras');
+  const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
-    { id: 'cameras', label: '摄像头', icon: Camera },
     { id: 'tracking', label: '追踪', icon: Crosshair },
     { id: 'launch', label: '发射', icon: SlidersHorizontal },
   ];
@@ -40,10 +38,21 @@ export function ControlPanel({
         <p className="mt-1 text-sm text-stone-600">双摄像头锁定小球，预测落点并驱动车身提前移动。</p>
       </div>
 
+      <div className="shrink-0 border-b border-stone-200 px-4 py-4 sm:px-6">
+        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-500">
+          <Activity size={14} />
+          摄像头预览
+        </div>
+        <div className="grid gap-3">
+          <CameraFeed feed={wideFeed} telemetry={telemetry} sharedScene={sharedScene} />
+          <CameraFeed feed={teleFeed} telemetry={telemetry} sharedScene={sharedScene} />
+        </div>
+      </div>
+
       <div className="shrink-0 border-b border-stone-200 px-3 py-3 sm:px-6">
         <div
           className="grid min-w-0 gap-1 rounded-md bg-stone-100 p-1 sm:gap-2"
-          style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+          style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -70,16 +79,6 @@ export function ControlPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="grid min-w-0 gap-5 px-4 py-5 sm:px-6">
-          {activeTab === 'cameras' ? (
-            <>
-              <div className="grid gap-3">
-                <CameraFeed feed={wideFeed} telemetry={telemetry} sharedScene={sharedScene} />
-                <CameraFeed feed={teleFeed} telemetry={telemetry} sharedScene={sharedScene} />
-              </div>
-              <CameraRigReadout />
-            </>
-          ) : null}
-
           {activeTab === 'tracking' ? <TelemetryReadout telemetry={telemetry} /> : null}
 
           {activeTab === 'launch' ? (
