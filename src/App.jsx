@@ -17,11 +17,6 @@ function App() {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
   };
 
-  const reset = () => {
-    setParams(DEFAULT_PARAMS);
-    setLaunchTick((value) => value + 1);
-  };
-
   const launch = () => {
     if (autoMode) {
       setParams(createRandomServe());
@@ -64,7 +59,6 @@ function App() {
           onPauseChange={setPaused}
           onParamChange={updateParam}
           onLaunch={launch}
-          onReset={reset}
         />
       </div>
     </main>

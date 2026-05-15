@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Crosshair, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Camera, Crosshair, Pause, Play, SlidersHorizontal } from 'lucide-react';
 import { CAMERA_MOUNTS } from '../../constants/simulation.js';
 import { getCameraPose, getRobotStart } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
@@ -18,7 +18,6 @@ export function ControlPanel({
   onPauseChange,
   onParamChange,
   onLaunch,
-  onReset,
 }) {
   const feeds = telemetry?.feeds ?? [];
   const fallbackFeeds = getFallbackFeeds();
@@ -160,7 +159,7 @@ export function ControlPanel({
 
       <div
         className="grid shrink-0 gap-2 border-t border-stone-200 px-3 py-4 sm:gap-3 sm:px-6"
-        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
       >
           <button
             type="button"
@@ -181,14 +180,6 @@ export function ControlPanel({
           >
             <Pause size={16} />
             <span className="truncate">{paused ? '继续' : '暂停'}</span>
-          </button>
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 sm:px-3"
-          >
-            <RotateCcw size={16} />
-            <span className="truncate">重置</span>
           </button>
       </div>
     </aside>
