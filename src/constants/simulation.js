@@ -1,9 +1,9 @@
 export const DEFAULT_PARAMS = {
   edge: 'far',
   edgePosition: 18,
-  speed: 31,
+  speed: 52,
   direction: -6,
-  launchAngle: 14,
+  launchAngle: 22,
 };
 
 export const BALL_RADIUS = 0.18;
@@ -19,15 +19,15 @@ export const CAMERA_MOUNTS = [
     label: '广角',
     fov: 96,
     yaw: -4,
-    pitch: 8,
-    position: [-0.28, 0.82, 0.46],
+    pitch: 45,
+    position: [-0.28, 1.65, 0.46],
   },
   {
     id: 'tele',
     label: '长焦',
     fov: 34,
     yaw: 4,
-    pitch: 7,
-    position: [0.28, 0.9, 0.5],
+    pitch: 34,
+    position: [0.28, 1.72, 0.5],
   },
 ];

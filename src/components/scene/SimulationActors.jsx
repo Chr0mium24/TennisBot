@@ -1,7 +1,6 @@
 import { useFrame } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { projectCourtScene } from '../../utils/cameraScene.js';
 import {
   createTrajectoryFrom,
   getLaunchStart,
@@ -46,15 +45,22 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
 
     const phaseTime = Math.max(0, clock.elapsedTime - sim.phaseStartedAt);
     const state = getProjectileStateFrom(sim.ballStart, sim.ballVelocity, phaseTime);
-    const observation = observeBall(state.position, {
+    const trackingObservation = observeBall(state.position, {
       position: sim.robotPosition,
       yaw: sim.robotYaw,
     });
-    const estimate = observation.estimatedBall ?? sim.lastEstimate;
-    const predicted = getPredictedLanding(sim, estimate, phaseTime);
+    const trackingEnabled = sim.phase === 'serve';
+    const estimate = trackingEnabled ? trackingObservation.estimatedBall ?? sim.lastEstimate : null;
+    const predicted = trackingEnabled
+      ? getPredictedLanding(sim, estimate, phaseTime)
+      : sim.predictedLanding;
     const remainingTime = Math.max(0.05, sim.flightDuration - phaseTime);
 
-    steerRobot(sim, estimate ?? state.position, predicted, remainingTime, delta);
+    if (trackingEnabled) {
+      steerRobot(sim, estimate ?? state.position, predicted, remainingTime, delta);
+    } else {
+      sim.robotSpeed = 0;
+    }
 
     if (shouldReturnBall(sim, state)) {
       startReturn(sim, state, clock.elapsedTime);
@@ -66,9 +72,14 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
 
     updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
 
-    if (clock.elapsedTime - sim.lastTelemetryAt > 0.08) {
+    const cameraObservation = observeBall(state.position, {
+      position: sim.robotPosition,
+      yaw: sim.robotYaw,
+    });
+
+    if (clock.elapsedTime - sim.lastTelemetryAt > 0.016) {
       sim.lastTelemetryAt = clock.elapsedTime;
-      onTelemetry(createTelemetry(sim, state, observation, estimate, predicted, phaseTime, autoMode));
+      onTelemetry(createTelemetry(sim, state, cameraObservation, estimate, predicted, phaseTime, autoMode));
     }
   });
 
@@ -142,11 +153,15 @@ function createTelemetry(sim, state, observation, estimate, predicted, phaseTime
       id: feed.id,
       label: feed.label,
       fov: feed.fov,
-      visible: feed.projection.visible,
+      visible: sim.phase === 'serve' && feed.projection.visible,
       x: feed.projection.x,
       y: feed.projection.y,
       depth: feed.projection.depth,
-      scene: projectCourtScene(feed),
+      pose: {
+        position: vectorToPlain(feed.pose.position),
+        forward: vectorToPlain(feed.pose.forward),
+        up: vectorToPlain(feed.pose.up),
+      },
     })),
   };
 }

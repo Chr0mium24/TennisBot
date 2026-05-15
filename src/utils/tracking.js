@@ -24,7 +24,7 @@ export function getCameraPose(robot, mount) {
   const mountPosition = new THREE.Vector3(...mount.position);
   const rotatedOffset = rotateY(mountPosition, robot.yaw);
   const yaw = robot.yaw + THREE.MathUtils.degToRad(mount.yaw);
-  const pitch = THREE.MathUtils.degToRad(mount.pitch);
+  const pitch = -THREE.MathUtils.degToRad(mount.pitch);
   const basis = getCameraBasis(yaw, pitch);
 
   return {

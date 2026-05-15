@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import { Camera, Crosshair, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { CAMERA_MOUNTS } from '../../constants/simulation.js';
+import { getCameraPose, getRobotStart } from '../../utils/tracking.js';
+import { vectorToPlain } from '../../utils/vector.js';
 import { CameraFeed } from './CameraFeed.jsx';
 import { CameraRigReadout } from './CameraRigReadout.jsx';
 import { Field } from './Field.jsx';
@@ -15,6 +18,9 @@ export function ControlPanel({
   onReset,
 }) {
   const feeds = telemetry?.feeds ?? [];
+  const fallbackFeeds = getFallbackFeeds();
+  const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
+  const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
   const [activeTab, setActiveTab] = useState('cameras');
   const tabs = [
     { id: 'cameras', label: '摄像头', icon: Camera },
@@ -65,8 +71,8 @@ export function ControlPanel({
           {activeTab === 'cameras' ? (
             <>
               <div className="grid gap-3">
-                <CameraFeed feed={feeds.find((feed) => feed.id === 'wide')} />
-                <CameraFeed feed={feeds.find((feed) => feed.id === 'tele')} />
+                <CameraFeed feed={wideFeed} telemetry={telemetry} />
+                <CameraFeed feed={teleFeed} telemetry={telemetry} />
               </div>
               <CameraRigReadout />
             </>
@@ -172,4 +178,25 @@ export function ControlPanel({
       </div>
     </aside>
   );
+}
+
+function getFallbackFeeds() {
+  const robot = getRobotStart();
+
+  return CAMERA_MOUNTS.map((mount) => {
+    const pose = getCameraPose(robot, mount);
+
+    return {
+      ...mount,
+      visible: false,
+      x: null,
+      y: null,
+      depth: null,
+      pose: {
+        position: vectorToPlain(pose.position),
+        forward: vectorToPlain(pose.forward),
+        up: vectorToPlain(pose.up),
+      },
+    };
+  });
 }

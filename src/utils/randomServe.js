@@ -1,9 +1,9 @@
 export function createRandomServe() {
   return {
     edge: 'far',
-    edgePosition: Math.round(12 + Math.random() * 76),
-    speed: Math.round(24 + Math.random() * 16),
-    direction: Math.round(-14 + Math.random() * 28),
-    launchAngle: Math.round(10 + Math.random() * 10),
+    edgePosition: Math.round(18 + Math.random() * 64),
+    speed: Math.round(48 + Math.random() * 22),
+    direction: Math.round(-10 + Math.random() * 20),
+    launchAngle: Math.round(20 + Math.random() * 8),
   };
 }
