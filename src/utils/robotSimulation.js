@@ -62,11 +62,9 @@ export function getPredictedLanding(sim, estimate, phaseTime) {
 }
 
 export function steerRobot(sim, lookAt, target, remainingTime, delta) {
-  const nextYaw = angleToPoint(sim.robotPosition, lookAt);
   const targetAtRobotHeight = new THREE.Vector3(target.x, sim.robotPosition.y, target.z);
   const distance = sim.robotPosition.distanceTo(targetAtRobotHeight);
 
-  sim.robotYaw = rotateYawToward(sim.robotYaw, nextYaw, ROBOT_TURN_RATE * delta);
   sim.robotSpeed = distance / remainingTime;
   moveTowardXZ(sim.robotPosition, target, sim.robotSpeed * delta);
   clampRobotPoint(sim.robotPosition);
