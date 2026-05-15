@@ -1,16 +1,17 @@
 """Automatic court line detection and homography recovery.
 
-Detects court lines via Canny+HoughLinesP, clusters into families
-(constant-x / constant-y world orientation), enumerates family labelings,
-recovers homography from intersection points, and scores candidates via
-Distance Transform overlap with edge image.
+Strategy:
+1. Detect line segments via Canny + HoughLinesP
+2. Cluster into 2 families using K-means on 2*angle
+3. Enumerate label assignments (which family is Y/X, which lines
+   map to which court lines, orientation flips)
+4. Compute homography from family intersection grid
+5. Score via distance transform + cross-product preference
+6. Return best H
 
-Key design:
-- Segments extended to infinite parametric lines for intersection computation
-- Only 2 orderings per family (ascending/descending spatial) instead of N!
-- Cross-product sign constraint filters impossible H candidates
-- DT(255-edges) scoring: lower = projected lines closer to real edges
-- Both edge sources (gray, green mask) tried; best balanced families selected
+The cross-product of the Jacobian (dwx/dpx * dwy/dpy - dwy/dpx * dwx/dpy)
+is the key discriminator for label orientation. For a camera on the near
+side of the court, cross < 0 (far baseline at top of image).
 """
 
 from __future__ import annotations
@@ -58,6 +59,8 @@ MIN_LINE_LENGTH = 25
 MAX_LINES_PER_FAMILY = 5
 MERGE_DIST = 20.0
 MERGE_ANGLE = 0.15
+CROSS_PRODUCT_PENALTY = 100.0
+MIN_CROSS_MAGNITUDE = 1e-4
 
 
 @dataclass
@@ -104,6 +107,7 @@ class DetectionResult:
     family_y: LineFamily
     family_x: LineFamily
     score: float
+    cross_product: float
 
 
 def _infinite_line_intersection(
@@ -149,8 +153,8 @@ class AutoCourtDetector:
             return None
         edges, segments = result
 
-        families = self._cluster_by_angle(segments)
-        if families is None:
+        families = self._cluster_kmeans(segments)
+        if families is None or len(families) != 2:
             return None
 
         dt = cv2.distanceTransform(cv2.bitwise_not(edges), cv2.DIST_L2, 5)
@@ -186,19 +190,62 @@ class AutoCourtDetector:
                             if H is None:
                                 continue
 
+                            cross = self._cross_product(H, w, h)
+                            if abs(cross) < MIN_CROSS_MAGNITUDE:
+                                continue
+
+                            if not self._orientation_consistent(H, w, h, cross, y_sorted):
+                                continue
+
                             score = self._score_homography(H, dt, w, h)
+                            score += CROSS_PRODUCT_PENALTY if cross > 0 else 0.0
+
                             if score < best_score:
                                 best_score = score
                                 H_inv = np.linalg.inv(H)
                                 best_result = DetectionResult(
                                     H=H, H_inv=H_inv,
                                     family_y=fam_y, family_x=fam_x,
-                                    score=score,
+                                    score=score, cross_product=cross,
                                 )
 
         if best_result is not None:
             self._last_result = best_result
         return best_result
+
+    def _cross_product(self, H: np.ndarray, w: int, h: int) -> float:
+        px_c = float(w) / 2
+        py_c = float(h) / 2
+        pts = np.array([
+            [[px_c, py_c]],
+            [[px_c + 1, py_c]],
+            [[px_c, py_c + 1]],
+        ], dtype=np.float32)
+        world = cv2.perspectiveTransform(pts, H)
+        dwx_dpx = world[1, 0, 0] - world[0, 0, 0]
+        dwy_dpx = world[1, 0, 1] - world[0, 0, 1]
+        dwx_dpy = world[2, 0, 0] - world[0, 0, 0]
+        dwy_dpy = world[2, 0, 1] - world[0, 0, 1]
+        return dwx_dpx * dwy_dpy - dwy_dpx * dwx_dpy
+
+    def _orientation_consistent(
+        self, H: np.ndarray, w: int, h: int, cross: float, y_labels: list[float],
+    ) -> bool:
+        """Check that Y-label orientation is consistent with the cross product.
+
+        For cross < 0 (near-side camera), far baseline (large y) should be
+        at the top of the image (small pixel-y), so the topmost Y-line
+        (smallest mid_y) should have the LARGEST y-world value.
+        For cross > 0 (far-side camera), the opposite.
+        """
+        if len(y_labels) < 2:
+            return True
+        first_y = y_labels[0]
+        last_y = y_labels[-1]
+        if cross < 0:
+            return first_y > last_y
+        else:
+            return first_y < last_y
 
     def draw_virtual_court(
         self,
@@ -214,7 +261,7 @@ class AutoCourtDetector:
                 return frame
 
         vis = frame.copy()
-        fh, fw = vis.shape[:2]
+        hh, ww = vis.shape[:2]
         for name, p1, p2 in COURT_LINES_WORLD:
             n_pts = 50
             world_pts = np.zeros((n_pts, 1, 2), dtype=np.float32)
@@ -229,7 +276,7 @@ class AutoCourtDetector:
                 y1 = int(round(pixel_pts[k, 0, 1]))
                 x2 = int(round(pixel_pts[k + 1, 0, 0]))
                 y2 = int(round(pixel_pts[k + 1, 0, 1]))
-                if (0 <= x1 < fw and 0 <= y1 < fh) or (0 <= x2 < fw and 0 <= y2 < fh):
+                if (0 <= x1 < ww and 0 <= y1 < hh) or (0 <= x2 < ww and 0 <= y2 < hh):
                     cv2.line(vis, (x1, y1), (x2, y2), color, thickness)
         return vis
 
@@ -259,21 +306,24 @@ class AutoCourtDetector:
         if not candidates:
             return None
 
-        best = None
-        best_min_family = 0
+        best = candidates[0]
+        best_balance = 0
         for edges, segs in candidates:
-            fams = self._cluster_by_angle(segs)
-            if fams is None:
+            angles = [s.normalized_angle() for s in segs]
+            if len(angles) < 2:
                 continue
-            min_fam = min(len(fams[0].segments), len(fams[1].segments))
-            if min_fam > best_min_family:
-                best_min_family = min_fam
+            angles_sorted = sorted(angles)
+            gap = max(angles_sorted[i + 1] - angles_sorted[i] for i in range(len(angles_sorted) - 1))
+            families = self._cluster_kmeans(segs)
+            if families is None:
+                continue
+            balance = min(len(families[0].segments), len(families[1].segments))
+            score = balance * 10 + len(segs) + int(gap > math.radians(15)) * 5
+            if score > best_balance:
+                best_balance = score
                 best = (edges, segs)
 
-        if best is not None:
-            return best
-
-        return (edges_gray, self._detect_segments(edges_gray)) if cv2.countNonZero(edges_gray) >= 50 else None
+        return best if best is not None else None
 
     def _detect_segments(self, edges: np.ndarray) -> list[LineSegment]:
         lines = cv2.HoughLinesP(
@@ -304,28 +354,29 @@ class AutoCourtDetector:
                 continue
             group = [seg_i]
             used[i] = True
+            dx_i, dy_i = seg_i.direction()
+
             for j in range(i + 1, len(segments_by_length)):
                 if used[j]:
                     continue
                 seg_j = segments_by_length[j]
 
-                a_diff = abs(seg_i.angle_rad - seg_j.angle_rad)
-                a_diff = min(a_diff, math.pi - a_diff)
-                if a_diff > MERGE_ANGLE:
+                dot = abs(dx_i * seg_j.direction()[0] + dy_i * seg_j.direction()[1])
+                if dot < math.cos(MERGE_ANGLE):
                     continue
 
                 min_d = min(
                     math.hypot(seg_i.start[0] - seg_j.start[0], seg_i.start[1] - seg_j.start[1]),
                     math.hypot(seg_i.start[0] - seg_j.end[0], seg_i.start[1] - seg_j.end[1]),
-                    math.hypot(seg_i.end[0] - seg_j.start[0], seg_i.end[1] - seg_j.start[1]),
                     math.hypot(seg_i.end[0] - seg_j.end[0], seg_i.end[1] - seg_j.end[1]),
+                    math.hypot(seg_i.end[0] - seg_j.start[0], seg_i.end[1] - seg_j.start[1]),
                 )
                 if min_d < MERGE_DIST:
                     group.append(seg_j)
                     used[j] = True
 
-            dx = sum(math.cos(s.angle_rad) for s in group) / len(group)
-            dy = sum(math.sin(s.angle_rad) for s in group) / len(group)
+            dx = sum(math.cos(s.angle_rad) for s in group)
+            dy = sum(math.sin(s.angle_rad) for s in group)
             norm = math.hypot(dx, dy)
             if norm < 1e-9:
                 merged.append(seg_i)
@@ -350,72 +401,48 @@ class AutoCourtDetector:
 
         return merged
 
-    def _cluster_by_angle(self, segments: list[LineSegment]) -> list[LineFamily] | None:
-        if len(segments) < 2:
+    def _cluster_kmeans(self, segments: list[LineSegment]) -> list[LineFamily] | None:
+        n = len(segments)
+        if n < 2:
             return None
 
-        best = self._kmeans_2clusters(segments)
-        if best is not None:
-            return best
+        angles_2x = [2.0 * s.angle_rad % (2 * math.pi) for s in segments]
+        weights = [s.length for s in segments]
+        data = np.array([[math.cos(a), math.sin(a)] for a in angles_2x])
+        w_arr = np.array(weights, dtype=np.float64)
 
-        return self._gap_cluster(segments)
+        best_sep = -1
+        best_pair = (0, 1)
+        for i in range(n):
+            for j in range(i + 1, n):
+                d = np.linalg.norm(data[i] - data[j])
+                if d > best_sep:
+                    best_sep = d
+                    best_pair = (i, j)
 
-    def _kmeans_2clusters(self, segments: list[LineSegment]) -> list[LineFamily] | None:
-        angles = [s.normalized_angle() for s in segments]
-        if len(angles) < 2:
-            return None
+        centroids = np.array([data[best_pair[0]], data[best_pair[1]]])
 
-        sorted_a = sorted(angles)
-        n = len(sorted_a)
-        center_a = sorted_a[n // 4]
-        center_b = sorted_a[3 * n // 4]
-
-        for _ in range(30):
-            group_a_indices = [i for i, a in enumerate(angles) if abs(a - center_a) < abs(a - center_b)]
-            group_b_indices = [i for i, a in enumerate(angles) if abs(a - center_a) >= abs(a - center_b)]
-            if not group_a_indices or not group_b_indices:
-                return None
-            new_a = sum(angles[i] for i in group_a_indices) / len(group_a_indices)
-            new_b = sum(angles[i] for i in group_b_indices) / len(group_b_indices)
-            if abs(new_a - center_a) < 1e-6 and abs(new_b - center_b) < 1e-6:
+        for _ in range(50):
+            dists = np.zeros((n, 2))
+            for c in range(2):
+                dists[:, c] = np.linalg.norm(data - centroids[c], axis=1)
+            labels = np.argmin(dists, axis=1)
+            new_centroids = np.zeros((2, 2))
+            for c in range(2):
+                mask = labels == c
+                if mask.sum() > 0:
+                    new_centroids[c] = np.average(data[mask], axis=0, weights=w_arr[mask])
+                    norm = np.linalg.norm(new_centroids[c])
+                    if norm > 1e-9:
+                        new_centroids[c] /= norm
+                else:
+                    new_centroids[c] = centroids[c]
+            if np.allclose(new_centroids, centroids, atol=1e-6):
                 break
-            center_a = new_a
-            center_b = new_b
+            centroids = new_centroids
 
-        if abs(center_a - center_b) < math.radians(3):
-            return None
-
-        group_a = [segments[i] for i in group_a_indices]
-        group_b = [segments[i] for i in group_b_indices]
-
-        group_a.sort(key=lambda s: -s.length)
-        group_b.sort(key=lambda s: -s.length)
-
-        if len(group_a) < 1 or len(group_b) < 1:
-            return None
-
-        return [
-            LineFamily(segments=group_a[:self.max_lines_per_family]),
-            LineFamily(segments=group_b[:self.max_lines_per_family]),
-        ]
-
-    def _gap_cluster(self, segments: list[LineSegment]) -> list[LineFamily] | None:
-        indexed = [(s.normalized_angle(), s) for s in segments]
-        indexed.sort(key=lambda x: x[0])
-
-        best_gap = 0
-        best_split = -1
-        for i in range(len(indexed) - 1):
-            gap = indexed[i + 1][0] - indexed[i][0]
-            if gap > best_gap:
-                best_gap = gap
-                best_split = i
-
-        if best_gap < math.radians(5):
-            return None
-
-        group_a = [indexed[i][1] for i in range(best_split + 1)]
-        group_b = [indexed[i][1] for i in range(best_split + 1, len(indexed))]
+        group_a = [segments[i] for i in range(n) if labels[i] == 0]
+        group_b = [segments[i] for i in range(n) if labels[i] == 1]
 
         if len(group_a) < 1 or len(group_b) < 1:
             return None
@@ -423,10 +450,7 @@ class AutoCourtDetector:
         group_a.sort(key=lambda s: -s.length)
         group_b.sort(key=lambda s: -s.length)
 
-        return [
-            LineFamily(segments=group_a[:self.max_lines_per_family]),
-            LineFamily(segments=group_b[:self.max_lines_per_family]),
-        ]
+        return [LineFamily(segments=group_a), LineFamily(segments=group_b)]
 
     def _compute_homography(
         self,
@@ -460,7 +484,7 @@ class AutoCourtDetector:
         src = np.array(pixel_pts, dtype=np.float32).reshape(-1, 1, 2)
         dst = np.array(world_pts, dtype=np.float32).reshape(-1, 1, 2)
 
-        H, mask = cv2.findHomography(src, dst, 0, 5.0)
+        H, mask = cv2.findHomography(src, dst, cv2.RANSAC, 5.0)
         if H is None:
             return None
 
@@ -488,20 +512,6 @@ class AutoCourtDetector:
         if area < 100:
             return None
 
-        p0 = cv2.perspectiveTransform(np.array([[[CENTER_X, NET_Y]]], dtype=np.float32), H_inv)
-        ppx = cv2.perspectiveTransform(np.array([[[CENTER_X + 0.01, NET_Y]]], dtype=np.float32), H_inv)
-        ppy = cv2.perspectiveTransform(np.array([[[CENTER_X, NET_Y + 0.01]]], dtype=np.float32), H_inv)
-
-        dpx_dx = (ppx[0, 0, 0] - p0[0, 0, 0]) / 0.01
-        dpy_dx = (ppx[0, 0, 1] - p0[0, 0, 1]) / 0.01
-        dpx_dy = (ppy[0, 0, 0] - p0[0, 0, 0]) / 0.01
-        dpy_dy = (ppy[0, 0, 1] - p0[0, 0, 1]) / 0.01
-
-        cross = dpx_dx * dpy_dy - dpy_dx * dpx_dy
-
-        if cross > 0:
-            return None
-
         return H
 
     def _polygon_area(self, corners: np.ndarray) -> float:
@@ -522,12 +532,11 @@ class AutoCourtDetector:
         frame_h: int,
     ) -> float:
         H_inv = np.linalg.inv(H)
-
-        total_score = 0.0
-        total_weight = 0.0
+        total_dt = 0.0
+        n_samples = 0
 
         for name, p1, p2 in COURT_LINES_WORLD:
-            n_pts = 40
+            n_pts = 20
             world_pts = np.zeros((n_pts, 1, 2), dtype=np.float32)
             for k in range(n_pts):
                 t = k / max(n_pts - 1, 1)
@@ -540,37 +549,10 @@ class AutoCourtDetector:
                 px = int(round(pixel_pts[k, 0, 0]))
                 py = int(round(pixel_pts[k, 0, 1]))
                 if 0 <= px < frame_w and 0 <= py < frame_h:
-                    total_score += dt[py, px]
-                    total_weight += 1.0
+                    total_dt += dt[py, px]
+                    n_samples += 1
 
-        if total_weight < 10:
+        if n_samples < 10:
             return float("inf")
 
-        ref_points = [
-            (CENTER_X, NEAR_SERVICE_Y), (CENTER_X, FAR_SERVICE_Y),
-            (SINGLES_LEFT_X, NEAR_SERVICE_Y), (SINGLES_RIGHT_X, NEAR_SERVICE_Y),
-            (SINGLES_LEFT_X, FAR_SERVICE_Y), (SINGLES_RIGHT_X, FAR_SERVICE_Y),
-            (0.0, 0.0), (SINGLES_LEFT_X, 0.0), (SINGLES_RIGHT_X, 0.0),
-            (COURT_WIDTH_DOUBLES, 0.0),
-            (0.0, COURT_LENGTH), (SINGLES_LEFT_X, COURT_LENGTH),
-            (SINGLES_RIGHT_X, COURT_LENGTH), (COURT_WIDTH_DOUBLES, COURT_LENGTH),
-            (0.0, NET_Y), (SINGLES_LEFT_X, NET_Y), (CENTER_X, NET_Y),
-            (SINGLES_RIGHT_X, NET_Y), (COURT_WIDTH_DOUBLES, NET_Y),
-        ]
-
-        ref_world = np.array(ref_points, dtype=np.float32).reshape(-1, 1, 2)
-        ref_pixel = cv2.perspectiveTransform(ref_world, H_inv)
-
-        ref_penalty = 0.0
-        n_in_frame = 0
-        for k in range(len(ref_pixel)):
-            px, py = ref_pixel[k, 0]
-            ix, iy = int(round(px)), int(round(py))
-            if 0 <= ix < frame_w and 0 <= iy < frame_h:
-                ref_penalty += dt[iy, ix]
-                n_in_frame += 1
-
-        line_score = total_score / total_weight
-        ref_score = ref_penalty / max(n_in_frame, 1) if n_in_frame > 0 else 0
-
-        return line_score + 2.0 * ref_score
+        return total_dt / n_samples

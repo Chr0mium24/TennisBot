@@ -3,15 +3,13 @@
 
 Usage:
     python scripts/test_court_detection/test_auto_court.py
-    python scripts/test_court_detection/test_auto_court.py --outdir data/test_court_frames/results
 """
 
 from __future__ import annotations
 
 import json
-import signal
-import sys
 import math
+import sys
 from pathlib import Path
 
 import cv2
@@ -26,18 +24,18 @@ from tennisbotcv_minimal.auto_court import AutoCourtDetector
 def reproject_error(H: np.ndarray, pixel_pts: list, world_pts: list) -> float:
     if len(pixel_pts) < 4:
         return float("inf")
-    src = np.array(pixel_pts, dtype=np.float32)
-    dst = np.array(world_pts, dtype=np.float32)
-    projected = cv2.perspectiveTransform(src.reshape(-1, 1, 2), H)
+    src = np.array(pixel_pts, dtype=np.float32).reshape(-1, 1, 2)
+    dst = np.array(world_pts, dtype=np.float32).reshape(-1, 1, 2)
+    projected = cv2.perspectiveTransform(src, H)
     errors = []
     for i in range(len(projected)):
-        dx = projected[i, 0, 0] - dst[i, 0]
-        dy = projected[i, 0, 1] - dst[i, 1]
+        dx = projected[i, 0, 0] - dst[i, 0, 0]
+        dy = projected[i, 0, 1] - dst[i, 0, 1]
         errors.append(math.hypot(dx, dy))
     return sum(errors) / len(errors)
 
 
-def test_scenario(name: str, test_dir: Path, outdir: Path, timeout_sec: float = 60.0) -> dict:
+def test_scenario(name: str, test_dir: Path, outdir: Path) -> dict:
     frame_path = test_dir / f"{name}.png"
     gt_path = test_dir / f"{name}_gt.json"
 
@@ -53,22 +51,7 @@ def test_scenario(name: str, test_dir: Path, outdir: Path, timeout_sec: float = 
         return {"scenario": name, "error": "no ground truth H"}
 
     detector = AutoCourtDetector()
-
-    class TimeoutError(Exception):
-        pass
-
-    def _timeout_handler(signum, frame_sig):
-        raise TimeoutError(f"Detection timed out after {timeout_sec}s")
-
-    old_handler = signal.signal(signal.SIGALRM, _timeout_handler)
-    signal.alarm(int(timeout_sec))
-    try:
-        result = detector.detect(frame)
-    except TimeoutError:
-        result = None
-    finally:
-        signal.alarm(0)
-        signal.signal(signal.SIGALRM, old_handler)
+    result = detector.detect(frame)
 
     if result is None:
         debug = frame.copy()
@@ -90,12 +73,14 @@ def test_scenario(name: str, test_dir: Path, outdir: Path, timeout_sec: float = 
 
     cv2.putText(vis, f"Score: {result.score:.2f}", (10, 30),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
-    cv2.putText(vis, f"Reproj err: {reproj_err:.2f}m", (10, 60),
+    cv2.putText(vis, f"Reproj: {reproj_err:.2f}m", (10, 60),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
 
     n_fam_y = len(result.family_y.segments)
     n_fam_x = len(result.family_x.segments)
     cv2.putText(vis, f"Lines: {n_fam_y}Y + {n_fam_x}X", (10, 90),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
+    cv2.putText(vis, f"Cross: {result.cross_product:.1f}", (10, 120),
                 cv2.FONT_HERSHEY_SIMPLEX, 0.7, (255, 255, 0), 2)
 
     out_path = outdir / f"{name}_auto_debug.png"
@@ -107,7 +92,8 @@ def test_scenario(name: str, test_dir: Path, outdir: Path, timeout_sec: float = 
         "reproj_error_m": round(reproj_err, 3),
         "num_family_y_lines": n_fam_y,
         "num_family_x_lines": n_fam_x,
-        "status": "ok" if reproj_err < 2.0 else "poor",
+        "cross_product": round(result.cross_product, 1),
+        "status": "ok" if reproj_err < 2.0 else "poor" if reproj_err < 10.0 else "bad",
     }
 
 
@@ -115,12 +101,12 @@ def main() -> int:
     import argparse
 
     parser = argparse.ArgumentParser(description="Test auto court detector")
-    parser.add_argument("--indir", default="data/test_court_frames", help="Input directory with test frames")
-    parser.add_argument("--outdir", default=None, help="Output directory for debug images")
+    parser.add_argument("--indir", default="data/test_court_frames")
+    parser.add_argument("--outdir", default=None)
     args = parser.parse_args()
 
     test_dir = REPO_ROOT / args.indir
-    outdir = Path(args.outdir) if args.outdir else test_dir / "results"
+    outdir = Path(args.outir) if args.outdir else test_dir / "results"
     outdir.mkdir(parents=True, exist_ok=True)
 
     scenarios = [
@@ -137,20 +123,19 @@ def main() -> int:
         print(f"Testing {name}...", end=" ", flush=True)
         r = test_scenario(name, test_dir, outdir)
         results.append(r)
-        status = r.get("status", r.get("error", "?"))
-        err = r.get("reproj_error_m", "N/A")
-        print(f"score={r.get('score', 'N/A')}, reproj_err={err}m, status={status}")
+        err = r.get("reproj_error_m", r.get("error", "?"))
+        print(f"reproj={err}m, lines={r.get('num_family_y_lines', '?')}Y+{r.get('num_family_x_lines', '?')}X, cross={r.get('cross_product', '?')}")
 
-    print("\n" + "=" * 60)
-    print(f"{'Scenario':<20} {'Score':>8} {'Reproj(m)':>10} {'Lines':>8} {'Status':>8}")
-    print("-" * 60)
+    print(f"\n{'Scenario':<20} {'Score':>8} {'Reproj(m)':>10} {'Lines':>10} {'Cross':>10} {'Status':>8}")
+    print("-" * 68)
     for r in results:
         name = r.get("scenario", "?")
         score = str(r.get("score", "N/A"))
         err = str(r.get("reproj_error_m", "N/A"))
         lines = f"{r.get('num_family_y_lines', '?')}Y+{r.get('num_family_x_lines', '?')}X"
+        cross = str(r.get("cross_product", "N/A"))
         status = r.get("status", r.get("error", "?"))
-        print(f"{name:<20} {score:>8} {err:>10} {lines:>8} {status:>8}")
+        print(f"{name:<20} {score:>8} {err:>10} {lines:>10} {cross:>10} {status:>8}")
 
     ok = sum(1 for r in results if r.get("status") == "ok")
     total = len(results)
