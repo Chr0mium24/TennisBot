@@ -87,7 +87,7 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
 
   return (
     <group>
-      <line ref={trajectoryRef}>
+      <line ref={trajectoryRef} onUpdate={(self) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#d9f24f" transparent opacity={0.72} />
       </line>
@@ -95,7 +95,7 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
         <sphereGeometry args={[0.22, 32, 32]} />
         <meshStandardMaterial color="#d9f24f" roughness={0.35} />
       </mesh>
-      <mesh ref={estimateRef}>
+      <mesh ref={estimateRef} onUpdate={(self) => self.layers.set(1)}>
         <sphereGeometry args={[0.11, 18, 18]} />
         <meshStandardMaterial color="#ffffff" emissive="#79c7ff" emissiveIntensity={0.65} />
       </mesh>
@@ -103,7 +103,7 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
         <sphereGeometry args={[0.14, 20, 20]} />
         <meshStandardMaterial color="#ff7a45" />
       </mesh>
-      <mesh ref={predictedRef} rotation={[-Math.PI / 2, 0, 0]}>
+      <mesh ref={predictedRef} rotation={[-Math.PI / 2, 0, 0]} onUpdate={(self) => self.layers.set(1)}>
         <torusGeometry args={[0.42, 0.035, 12, 36]} />
         <meshStandardMaterial color="#ff7a45" emissive="#ff4f1f" emissiveIntensity={0.38} />
       </mesh>

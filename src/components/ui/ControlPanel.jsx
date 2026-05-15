@@ -11,6 +11,7 @@ import { TelemetryReadout } from './TelemetryReadout.jsx';
 export function ControlPanel({
   params,
   telemetry,
+  sharedScene,
   autoMode,
   onAutoModeChange,
   onParamChange,
@@ -71,8 +72,8 @@ export function ControlPanel({
           {activeTab === 'cameras' ? (
             <>
               <div className="grid gap-3">
-                <CameraFeed feed={wideFeed} telemetry={telemetry} />
-                <CameraFeed feed={teleFeed} telemetry={telemetry} />
+                <CameraFeed feed={wideFeed} telemetry={telemetry} sharedScene={sharedScene} />
+                <CameraFeed feed={teleFeed} telemetry={telemetry} sharedScene={sharedScene} />
               </div>
               <CameraRigReadout />
             </>

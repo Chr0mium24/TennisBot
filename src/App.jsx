@@ -10,6 +10,7 @@ function App() {
   const [launchTick, setLaunchTick] = useState(1);
   const [autoMode, setAutoMode] = useState(false);
   const [telemetry, setTelemetry] = useState(null);
+  const [sharedScene, setSharedScene] = useState(null);
 
   const updateParam = (key, value) => {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
@@ -40,6 +41,7 @@ function App() {
               setLaunchTick((value) => value + 1);
             }}
             onTelemetry={setTelemetry}
+            onSceneReady={setSharedScene}
           />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -53,6 +55,7 @@ function App() {
         <ControlPanel
           params={params}
           telemetry={telemetry}
+          sharedScene={sharedScene}
           autoMode={autoMode}
           onAutoModeChange={setAutoMode}
           onParamChange={updateParam}

@@ -3,7 +3,14 @@ import { CAMERA_MOUNTS } from '../../constants/simulation.js';
 
 export const RobotCar = forwardRef(function RobotCar(_, ref) {
   return (
-    <group ref={ref}>
+    <group
+      ref={ref}
+      onUpdate={(self) => {
+        self.traverse((child) => {
+          if (child.isMesh || child.isLine) child.layers.set(1);
+        });
+      }}
+    >
       <mesh castShadow position={[0, 0.18, 0]}>
         <boxGeometry args={[1.15, 0.32, 1.55]} />
         <meshStandardMaterial color="#f4b63f" roughness={0.48} />

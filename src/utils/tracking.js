@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { CAMERA_MOUNTS } from '../constants/simulation.js';
+import { vectorToPlain } from './vector.js';
 
 const ASPECT = 16 / 9;
 
@@ -26,7 +27,6 @@ export function getCameraPose(robot, mount) {
   const yaw = robot.yaw + THREE.MathUtils.degToRad(mount.yaw);
   const pitch = -THREE.MathUtils.degToRad(mount.pitch);
   const basis = getCameraBasis(yaw, pitch);
-
   return {
     position: robot.position.clone().add(rotatedOffset),
     yaw,
