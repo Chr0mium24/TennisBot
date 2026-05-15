@@ -3,7 +3,7 @@ import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import { TennisCourt } from './TennisCourt.jsx';
 import { SimulationActors } from './SimulationActors.jsx';
 
-export function TennisScene({ params, launchTick, onTelemetry }) {
+export function TennisScene({ params, launchTick, autoMode, onAutoServe, onTelemetry }) {
   return (
     <Canvas shadows className="h-full w-full" style={{ position: 'absolute', inset: 0 }}>
       <PerspectiveCamera makeDefault position={[12, 14, 24]} fov={46} />
@@ -11,7 +11,13 @@ export function TennisScene({ params, launchTick, onTelemetry }) {
       <ambientLight intensity={0.72} />
       <directionalLight position={[7, 12, 5]} intensity={1.85} castShadow shadow-mapSize={[2048, 2048]} />
       <TennisCourt />
-      <SimulationActors params={params} launchTick={launchTick} onTelemetry={onTelemetry} />
+      <SimulationActors
+        params={params}
+        launchTick={launchTick}
+        autoMode={autoMode}
+        onAutoServe={onAutoServe}
+        onTelemetry={onTelemetry}
+      />
       <OrbitControls
         makeDefault
         enableDamping

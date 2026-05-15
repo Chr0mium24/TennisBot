@@ -3,18 +3,27 @@ import { Trophy } from 'lucide-react';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
+import { createRandomServe } from './utils/randomServe.js';
 
 function App() {
   const [params, setParams] = useState(DEFAULT_PARAMS);
   const [launchTick, setLaunchTick] = useState(1);
+  const [autoMode, setAutoMode] = useState(false);
   const [telemetry, setTelemetry] = useState(null);
 
   const updateParam = (key, value) => {
-    setParams((current) => ({ ...current, [key]: value }));
+    setParams((current) => ({ ...current, edge: 'far', [key]: value }));
   };
 
   const reset = () => {
     setParams(DEFAULT_PARAMS);
+    setLaunchTick((value) => value + 1);
+  };
+
+  const launch = () => {
+    if (autoMode) {
+      setParams(createRandomServe());
+    }
     setLaunchTick((value) => value + 1);
   };
 
@@ -25,6 +34,11 @@ function App() {
           <TennisScene
             params={params}
             launchTick={launchTick}
+            autoMode={autoMode}
+            onAutoServe={(nextParams) => {
+              setParams(nextParams);
+              setLaunchTick((value) => value + 1);
+            }}
             onTelemetry={setTelemetry}
           />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
@@ -39,8 +53,10 @@ function App() {
         <ControlPanel
           params={params}
           telemetry={telemetry}
+          autoMode={autoMode}
+          onAutoModeChange={setAutoMode}
           onParamChange={updateParam}
-          onLaunch={() => setLaunchTick((value) => value + 1)}
+          onLaunch={launch}
           onReset={reset}
         />
       </div>

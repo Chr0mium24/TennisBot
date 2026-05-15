@@ -1,5 +1,5 @@
 export const DEFAULT_PARAMS = {
-  edge: 'near',
+  edge: 'far',
   edgePosition: 18,
   speed: 31,
   direction: -6,
@@ -8,8 +8,10 @@ export const DEFAULT_PARAMS = {
 
 export const BALL_RADIUS = 0.18;
 export const GRAVITY = 2.6;
-export const ROBOT_SPEED = 5.4;
 export const ROBOT_TURN_RATE = 3.8;
+export const ROBOT_SIDE_MAX_Z = -0.65;
+export const RETURN_SPEED = 7.2;
+export const RETURN_ANGLE = 18;
 
 export const CAMERA_MOUNTS = [
   {

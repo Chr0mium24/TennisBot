@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HALF_LENGTH, HALF_WIDTH } from '../constants/court.js';
-import { BALL_RADIUS, GRAVITY } from '../constants/simulation.js';
+import { BALL_RADIUS, GRAVITY, ROBOT_SIDE_MAX_Z } from '../constants/simulation.js';
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
@@ -46,13 +46,21 @@ export function getLaunchVelocity(params) {
 export function getFlightDuration(params, groundY = BALL_RADIUS) {
   const start = getLaunchStart(params);
   const velocity = getLaunchVelocity(params);
-  return solveGroundTime(start.y, velocity.y, groundY);
+  return getFlightDurationFrom(start, velocity, groundY);
 }
 
 export function getProjectileState(params, time) {
   const start = getLaunchStart(params);
   const velocity = getLaunchVelocity(params);
-  const flightDuration = getFlightDuration(params);
+  return getProjectileStateFrom(start, velocity, time);
+}
+
+export function getFlightDurationFrom(start, velocity, groundY = BALL_RADIUS) {
+  return solveGroundTime(start.y, velocity.y, groundY);
+}
+
+export function getProjectileStateFrom(start, velocity, time) {
+  const flightDuration = getFlightDurationFrom(start, velocity);
   const clampedTime = Math.min(Math.max(time, 0), flightDuration);
   const position = start.clone().addScaledVector(velocity, clampedTime);
 
@@ -74,12 +82,16 @@ export function getProjectileState(params, time) {
 }
 
 export function createTrajectory(params, steps = 120) {
-  const flightDuration = getFlightDuration(params);
+  return createTrajectoryFrom(getLaunchStart(params), getLaunchVelocity(params), steps);
+}
+
+export function createTrajectoryFrom(start, velocity, steps = 120) {
+  const flightDuration = getFlightDurationFrom(start, velocity);
   const points = [];
 
   for (let i = 0; i <= steps; i += 1) {
     const time = (flightDuration * i) / steps;
-    points.push(getProjectileState(params, time).position);
+    points.push(getProjectileStateFrom(start, velocity, time).position);
   }
 
   return points;
@@ -95,6 +107,12 @@ export function predictLandingFromState(position, velocity) {
 export function clampCourtPoint(point) {
   point.x = THREE.MathUtils.clamp(point.x, -HALF_WIDTH, HALF_WIDTH);
   point.z = THREE.MathUtils.clamp(point.z, -HALF_LENGTH, HALF_LENGTH);
+  return point;
+}
+
+export function clampRobotPoint(point) {
+  point.x = THREE.MathUtils.clamp(point.x, -HALF_WIDTH + 0.45, HALF_WIDTH - 0.45);
+  point.z = THREE.MathUtils.clamp(point.z, -HALF_LENGTH + 0.55, ROBOT_SIDE_MAX_Z);
   return point;
 }
 

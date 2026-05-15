@@ -16,11 +16,15 @@ export function TelemetryReadout({ telemetry }) {
         <dd className="text-right text-stone-900">{formatVector(telemetry?.predicted)}</dd>
         <dt className="text-stone-500">小车位置</dt>
         <dd className="text-right text-stone-900">{formatVector(telemetry?.car?.position)}</dd>
+        <dt className="text-stone-500">小车速度</dt>
+        <dd className="text-right text-stone-900">{formatSpeed(telemetry?.car?.speed)}</dd>
+        <dt className="text-stone-500">回击次数</dt>
+        <dd className="text-right text-stone-900">{telemetry?.caughtCount ?? '--'}</dd>
       </dl>
       <div className="mt-4 flex items-center justify-between rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
         <span className="inline-flex items-center gap-2">
           <MapPin size={15} />
-          {telemetry?.landed ? '已到达落点' : '提前移动中'}
+          {getStatus(telemetry)}
         </span>
         <span>{telemetry ? `${telemetry.elapsed.toFixed(1)}s` : '--'}</span>
       </div>
@@ -31,4 +35,16 @@ export function TelemetryReadout({ telemetry }) {
 function formatVector(vector) {
   if (!vector) return '--';
   return `${vector.x}, ${vector.y}, ${vector.z}`;
+}
+
+function formatSpeed(speed) {
+  if (typeof speed !== 'number') return '--';
+  return `${speed.toFixed(2)} m/s`;
+}
+
+function getStatus(telemetry) {
+  if (!telemetry) return '等待观测';
+  if (telemetry.phase === 'return') return '已接球，弹回中';
+  if (telemetry.landed) return telemetry.autoMode ? '等待下一次随机发球' : '已到达落点';
+  return telemetry.autoMode ? '自动接球中' : '提前移动中';
 }

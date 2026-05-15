@@ -1,12 +1,19 @@
 import { useState } from 'react';
 import { Camera, Crosshair, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
-import { EDGE_OPTIONS } from '../../constants/court.js';
 import { CameraFeed } from './CameraFeed.jsx';
 import { CameraRigReadout } from './CameraRigReadout.jsx';
 import { Field } from './Field.jsx';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
 
-export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onReset }) {
+export function ControlPanel({
+  params,
+  telemetry,
+  autoMode,
+  onAutoModeChange,
+  onParamChange,
+  onLaunch,
+  onReset,
+}) {
   const feeds = telemetry?.feeds ?? [];
   const [activeTab, setActiveTab] = useState('cameras');
   const tabs = [
@@ -16,7 +23,7 @@ export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onRes
   ];
 
   return (
-    <aside className="flex h-[42vh] w-full max-w-[100vw] min-w-0 flex-col overflow-hidden bg-[#fbfcf8] lg:h-screen lg:max-w-none">
+    <aside className="control-panel flex h-[42vh] min-w-0 flex-col overflow-hidden bg-[#fbfcf8] lg:h-screen">
       <div className="shrink-0 border-b border-stone-200 px-6 py-5">
         <div className="flex items-center gap-2 text-base font-semibold">
           <SlidersHorizontal size={18} />
@@ -25,8 +32,11 @@ export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onRes
         <p className="mt-1 text-sm text-stone-600">双摄像头锁定小球，预测落点并驱动车身提前移动。</p>
       </div>
 
-      <div className="shrink-0 border-b border-stone-200 px-4 py-3 sm:px-6">
-        <div className="grid grid-cols-3 gap-2 rounded-md bg-stone-100 p-1">
+      <div className="shrink-0 border-b border-stone-200 px-3 py-3 sm:px-6">
+        <div
+          className="grid min-w-0 gap-1 rounded-md bg-stone-100 p-1 sm:gap-2"
+          style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
+        >
           {tabs.map((tab) => {
             const Icon = tab.icon;
             const selected = activeTab === tab.id;
@@ -36,14 +46,14 @@ export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onRes
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 items-center justify-center gap-2 rounded px-2 text-sm font-medium transition ${
+                className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded px-1.5 text-sm font-medium transition sm:gap-2 sm:px-2 ${
                   selected
                     ? 'bg-white text-stone-950 shadow-sm'
                     : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
                 }`}
               >
                 <Icon size={15} />
-                {tab.label}
+                <span className="truncate">{tab.label}</span>
               </button>
             );
           })}
@@ -66,19 +76,30 @@ export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onRes
 
           {activeTab === 'launch' ? (
             <>
-              <Field label="发射边缘">
-                <select
-                  className="h-10 rounded-md border border-stone-300 bg-white px-3 text-sm outline-none transition focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100"
-                  value={params.edge}
-                  onChange={(event) => onParamChange('edge', event.target.value)}
-                >
-                  {EDGE_OPTIONS.map((option) => (
-                    <option key={option.value} value={option.value}>
-                      {option.label}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold text-stone-900">发球来源</div>
+                    <p className="mt-1 text-sm text-stone-500">固定为小车对侧底线</p>
+                  </div>
+                  <span className="rounded bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-800">
+                    对侧
+                  </span>
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between gap-3 rounded-md border border-stone-200 bg-white p-4 text-sm">
+                <span>
+                  <span className="block font-semibold text-stone-900">自动模式</span>
+                  <span className="mt-1 block text-stone-500">随机发球，小车接球弹回后继续下一球</span>
+                </span>
+                <input
+                  type="checkbox"
+                  checked={autoMode}
+                  onChange={(event) => onAutoModeChange(event.target.checked)}
+                  className="h-5 w-5 accent-emerald-700"
+                />
+              </label>
 
               <Field label="边缘位置" value={`${params.edgePosition}%`}>
                 <input
@@ -128,22 +149,25 @@ export function ControlPanel({ params, telemetry, onParamChange, onLaunch, onRes
         </div>
       </div>
 
-      <div className="grid shrink-0 grid-cols-2 gap-3 border-t border-stone-200 px-4 py-4 sm:px-6">
+      <div
+        className="grid shrink-0 gap-2 border-t border-stone-200 px-3 py-4 sm:gap-3 sm:px-6"
+        style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+      >
           <button
             type="button"
             onClick={onLaunch}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md bg-emerald-700 px-3 text-sm font-semibold text-white transition hover:bg-emerald-800"
+            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-md bg-emerald-700 px-2 text-sm font-semibold text-white transition hover:bg-emerald-800 sm:px-3"
           >
             <Play size={16} />
-            发球
+            <span className="truncate">{autoMode ? '立即下一球' : '发球'}</span>
           </button>
           <button
             type="button"
             onClick={onReset}
-            className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-100"
+            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 sm:px-3"
           >
             <RotateCcw size={16} />
-            重置
+            <span className="truncate">重置</span>
           </button>
       </div>
     </aside>

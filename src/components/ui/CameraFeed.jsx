@@ -20,12 +20,40 @@ export function CameraFeed({ feed }) {
         </span>
         <span className="text-stone-300">{feed?.fov ?? 0}°</span>
       </div>
-      <div className="relative aspect-video overflow-hidden bg-[#101c20]">
-        <div className="absolute inset-x-0 top-1/2 h-px bg-emerald-300/25" />
-        <div className="absolute left-1/2 top-0 h-full w-px bg-emerald-300/20" />
-        <div className="absolute inset-x-4 bottom-6 h-px bg-white/15" />
-        <div className="absolute inset-x-8 bottom-10 h-px bg-white/10" />
-        <div className="absolute inset-x-12 bottom-14 h-px bg-white/10" />
+      <div className="relative aspect-video overflow-hidden bg-[#153322]">
+        <div className="absolute inset-0 bg-[linear-gradient(#1f7a46_0_42%,#2b79b7_42%_100%)] opacity-70" />
+        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 56.25" preserveAspectRatio="none">
+          <rect x="0" y="0" width="100" height="56.25" fill="rgba(12,34,28,0.16)" />
+          <polygon points="16,52 84,52 72,21 28,21" fill="rgba(43,121,183,0.34)" stroke="rgba(245,255,245,0.45)" strokeWidth="0.35" />
+          <line x1="22" y1="42" x2="78" y2="42" stroke="rgba(245,255,245,0.42)" strokeWidth="0.3" />
+          <line x1="28" y1="31" x2="72" y2="31" stroke="rgba(245,255,245,0.42)" strokeWidth="0.3" />
+          <line x1="50" y1="21" x2="50" y2="52" stroke="rgba(245,255,245,0.36)" strokeWidth="0.25" />
+          <line x1="12" y1="35" x2="88" y2="35" stroke="rgba(15,24,28,0.85)" strokeWidth="0.75" />
+          {(feed?.scene?.court ?? []).map((segment, index) => (
+            <line
+              key={`court-${index}`}
+              x1={segment.from.x * 100}
+              y1={segment.from.y * 56.25}
+              x2={segment.to.x * 100}
+              y2={segment.to.y * 56.25}
+              stroke="rgba(245,255,245,0.78)"
+              strokeWidth="0.35"
+            />
+          ))}
+          {(feed?.scene?.net ?? []).map((segment, index) => (
+            <line
+              key={`net-${index}`}
+              x1={segment.from.x * 100}
+              y1={segment.from.y * 56.25}
+              x2={segment.to.x * 100}
+              y2={segment.to.y * 56.25}
+              stroke="rgba(20,30,38,0.88)"
+              strokeWidth="0.65"
+            />
+          ))}
+          <line x1="50" y1="0" x2="50" y2="56.25" stroke="rgba(90,220,170,0.22)" strokeWidth="0.25" />
+          <line x1="0" y1="28.125" x2="100" y2="28.125" stroke="rgba(90,220,170,0.22)" strokeWidth="0.25" />
+        </svg>
         {feed?.visible ? (
           <span
             className="absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#d9f24f] shadow-[0_0_16px_rgba(217,242,79,0.9)]"

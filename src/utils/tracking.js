@@ -3,11 +3,8 @@ import { CAMERA_MOUNTS } from '../constants/simulation.js';
 
 const ASPECT = 16 / 9;
 
-export function getRobotStart(edge) {
-  if (edge === 'near') return { position: new THREE.Vector3(0, 0.2, 5.6), yaw: Math.PI };
-  if (edge === 'far') return { position: new THREE.Vector3(0, 0.2, -5.6), yaw: 0 };
-  if (edge === 'left') return { position: new THREE.Vector3(2.6, 0.2, 0), yaw: -Math.PI / 2 };
-  return { position: new THREE.Vector3(-2.6, 0.2, 0), yaw: Math.PI / 2 };
+export function getRobotStart() {
+  return { position: new THREE.Vector3(0, 0.2, -5.8), yaw: 0 };
 }
 
 export function observeBall(ballPosition, robot) {

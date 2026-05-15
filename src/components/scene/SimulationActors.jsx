@@ -1,73 +1,74 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
-import { ROBOT_SPEED, ROBOT_TURN_RATE } from '../../constants/simulation.js';
+import { projectCourtScene } from '../../utils/cameraScene.js';
 import {
-  clampCourtPoint,
-  createTrajectory,
+  createTrajectoryFrom,
   getLaunchStart,
-  getProjectileState,
-  moveTowardXZ,
-  predictLandingFromState,
+  getProjectileStateFrom,
 } from '../../utils/physics.js';
+import { createRandomServe } from '../../utils/randomServe.js';
 import {
-  angleToPoint,
-  getRobotStart,
-  observeBall,
-  rotateYawToward,
-} from '../../utils/tracking.js';
+  createRunState,
+  getPredictedLanding,
+  shouldReturnBall,
+  startReturn,
+  steerRobot,
+} from '../../utils/robotSimulation.js';
+import { observeBall } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
 import { RobotCar } from './RobotCar.jsx';
 
-const SIM_PAD_SECONDS = 1.2;
+const AUTO_DELAY = 0.9;
 
-export function SimulationActors({ params, launchTick, onTelemetry }) {
+export function SimulationActors({ params, launchTick, autoMode, onAutoServe, onTelemetry }) {
   const ballRef = useRef(null);
   const robotRef = useRef(null);
   const predictedRef = useRef(null);
   const estimateRef = useRef(null);
+  const trajectoryRef = useRef(null);
   const simRef = useRef(createRunState(params, 0));
-  const trajectory = useMemo(() => createTrajectory(params), [params]);
-  const trajectoryGeometry = useMemo(
-    () => new THREE.BufferGeometry().setFromPoints(trajectory),
-    [trajectory],
-  );
 
   useEffect(() => {
     simRef.current = createRunState(params, 0);
+    syncTrajectory(trajectoryRef.current, simRef.current);
   }, [params, launchTick]);
 
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
-    if (sim.startedAt === 0) sim.startedAt = clock.elapsedTime;
+    if (sim.phaseStartedAt === 0) sim.phaseStartedAt = clock.elapsedTime;
 
-    const elapsed = Math.min(
-      clock.elapsedTime - sim.startedAt,
-      sim.flightDuration + SIM_PAD_SECONDS,
-    );
-    const state = getProjectileState(params, elapsed);
+    if (autoMode && sim.done && clock.elapsedTime >= sim.nextAutoAt && !sim.autoRequested) {
+      sim.autoRequested = true;
+      onAutoServe(createRandomServe());
+      return;
+    }
+
+    const phaseTime = Math.max(0, clock.elapsedTime - sim.phaseStartedAt);
+    const state = getProjectileStateFrom(sim.ballStart, sim.ballVelocity, phaseTime);
     const observation = observeBall(state.position, {
       position: sim.robotPosition,
       yaw: sim.robotYaw,
     });
     const estimate = observation.estimatedBall ?? sim.lastEstimate;
-    const predicted = getPredictedLanding(sim, estimate, elapsed);
+    const predicted = getPredictedLanding(sim, estimate, phaseTime);
+    const remainingTime = Math.max(0.05, sim.flightDuration - phaseTime);
 
-    steerRobot(sim, estimate ?? state.position, predicted, delta);
-    updateObjects({
-      ballRef,
-      robotRef,
-      predictedRef,
-      estimateRef,
-      ball: state.position,
-      estimate,
-      predicted,
-      sim,
-    });
+    steerRobot(sim, estimate ?? state.position, predicted, remainingTime, delta);
+
+    if (shouldReturnBall(sim, state)) {
+      startReturn(sim, state, clock.elapsedTime);
+      syncTrajectory(trajectoryRef.current, sim);
+    } else if (state.landed && !sim.done) {
+      sim.done = true;
+      sim.nextAutoAt = clock.elapsedTime + AUTO_DELAY;
+    }
+
+    updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
 
     if (clock.elapsedTime - sim.lastTelemetryAt > 0.08) {
       sim.lastTelemetryAt = clock.elapsedTime;
-      onTelemetry(createTelemetry(sim, state, observation, estimate, predicted, elapsed));
+      onTelemetry(createTelemetry(sim, state, observation, estimate, predicted, phaseTime, autoMode));
     }
   });
 
@@ -75,7 +76,8 @@ export function SimulationActors({ params, launchTick, onTelemetry }) {
 
   return (
     <group>
-      <line geometry={trajectoryGeometry}>
+      <line ref={trajectoryRef}>
+        <bufferGeometry />
         <lineBasicMaterial color="#d9f24f" transparent opacity={0.72} />
       </line>
       <mesh ref={ballRef} castShadow>
@@ -99,42 +101,12 @@ export function SimulationActors({ params, launchTick, onTelemetry }) {
   );
 }
 
-function createRunState(params, startedAt) {
-  const robot = getRobotStart(params.edge);
-  const landing = trajectoryLanding(params);
-
-  return {
-    startedAt,
-    flightDuration: getProjectileState(params, 999).flightDuration,
-    robotPosition: robot.position,
-    robotYaw: robot.yaw,
-    lastEstimate: null,
-    lastEstimateAt: null,
-    observedVelocity: null,
-    predictedLanding: landing,
-    lastTelemetryAt: 0,
-  };
-}
-
-function getPredictedLanding(sim, estimate, elapsed) {
-  if (!estimate) return sim.predictedLanding;
-
-  if (sim.lastEstimate && sim.lastEstimateAt !== null) {
-    const dt = Math.max(0.016, elapsed - sim.lastEstimateAt);
-    sim.observedVelocity = estimate.clone().sub(sim.lastEstimate).divideScalar(dt);
-    sim.predictedLanding = predictLandingFromState(estimate, sim.observedVelocity);
-  }
-
-  sim.lastEstimate = estimate.clone();
-  sim.lastEstimateAt = elapsed;
-  return sim.predictedLanding;
-}
-
-function steerRobot(sim, lookAt, target, delta) {
-  const nextYaw = angleToPoint(sim.robotPosition, lookAt);
-  sim.robotYaw = rotateYawToward(sim.robotYaw, nextYaw, ROBOT_TURN_RATE * delta);
-  moveTowardXZ(sim.robotPosition, target, ROBOT_SPEED * delta);
-  clampCourtPoint(sim.robotPosition);
+function syncTrajectory(line, sim) {
+  if (!line) return;
+  line.geometry.dispose();
+  line.geometry = new THREE.BufferGeometry().setFromPoints(
+    createTrajectoryFrom(sim.ballStart, sim.ballVelocity, 100),
+  );
 }
 
 function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball, estimate, predicted, sim }) {
@@ -151,16 +123,20 @@ function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball, est
   }
 }
 
-function createTelemetry(sim, state, observation, estimate, predicted, elapsed) {
+function createTelemetry(sim, state, observation, estimate, predicted, phaseTime, autoMode) {
   return {
-    elapsed,
+    elapsed: phaseTime,
+    phase: sim.phase,
+    autoMode,
     landed: state.landed,
+    caughtCount: sim.caughtCount,
     ball: vectorToPlain(state.position),
     estimate: vectorToPlain(estimate),
     predicted: vectorToPlain(predicted),
     car: {
       position: vectorToPlain(sim.robotPosition),
       yaw: Number(THREE.MathUtils.radToDeg(sim.robotYaw).toFixed(1)),
+      speed: Number(sim.robotSpeed.toFixed(2)),
     },
     feeds: observation.feeds.map((feed) => ({
       id: feed.id,
@@ -170,11 +146,7 @@ function createTelemetry(sim, state, observation, estimate, predicted, elapsed) 
       x: feed.projection.x,
       y: feed.projection.y,
       depth: feed.projection.depth,
+      scene: projectCourtScene(feed),
     })),
   };
-}
-
-function trajectoryLanding(params) {
-  const points = createTrajectory(params, 80);
-  return points[points.length - 1].clone();
 }
