@@ -30,6 +30,7 @@ export function TennisScene({ params, launchTick, autoMode, onAutoServe, onTelem
         params={params}
         launchTick={launchTick}
         autoMode={autoMode}
+        paused={paused}
         onAutoServe={onAutoServe}
         onTelemetry={onTelemetry}
       />

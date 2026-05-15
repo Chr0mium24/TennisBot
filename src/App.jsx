@@ -9,6 +9,7 @@ function App() {
   const [params, setParams] = useState(DEFAULT_PARAMS);
   const [launchTick, setLaunchTick] = useState(1);
   const [autoMode, setAutoMode] = useState(false);
+  const [paused, setPaused] = useState(false);
   const [telemetry, setTelemetry] = useState(null);
   const [sharedScene, setSharedScene] = useState(null);
 
@@ -32,17 +33,18 @@ function App() {
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
       <div className="grid min-h-screen max-w-[100vw] min-w-0 grid-cols-1 overflow-x-hidden lg:grid-cols-[minmax(0,1fr)_420px]">
         <section className="relative h-[58vh] min-w-0 overflow-hidden border-b border-stone-300 bg-[#dbe7d1] lg:h-screen lg:border-b-0 lg:border-r">
-          <TennisScene
-            params={params}
-            launchTick={launchTick}
-            autoMode={autoMode}
-            onAutoServe={(nextParams) => {
-              setParams(nextParams);
-              setLaunchTick((value) => value + 1);
-            }}
-            onTelemetry={setTelemetry}
-            onSceneReady={setSharedScene}
-          />
+      <TennisScene
+        params={params}
+        launchTick={launchTick}
+        autoMode={autoMode}
+        paused={paused}
+        onAutoServe={(nextParams) => {
+          setParams(nextParams);
+          setLaunchTick((value) => value + 1);
+        }}
+        onTelemetry={setTelemetry}
+        onSceneReady={setSharedScene}
+      />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Trophy size={17} />
@@ -57,7 +59,9 @@ function App() {
           telemetry={telemetry}
           sharedScene={sharedScene}
           autoMode={autoMode}
+          paused={paused}
           onAutoModeChange={setAutoMode}
+          onPauseChange={setPaused}
           onParamChange={updateParam}
           onLaunch={launch}
           onReset={reset}

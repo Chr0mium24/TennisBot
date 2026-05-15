@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Crosshair, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
+import { Camera, Crosshair, Pause, Play, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import { CAMERA_MOUNTS } from '../../constants/simulation.js';
 import { getCameraPose, getRobotStart } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
@@ -13,7 +13,9 @@ export function ControlPanel({
   telemetry,
   sharedScene,
   autoMode,
+  paused,
   onAutoModeChange,
+  onPauseChange,
   onParamChange,
   onLaunch,
   onReset,
@@ -158,7 +160,7 @@ export function ControlPanel({
 
       <div
         className="grid shrink-0 gap-2 border-t border-stone-200 px-3 py-4 sm:gap-3 sm:px-6"
-        style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
       >
           <button
             type="button"
@@ -167,6 +169,18 @@ export function ControlPanel({
           >
             <Play size={16} />
             <span className="truncate">{autoMode ? '立即下一球' : '发球'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onPauseChange(!paused)}
+            className={`inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-md border px-2 text-sm font-semibold transition sm:px-3 ${
+              paused
+                ? 'border-amber-300 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                : 'border-stone-300 bg-white text-stone-800 hover:bg-stone-100'
+            }`}
+          >
+            <Pause size={16} />
+            <span className="truncate">{paused ? '继续' : '暂停'}</span>
           </button>
           <button
             type="button"

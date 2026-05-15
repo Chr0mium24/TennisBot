@@ -20,13 +20,15 @@ import { RobotCar } from './RobotCar.jsx';
 
 const AUTO_DELAY = 0.9;
 
-export function SimulationActors({ params, launchTick, autoMode, onAutoServe, onTelemetry }) {
+export function SimulationActors({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry }) {
   const ballRef = useRef(null);
   const robotRef = useRef(null);
   const predictedRef = useRef(null);
   const estimateRef = useRef(null);
   const trajectoryRef = useRef(null);
   const simRef = useRef(createRunState(params, 0));
+  const pausedRef = useRef(paused);
+  pausedRef.current = paused;
 
   useEffect(() => {
     simRef.current = createRunState(params, 0);
@@ -36,6 +38,50 @@ export function SimulationActors({ params, launchTick, autoMode, onAutoServe, on
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
     if (sim.phaseStartedAt === 0) sim.phaseStartedAt = clock.elapsedTime;
+
+    if (pausedRef.current) {
+      sim.phaseStartedAt += delta;
+      const phaseTime = Math.max(0, clock.elapsedTime - sim.phaseStartedAt);
+      const state = getProjectileStateFrom(sim.ballStart, sim.ballVelocity, phaseTime);
+      const trackingObservation = observeBall(state.position, {
+        position: sim.robotPosition,
+        yaw: sim.robotYaw,
+      });
+      const trackingEnabled = sim.phase === 'serve';
+      const estimate = trackingEnabled ? trackingObservation.estimatedBall ?? sim.lastEstimate : null;
+      const predicted = trackingEnabled
+        ? getPredictedLanding(sim, estimate, phaseTime)
+        : sim.predictedLanding;
+      updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
+      console.log('=== PAUSED DEBUG ===', {
+        phaseTime,
+        ball: vectorToPlain(state.position),
+        ballVelocity: vectorToPlain(state.velocity),
+        trackingEnabled,
+        feeds: trackingObservation.feeds.map((f) => ({
+          id: f.id,
+          visible: f.projection.visible,
+          x: f.projection.x,
+          y: f.projection.y,
+          depth: f.projection.depth,
+          pose: {
+            position: vectorToPlain(f.pose.position),
+            forward: vectorToPlain(f.pose.forward),
+            up: vectorToPlain(f.pose.up),
+          },
+        })),
+        estimatedBall: trackingObservation.estimatedBall
+          ? vectorToPlain(trackingObservation.estimatedBall)
+          : null,
+        lastEstimate: sim.lastEstimate ? vectorToPlain(sim.lastEstimate) : null,
+        observedVelocity: sim.observedVelocity ? vectorToPlain(sim.observedVelocity) : null,
+        predictedLanding: vectorToPlain(predicted),
+        robotPosition: vectorToPlain(sim.robotPosition),
+        robotYaw: sim.robotYaw,
+        robotSpeed: sim.robotSpeed,
+      });
+      return;
+    }
 
     if (autoMode && sim.done && clock.elapsedTime >= sim.nextAutoAt && !sim.autoRequested) {
       sim.autoRequested = true;

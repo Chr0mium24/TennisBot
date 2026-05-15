@@ -43,7 +43,14 @@ export function createRunState(params, phaseStartedAt) {
 export function getPredictedLanding(sim, estimate, phaseTime) {
   if (!estimate) return sim.predictedLanding;
 
-  if (sim.lastEstimate && sim.lastEstimateAt !== null) {
+  // 如果 estimate 和 lastEstimate 是同一个引用，说明没有新的观测数据，
+  // 只是沿用了上一次的估计值。此时不应重新计算速度，否则速度会变成零向量，
+  // 导致 predictedLanding 突变到当前球的位置。
+  if (sim.lastEstimate && estimate === sim.lastEstimate) {
+    return sim.predictedLanding;
+  }
+
+  if (sim.lastEstimateAt !== null) {
     const dt = Math.max(0.016, phaseTime - sim.lastEstimateAt);
     sim.observedVelocity = estimate.clone().sub(sim.lastEstimate).divideScalar(dt);
     sim.predictedLanding = predictLandingFromState(estimate, sim.observedVelocity);
