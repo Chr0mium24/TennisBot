@@ -28,6 +28,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
   const trajectoryRef = useRef(null);
   const simRef = useRef(createRunState(params, 0));
   const pausedRef = useRef(paused);
+  const logOnceRef = useRef(false);
   pausedRef.current = paused;
 
   useEffect(() => {
@@ -53,34 +54,39 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
         ? getPredictedLanding(sim, estimate, phaseTime)
         : sim.predictedLanding;
       updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
-      console.log('=== PAUSED DEBUG ===', {
-        phaseTime,
-        ball: vectorToPlain(state.position),
-        ballVelocity: vectorToPlain(state.velocity),
-        trackingEnabled,
-        feeds: trackingObservation.feeds.map((f) => ({
-          id: f.id,
-          visible: f.projection.visible,
-          x: f.projection.x,
-          y: f.projection.y,
-          depth: f.projection.depth,
-          pose: {
-            position: vectorToPlain(f.pose.position),
-            forward: vectorToPlain(f.pose.forward),
-            up: vectorToPlain(f.pose.up),
-          },
-        })),
-        estimatedBall: trackingObservation.estimatedBall
-          ? vectorToPlain(trackingObservation.estimatedBall)
-          : null,
-        lastEstimate: sim.lastEstimate ? vectorToPlain(sim.lastEstimate) : null,
-        observedVelocity: sim.observedVelocity ? vectorToPlain(sim.observedVelocity) : null,
-        predictedLanding: vectorToPlain(predicted),
-        robotPosition: vectorToPlain(sim.robotPosition),
-        robotYaw: sim.robotYaw,
-        robotSpeed: sim.robotSpeed,
-      });
+      if (!logOnceRef.current) {
+        logOnceRef.current = true;
+        console.log('=== PAUSED DEBUG ===', {
+          phaseTime,
+          ball: vectorToPlain(state.position),
+          ballVelocity: vectorToPlain(state.velocity),
+          trackingEnabled,
+          feeds: trackingObservation.feeds.map((f) => ({
+            id: f.id,
+            visible: f.projection.visible,
+            x: f.projection.x,
+            y: f.projection.y,
+            depth: f.projection.depth,
+            pose: {
+              position: vectorToPlain(f.pose.position),
+              forward: vectorToPlain(f.pose.forward),
+              up: vectorToPlain(f.pose.up),
+            },
+          })),
+          estimatedBall: trackingObservation.estimatedBall
+            ? vectorToPlain(trackingObservation.estimatedBall)
+            : null,
+          lastEstimate: sim.lastEstimate ? vectorToPlain(sim.lastEstimate) : null,
+          observedVelocity: sim.observedVelocity ? vectorToPlain(sim.observedVelocity) : null,
+          predictedLanding: vectorToPlain(predicted),
+          robotPosition: vectorToPlain(sim.robotPosition),
+          robotYaw: sim.robotYaw,
+          robotSpeed: sim.robotSpeed,
+        });
+      }
       return;
+    } else {
+      logOnceRef.current = false;
     }
 
     if (autoMode && sim.done && clock.elapsedTime >= sim.nextAutoAt && !sim.autoRequested) {
