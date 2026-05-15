@@ -12,7 +12,7 @@ function SceneGrabber({ onSceneReady }) {
   return null;
 }
 
-export function TennisScene({ params, launchTick, autoMode, onAutoServe, onTelemetry, onSceneReady }) {
+export function TennisScene({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry, onSceneReady }) {
   return (
     <Canvas shadows className="h-full w-full" style={{ position: 'absolute', inset: 0 }}>
       <SceneGrabber onSceneReady={onSceneReady} />
