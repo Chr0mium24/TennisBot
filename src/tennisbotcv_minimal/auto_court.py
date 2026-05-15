@@ -153,61 +153,80 @@ class AutoCourtDetector:
             return None
         edges, segments = result
 
-        families = self._cluster_kmeans(segments)
-        if families is None or len(families) != 2:
-            return None
+        cluster_methods = [
+            self._cluster_by_angle_gap,
+            self._cluster_kmeans,
+        ]
 
         dt = cv2.distanceTransform(cv2.bitwise_not(edges), cv2.DIST_L2, 5)
 
-        best_result: DetectionResult | None = None
-        best_score = float("inf")
+        all_candidates: list[tuple[DetectionResult, int]] = []
 
-        for family_y_idx, family_x_idx in [(0, 1), (1, 0)]:
-            fam_y_raw = families[family_y_idx]
-            fam_x_raw = families[family_x_idx]
-            if len(fam_y_raw.segments) < 1 or len(fam_x_raw.segments) < 1:
+        for cluster_fn in cluster_methods:
+            families = cluster_fn(segments)
+            if families is None or len(families) != 2:
+                continue
+            if len(families[0].segments) < 1 or len(families[1].segments) < 1:
                 continue
 
-            n_y = min(len(fam_y_raw.segments), self.max_lines_per_family, len(CONSTANT_Y_VALUES))
-            n_x = min(len(fam_x_raw.segments), self.max_lines_per_family, len(CONSTANT_X_VALUES))
+            min_size = min(len(families[0].segments), len(families[1].segments))
 
-            fam_y = LineFamily(segments=sorted(fam_y_raw.segments[:n_y], key=lambda s: s.mid_y))
-            fam_x = LineFamily(segments=sorted(fam_x_raw.segments[:n_x], key=lambda s: s.mid_x))
+            for family_y_idx, family_x_idx in [(0, 1), (1, 0)]:
+                fam_y_raw = families[family_y_idx]
+                fam_x_raw = families[family_x_idx]
+                if len(fam_y_raw.segments) < 1 or len(fam_x_raw.segments) < 1:
+                    continue
 
-            y_combos = list(itertools.combinations(CONSTANT_Y_VALUES, n_y))
-            x_combos = list(itertools.combinations(CONSTANT_X_VALUES, n_x))
+                n_y = min(len(fam_y_raw.segments), self.max_lines_per_family, len(CONSTANT_Y_VALUES))
+                n_x = min(len(fam_x_raw.segments), self.max_lines_per_family, len(CONSTANT_X_VALUES))
 
-            for y_labels in y_combos:
-                for x_labels in x_combos:
-                    for y_flip in (False, True):
-                        y_sorted = list(reversed(y_labels)) if y_flip else list(y_labels)
-                        for x_flip in (False, True):
-                            x_sorted = list(reversed(x_labels)) if x_flip else list(x_labels)
+                fam_y = LineFamily(segments=sorted(fam_y_raw.segments[:n_y], key=lambda s: s.mid_y))
+                fam_x = LineFamily(segments=sorted(fam_x_raw.segments[:n_x], key=lambda s: s.mid_x))
 
-                            H = self._compute_homography(
-                                fam_y, fam_x, y_sorted, x_sorted, h, w
-                            )
-                            if H is None:
-                                continue
+                y_combos = list(itertools.combinations(CONSTANT_Y_VALUES, n_y))
+                x_combos = list(itertools.combinations(CONSTANT_X_VALUES, n_x))
 
-                            cross = self._cross_product(H, w, h)
-                            if abs(cross) < MIN_CROSS_MAGNITUDE:
-                                continue
+                for y_labels in y_combos:
+                    for x_labels in x_combos:
+                        for y_flip in (False, True):
+                            y_sorted = list(reversed(y_labels)) if y_flip else list(y_labels)
+                            for x_flip in (False, True):
+                                x_sorted = list(reversed(x_labels)) if x_flip else list(x_labels)
 
-                            if not self._orientation_consistent(H, w, h, cross, y_sorted):
-                                continue
+                                H = self._compute_homography(
+                                    fam_y, fam_x, y_sorted, x_sorted, h, w
+                                )
+                                if H is None:
+                                    continue
 
-                            score = self._score_homography(H, dt, w, h)
-                            score += CROSS_PRODUCT_PENALTY if cross > 0 else 0.0
+                                cross = self._cross_product(H, w, h)
+                                if abs(cross) < MIN_CROSS_MAGNITUDE:
+                                    continue
 
-                            if score < best_score:
-                                best_score = score
+                                if not self._orientation_consistent(H, w, h, cross, y_sorted):
+                                    continue
+
+                                score = self._score_homography(H, dt, w, h)
+                                score += CROSS_PRODUCT_PENALTY if cross > 0 else 0.0
+
                                 H_inv = np.linalg.inv(H)
-                                best_result = DetectionResult(
+                                result = DetectionResult(
                                     H=H, H_inv=H_inv,
                                     family_y=fam_y, family_x=fam_x,
                                     score=score, cross_product=cross,
                                 )
+                                all_candidates.append((result, min_size))
+
+        if all_candidates:
+            by_quality: list[tuple[DetectionResult, int, int]] = []
+            for result, min_sz in all_candidates:
+                n_int = len(result.family_y.segments) * len(result.family_x.segments)
+                by_quality.append((result, min_sz, n_int))
+            by_quality.sort(key=lambda x: (-x[1], -x[2], x[0].score))
+            self._last_result = by_quality[0][0]
+            return by_quality[0][0]
+
+        return None
 
         if best_result is not None:
             self._last_result = best_result
@@ -400,6 +419,46 @@ class AutoCourtDetector:
             merged.append(LineSegment(start=new_start, end=new_end))
 
         return merged
+
+    def _cluster_by_angle_gap(self, segments: list[LineSegment]) -> list[LineFamily] | None:
+        if len(segments) < 2:
+            return None
+
+        indexed = [(s.normalized_angle(), i) for i, s in enumerate(segments)]
+        indexed.sort()
+        sorted_angles = [a for a, _ in indexed]
+        sorted_indices = [i for _, i in indexed]
+
+        max_gap = 0.0
+        max_gap_idx = -1
+        for i in range(len(sorted_angles) - 1):
+            gap = sorted_angles[i + 1] - sorted_angles[i]
+            if gap > max_gap:
+                max_gap = gap
+                max_gap_idx = i
+
+        if max_gap_idx < 0 or max_gap < math.radians(5):
+            return None
+
+        group_a_indices = [sorted_indices[i] for i in range(max_gap_idx + 1)]
+        group_b_indices = [sorted_indices[i] for i in range(max_gap_idx + 1, len(sorted_indices))]
+
+        if not group_a_indices or not group_b_indices:
+            return None
+
+        group_a = [segments[i] for i in group_a_indices]
+        group_b = [segments[i] for i in group_b_indices]
+
+        a_mean = sum(s.normalized_angle() for s in group_a) / len(group_a)
+        b_mean = sum(s.normalized_angle() for s in group_b) / len(group_b)
+
+        group_a.sort(key=lambda s: -s.length)
+        group_b.sort(key=lambda s: -s.length)
+
+        if a_mean < b_mean:
+            return [LineFamily(segments=group_a), LineFamily(segments=group_b)]
+        else:
+            return [LineFamily(segments=group_b), LineFamily(segments=group_a)]
 
     def _cluster_kmeans(self, segments: list[LineSegment]) -> list[LineFamily] | None:
         n = len(segments)
