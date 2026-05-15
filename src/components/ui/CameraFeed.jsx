@@ -2,7 +2,15 @@ import { Canvas, useFrame } from '@react-three/fiber';
 import { Radio } from 'lucide-react';
 import { useRef } from 'react';
 import * as THREE from 'three';
-import { TennisCourt } from '../scene/TennisCourt.jsx';
+import {
+  COURT_LENGTH,
+  COURT_WIDTH,
+  HALF_LENGTH,
+  HALF_WIDTH,
+  NET_HEIGHT,
+  SERVICE_LINE_Z,
+  SINGLES_HALF_WIDTH,
+} from '../../constants/court.js';
 
 export function CameraFeed({ feed, telemetry }) {
   return (
@@ -56,7 +64,7 @@ function CameraFeedScene({ feed, telemetry }) {
       <color attach="background" args={['#d9e8cf']} />
       <ambientLight intensity={0.9} />
       <directionalLight position={[5, 8, -4]} intensity={1.45} />
-      <TennisCourt />
+      <FeedCourt />
       {ball ? (
         <mesh position={[ball.x, ball.y, ball.z]} castShadow>
           <sphereGeometry args={[0.22, 24, 24]} />
@@ -65,6 +73,57 @@ function CameraFeedScene({ feed, telemetry }) {
       ) : null}
     </>
   );
+}
+
+function FeedCourt() {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.01, 0]}>
+        <planeGeometry args={[COURT_WIDTH + 2.6, COURT_LENGTH + 3.4]} />
+        <meshStandardMaterial color="#2f874f" side={THREE.DoubleSide} roughness={0.82} />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, 0]}>
+        <planeGeometry args={[COURT_WIDTH, COURT_LENGTH]} />
+        <meshStandardMaterial color="#377cb8" side={THREE.DoubleSide} roughness={0.68} />
+      </mesh>
+      {courtSegments().map((segment, index) => (
+        <CourtStripe key={index} from={segment[0]} to={segment[1]} />
+      ))}
+      <mesh position={[0, NET_HEIGHT / 2, 0]}>
+        <boxGeometry args={[COURT_WIDTH + 0.45, NET_HEIGHT, 0.035]} />
+        <meshStandardMaterial color="#263337" transparent opacity={0.52} roughness={0.55} />
+      </mesh>
+    </group>
+  );
+}
+
+function CourtStripe({ from, to }) {
+  const dx = to[0] - from[0];
+  const dz = to[1] - from[1];
+  const length = Math.hypot(dx, dz);
+  const angle = Math.atan2(dz, dx);
+
+  return (
+    <mesh position={[(from[0] + to[0]) / 2, 0.018, (from[1] + to[1]) / 2]} rotation={[0, -angle, 0]}>
+      <boxGeometry args={[length, 0.018, 0.045]} />
+      <meshBasicMaterial color="#f8fbf1" />
+    </mesh>
+  );
+}
+
+function courtSegments() {
+  return [
+    [[-HALF_WIDTH, -HALF_LENGTH], [HALF_WIDTH, -HALF_LENGTH]],
+    [[HALF_WIDTH, -HALF_LENGTH], [HALF_WIDTH, HALF_LENGTH]],
+    [[HALF_WIDTH, HALF_LENGTH], [-HALF_WIDTH, HALF_LENGTH]],
+    [[-HALF_WIDTH, HALF_LENGTH], [-HALF_WIDTH, -HALF_LENGTH]],
+    [[-SINGLES_HALF_WIDTH, -HALF_LENGTH], [-SINGLES_HALF_WIDTH, HALF_LENGTH]],
+    [[SINGLES_HALF_WIDTH, -HALF_LENGTH], [SINGLES_HALF_WIDTH, HALF_LENGTH]],
+    [[-HALF_WIDTH, 0], [HALF_WIDTH, 0]],
+    [[-SINGLES_HALF_WIDTH, -SERVICE_LINE_Z], [SINGLES_HALF_WIDTH, -SERVICE_LINE_Z]],
+    [[-SINGLES_HALF_WIDTH, SERVICE_LINE_Z], [SINGLES_HALF_WIDTH, SERVICE_LINE_Z]],
+    [[0, -SERVICE_LINE_Z], [0, SERVICE_LINE_Z]],
+  ];
 }
 
 function plainToVector(value) {
