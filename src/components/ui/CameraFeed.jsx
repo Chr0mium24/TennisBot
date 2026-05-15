@@ -72,10 +72,11 @@ export function CameraFeed({ feed, telemetry, sharedScene }) {
     return () => {
       cancelAnimationFrame(animId);
       ro.disconnect();
-      renderer.dispose();
       if (containerRef.current && renderer.domElement.parentNode === containerRef.current) {
         containerRef.current.removeChild(renderer.domElement);
       }
+      renderer.dispose();
+      renderer.forceContextLoss?.();
     };
   }, [sharedScene]);
 
