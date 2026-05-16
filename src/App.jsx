@@ -1,9 +1,11 @@
 import { useState } from 'react';
-import { Trophy } from 'lucide-react';
+import { Trophy, Radio } from 'lucide-react';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
+import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
 import { createRandomServe } from './utils/randomServe.js';
+import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
 
 function App() {
   const [params, setParams] = useState(DEFAULT_PARAMS);
@@ -23,6 +25,11 @@ function App() {
     }
     setLaunchTick((value) => value + 1);
   };
+
+  const feeds = telemetry?.feeds ?? [];
+  const fallbackFeeds = getFallbackFeeds();
+  const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
+  const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
 
   return (
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
@@ -47,12 +54,22 @@ function App() {
             </div>
             <p className="mt-1 text-xs text-stone-600">拖拽旋转，滚轮缩放，右键平移视角</p>
           </div>
+
+          <div className="pointer-events-auto absolute left-5 bottom-5 flex w-[420px] flex-col gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-stone-600">
+              <Radio size={14} />
+              摄像头预览
+            </div>
+            <div className="flex flex-col gap-2">
+              <CameraFeed feed={wideFeed} sharedScene={sharedScene} />
+              <CameraFeed feed={teleFeed} sharedScene={sharedScene} />
+            </div>
+          </div>
         </section>
 
         <ControlPanel
           params={params}
           telemetry={telemetry}
-          sharedScene={sharedScene}
           autoMode={autoMode}
           paused={paused}
           onAutoModeChange={setAutoMode}

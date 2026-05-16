@@ -1,16 +1,11 @@
 import { useState } from 'react';
-import { Crosshair, Pause, Play, SlidersHorizontal, Activity } from 'lucide-react';
-import { CAMERA_MOUNTS } from '../../constants/simulation.js';
-import { getCameraPose, getRobotStart } from '../../utils/tracking.js';
-import { vectorToPlain } from '../../utils/vector.js';
-import { CameraFeed } from './CameraFeed.jsx';
-import { Field } from './Field.jsx';
+import { Pause, Play, SlidersHorizontal, Activity } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
+import { Field } from './Field.jsx';
 
 export function ControlPanel({
   params,
   telemetry,
-  sharedScene,
   autoMode,
   paused,
   onAutoModeChange,
@@ -18,13 +13,9 @@ export function ControlPanel({
   onParamChange,
   onLaunch,
 }) {
-  const feeds = telemetry?.feeds ?? [];
-  const fallbackFeeds = getFallbackFeeds();
-  const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
-  const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
-    { id: 'tracking', label: '追踪', icon: Crosshair },
+    { id: 'tracking', label: '追踪', icon: Activity },
     { id: 'launch', label: '发射', icon: SlidersHorizontal },
   ];
 
@@ -36,45 +27,6 @@ export function ControlPanel({
           发射与视觉参数
         </div>
         <p className="mt-1 text-sm text-stone-600">双摄像头锁定小球，预测落点并驱动车身提前移动。</p>
-      </div>
-
-      <div className="shrink-0 border-b border-stone-200 px-4 py-4 sm:px-6">
-        <div className="mb-2 flex items-center gap-2 text-xs font-semibold text-stone-500">
-          <Activity size={14} />
-          摄像头预览
-        </div>
-        <div className="grid gap-3">
-          <CameraFeed feed={wideFeed} telemetry={telemetry} sharedScene={sharedScene} />
-          <CameraFeed feed={teleFeed} telemetry={telemetry} sharedScene={sharedScene} />
-        </div>
-      </div>
-
-      <div className="shrink-0 border-b border-stone-200 px-3 py-3 sm:px-6">
-        <div
-          className="grid min-w-0 gap-1 rounded-md bg-stone-100 p-1 sm:gap-2"
-          style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
-        >
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const selected = activeTab === tab.id;
-
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded px-1.5 text-sm font-medium transition sm:gap-2 sm:px-2 ${
-                  selected
-                    ? 'bg-white text-stone-950 shadow-sm'
-                    : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
-                }`}
-              >
-                <Icon size={15} />
-                <span className="truncate">{tab.label}</span>
-              </button>
-            );
-          })}
-        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
@@ -156,6 +108,34 @@ export function ControlPanel({
         </div>
       </div>
 
+      <div className="shrink-0 border-b border-stone-200 px-3 py-3 sm:px-6">
+        <div
+          className="grid min-w-0 gap-1 rounded-md bg-stone-100 p-1 sm:gap-2"
+          style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+        >
+          {tabs.map((tab) => {
+            const Icon = tab.icon;
+            const selected = activeTab === tab.id;
+
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex h-9 min-w-0 items-center justify-center gap-1 rounded px-1.5 text-sm font-medium transition sm:gap-2 sm:px-2 ${
+                  selected
+                    ? 'bg-white text-stone-950 shadow-sm'
+                    : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
+                }`}
+              >
+                <Icon size={15} />
+                <span className="truncate">{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div
         className="grid shrink-0 gap-2 border-t border-stone-200 px-3 py-4 sm:gap-3 sm:px-6"
         style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
@@ -183,25 +163,4 @@ export function ControlPanel({
       </div>
     </aside>
   );
-}
-
-function getFallbackFeeds() {
-  const robot = getRobotStart();
-
-  return CAMERA_MOUNTS.map((mount) => {
-    const pose = getCameraPose(robot, mount);
-
-    return {
-      ...mount,
-      visible: false,
-      x: null,
-      y: null,
-      depth: null,
-      pose: {
-        position: vectorToPlain(pose.position),
-        forward: vectorToPlain(pose.forward),
-        up: vectorToPlain(pose.up),
-      },
-    };
-  });
 }

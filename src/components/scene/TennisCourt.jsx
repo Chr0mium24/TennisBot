@@ -3,7 +3,8 @@ import {
   COURT_WIDTH,
   HALF_LENGTH,
   HALF_WIDTH,
-  NET_HEIGHT,
+  NET_CENTER_HEIGHT,
+  NET_POST_HEIGHT,
   SERVICE_LINE_Z,
   SINGLES_HALF_WIDTH,
 } from '../../constants/court.js';
@@ -27,20 +28,29 @@ export function TennisCourt() {
       <CourtLine points={[[-HALF_WIDTH, 0], [HALF_WIDTH, 0]]} color="#e9f4e7" width={2} />
       <CourtLine points={[[-SINGLES_HALF_WIDTH, -SERVICE_LINE_Z], [SINGLES_HALF_WIDTH, -SERVICE_LINE_Z]]} />
       <CourtLine points={[[-SINGLES_HALF_WIDTH, SERVICE_LINE_Z], [SINGLES_HALF_WIDTH, SERVICE_LINE_Z]]} />
-      <CourtLine points={[[0, -SERVICE_LINE_Z], [0, SERVICE_LINE_Z]]} />
-      <CourtLine points={[[0, -HALF_LENGTH], [0, -HALF_LENGTH + 0.55]]} />
-      <CourtLine points={[[0, HALF_LENGTH], [0, HALF_LENGTH - 0.55]]} />
+      <CourtLine points={[[0, -SERVICE_LINE_Z], [0, 0]]} />
+      <CourtLine points={[[0, SERVICE_LINE_Z], [0, 0]]} />
+      <CourtLine points={[[0, -HALF_LENGTH], [0, -HALF_LENGTH + 0.1]]} color="#e9f4e7" width={2} />
+      <CourtLine points={[[0, HALF_LENGTH], [0, HALF_LENGTH - 0.1]]} color="#e9f4e7" width={2} />
 
-      <mesh position={[0, NET_HEIGHT / 2, 0]} castShadow>
-        <boxGeometry args={[COURT_WIDTH + 0.45, NET_HEIGHT, 0.05]} />
+      <mesh position={[0, NET_CENTER_HEIGHT / 2, 0]} castShadow>
+        <boxGeometry args={[12.8, NET_CENTER_HEIGHT, 0.05]} />
         <meshStandardMaterial color="#263337" transparent opacity={0.42} roughness={0.55} />
       </mesh>
-      <mesh position={[-HALF_WIDTH - 0.33, NET_HEIGHT / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.045, NET_HEIGHT + 0.42, 16]} />
+      <mesh position={[-HALF_WIDTH - 0.914, NET_POST_HEIGHT / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.045, NET_POST_HEIGHT + 0.42, 16]} />
         <meshStandardMaterial color="#f4f1e8" />
       </mesh>
-      <mesh position={[HALF_WIDTH + 0.33, NET_HEIGHT / 2, 0]} castShadow>
-        <cylinderGeometry args={[0.045, 0.045, NET_HEIGHT + 0.42, 16]} />
+      <mesh position={[HALF_WIDTH + 0.914, NET_POST_HEIGHT / 2, 0]} castShadow>
+        <cylinderGeometry args={[0.045, 0.045, NET_POST_HEIGHT + 0.42, 16]} />
+        <meshStandardMaterial color="#f4f1e8" />
+      </mesh>
+      <mesh position={[-SINGLES_HALF_WIDTH, NET_CENTER_HEIGHT / 2 + 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.025, 0.025, NET_CENTER_HEIGHT - 0.08, 16]} />
+        <meshStandardMaterial color="#f4f1e8" />
+      </mesh>
+      <mesh position={[SINGLES_HALF_WIDTH, NET_CENTER_HEIGHT / 2 + 0.02, 0]} castShadow>
+        <cylinderGeometry args={[0.025, 0.025, NET_CENTER_HEIGHT - 0.08, 16]} />
         <meshStandardMaterial color="#f4f1e8" />
       </mesh>
     </group>

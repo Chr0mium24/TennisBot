@@ -1,7 +1,7 @@
 export const DEFAULT_PARAMS = {
   edge: 'far',
   edgePosition: 18,
-  speed: 52,
+  speed: 36,
   direction: -6,
   launchAngle: 22,
 };

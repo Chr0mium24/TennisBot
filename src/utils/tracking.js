@@ -71,7 +71,7 @@ export function rotateYawToward(current, target, maxStep) {
   return current + THREE.MathUtils.clamp(delta, -maxStep, maxStep);
 }
 
-function rayFromProjection(feed) {
+export function rayFromProjection(feed) {
   const horizontalFov = THREE.MathUtils.degToRad(feed.fov);
   const verticalFov = 2 * Math.atan(Math.tan(horizontalFov / 2) / ASPECT);
   const direction = feed.pose.forward

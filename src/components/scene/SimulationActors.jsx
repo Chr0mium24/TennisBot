@@ -26,6 +26,8 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
   const predictedRef = useRef(null);
   const estimateRef = useRef(null);
   const trajectoryRef = useRef(null);
+  const rayWideRef = useRef(null);
+  const rayTeleRef = useRef(null);
   const simRef = useRef(createRunState(params, 0));
   const pausedRef = useRef(paused);
   const logOnceRef = useRef(false);
@@ -53,7 +55,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       const predicted = trackingEnabled
         ? getPredictedLanding(sim, estimate, phaseTime)
         : sim.predictedLanding;
-      updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
+      updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation });
       if (!logOnceRef.current) {
         logOnceRef.current = true;
         console.log('=== PAUSED DEBUG ===', {
@@ -122,7 +124,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       sim.nextAutoAt = clock.elapsedTime + AUTO_DELAY;
     }
 
-    updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball: state.position, estimate, predicted, sim });
+    updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation });
 
     const cameraObservation = observeBall(state.position, {
       position: sim.robotPosition,
@@ -159,6 +161,14 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
         <torusGeometry args={[0.42, 0.035, 12, 36]} />
         <meshStandardMaterial color="#ff7a45" emissive="#ff4f1f" emissiveIntensity={0.38} />
       </mesh>
+      <line ref={rayWideRef} onUpdate={(self) => self.layers.set(1)}>
+        <bufferGeometry />
+        <lineBasicMaterial color="#10b981" transparent opacity={0.9} />
+      </line>
+      <line ref={rayTeleRef} onUpdate={(self) => self.layers.set(1)}>
+        <bufferGeometry />
+        <lineBasicMaterial color="#f43f5e" transparent opacity={0.9} />
+      </line>
       <RobotCar ref={robotRef} />
     </group>
   );
@@ -172,7 +182,7 @@ function syncTrajectory(line, sim) {
   );
 }
 
-function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball, estimate, predicted, sim }) {
+function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball, estimate, predicted, sim, trackingObservation }) {
   ballRef.current?.position.copy(ball);
   robotRef.current?.position.copy(sim.robotPosition);
   robotRef.current?.rotation.set(0, sim.robotYaw, 0);
@@ -184,6 +194,22 @@ function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, ball, est
   } else if (estimateRef.current) {
     estimateRef.current.visible = false;
   }
+
+  updateRay(rayWideRef.current, trackingObservation?.feeds?.find((f) => f.id === 'wide'), ball);
+  updateRay(rayTeleRef.current, trackingObservation?.feeds?.find((f) => f.id === 'tele'), ball);
+}
+
+function updateRay(line, feed, ballPosition) {
+  if (!line) return;
+  if (!feed?.projection?.visible || !ballPosition) {
+    line.geometry.dispose();
+    line.geometry = new THREE.BufferGeometry();
+    return;
+  }
+  const origin = new THREE.Vector3().copy(feed.pose.position);
+  const target = new THREE.Vector3().copy(ballPosition);
+  line.geometry.dispose();
+  line.geometry = new THREE.BufferGeometry().setFromPoints([origin, target]);
 }
 
 function createTelemetry(sim, state, observation, estimate, predicted, phaseTime, autoMode) {
@@ -196,6 +222,7 @@ function createTelemetry(sim, state, observation, estimate, predicted, phaseTime
     ball: vectorToPlain(state.position),
     estimate: vectorToPlain(estimate),
     predicted: vectorToPlain(predicted),
+    observedVelocity: sim.observedVelocity ? vectorToPlain(sim.observedVelocity) : null,
     car: {
       position: vectorToPlain(sim.robotPosition),
       yaw: Number(THREE.MathUtils.radToDeg(sim.robotYaw).toFixed(1)),
