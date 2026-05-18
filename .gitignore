@@ -17,3 +17,9 @@ scripts/hardware/test_camera_ffmpeg.py
 scripts/hardware/test_camera_views.py
 *.safetensors
 *.egg-info/
+recordings/
+recordings_mp4/
+models/da3/
+data/samples/record/
+data/test_court_frames/results/
+data/test_court_frames/overhead_debug.png

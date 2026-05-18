@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TennisBot Board Control</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#1a1a2e;color:#e0e0e0;min-height:100vh}
+.container{max-width:960px;margin:0 auto;padding:12px}
+h1{text-align:center;font-size:1.4rem;padding:8px 0;color:#00d4ff}
+.status-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;background:#16213e;border-radius:8px;margin-bottom:12px}
+.status-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.status-dot.idle{background:#888}
+.status-dot.record{background:#ff4444;animation:pulse 0.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+.status-text{font-size:1rem;font-weight:600}
+.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
+button{padding:10px 16px;border:none;border-radius:6px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:opacity 0.2s}
+button:hover{opacity:0.85}
+button:disabled{opacity:0.4;cursor:not-allowed}
+.btn-record{background:#ff4444;color:#fff}
+.btn-snap{background:#00d4ff;color:#1a1a2e}
+.btn-stop{background:#555;color:#fff}
+.cameras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.cam-panel{background:#16213e;border-radius:8px;overflow:hidden}
+.cam-panel h2{text-align:center;font-size:0.85rem;padding:4px;background:#0f3460}
+.cam-panel img{width:100%;display:block;background:#000;min-height:200px;object-fit:contain}
+.recordings{background:#16213e;border-radius:8px;padding:10px;margin-bottom:12px}
+.recordings h2{font-size:1rem;margin-bottom:8px}
+.rec-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #0f3460}
+.rec-item:last-child{border-bottom:none}
+.rec-meta{flex:1;min-width:0}
+.rec-time{font-size:0.85rem;color:#e0e0e0}
+.rec-size{font-size:0.72rem;color:#888;margin-top:2px}
+.rec-dl{font-size:0.7rem;padding:2px 6px;border-radius:4px;background:#0f3460;color:#00d4ff;text-decoration:none;white-space:nowrap}
+.rec-dl:hover{background:#1a4a7a}
+.rec-mp4{background:#1a5a2a;color:#44ff44}
+.rec-mp4:hover{background:#2a6a3a}
+@media(max-width:600px){
+  .cameras{grid-template-columns:1fr}
+  button{padding:8px 12px;font-size:0.8rem}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>TennisBot Board Control</h1>
+  <div class="status-bar">
+    <span class="status-dot" id="statusDot"></span>
+    <span class="status-text" id="statusText">IDLE</span>
+  </div>
+  <div class="controls">
+    <button class="btn-record" id="btnRecord" onclick="startRecord()">Start Record</button>
+    <button class="btn-stop" id="btnStop" onclick="stopCurrent()">Stop</button>
+    <button class="btn-snap" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
+  </div>
+  <div class="cameras">
+    <div class="cam-panel">
+      <h2>Cam 1</h2>
+      <img id="cam1img" alt="Cam 1" src="">
+    </div>
+    <div class="cam-panel">
+      <h2>Cam 2</h2>
+      <img id="cam2img" alt="Cam 2" src="">
+    </div>
+  </div>
+  <div class="recordings">
+    <h2>Recordings</h2>
+    <div id="recList"><span style="color:#888;font-size:0.85rem">Loading...</span></div>
+  </div>
+</div>
+<script>
+let currentMode = 'idle';
+
+function $(id) { return document.getElementById(id); }
+
+function updateUI(mode) {
+  currentMode = mode;
+  $('statusDot').className = 'status-dot ' + mode;
+  $('statusText').textContent = mode.toUpperCase();
+  $('btnRecord').disabled = mode === 'record';
+  $('btnStop').disabled = mode === 'idle';
+}
+
+function refreshSnapshots() {
+  var t = Date.now();
+  $('cam1img').src = '/api/snapshot/cam1?t=' + t;
+  $('cam2img').src = '/api/snapshot/cam2?t=' + t;
+}
+
+async function apiPost(url) {
+  try {
+    var res = await fetch(url, {method: 'POST'});
+    var data = await res.json();
+    if (!data.ok && data.message) {
+      alert(data.message);
+    }
+    fetchStatus();
+  } catch(e) {
+    alert('Error: ' + e.message);
+  }
+}
+
+function startRecord() {
+  var now = new Date();
+  var pad = function(n) { return n < 10 ? '0' + n : n; };
+  var session = now.getFullYear() +
+    pad(now.getMonth() + 1) +
+    pad(now.getDate()) + '_' +
+    pad(now.getHours()) +
+    pad(now.getMinutes()) +
+    pad(now.getSeconds());
+  apiPost('/api/record/start?session=' + session);
+}
+function stopCurrent() { apiPost('/api/record/stop'); }
+
+async function fetchStatus() {
+  try {
+    var res = await fetch('/api/status');
+    var data = await res.json();
+    updateUI(data.mode);
+  } catch(e) {}
+}
+
+async function fetchRecordings() {
+  try {
+    var res = await fetch('/api/recordings');
+    var data = await res.json();
+    var list = $('recList');
+    if (!data.recordings || data.recordings.length === 0) {
+      list.innerHTML = '<span style="color:#888;font-size:0.85rem">No recordings</span>';
+      return;
+    }
+    var sessions = {};
+    data.recordings.forEach(function(r) {
+      var m = r.filename.match(/^session_(\d{8}_\d{6})_cam\d+\.h264$/);
+      if (!m) return;
+      var key = m[1];
+      if (!sessions[key]) sessions[key] = [];
+      sessions[key].push(r);
+    });
+    var keys = Object.keys(sessions).sort().reverse();
+    list.innerHTML = keys.map(function(key) {
+      var recs = sessions[key];
+      var totalSize = recs.reduce(function(s,r){return s+r.size_bytes},0);
+      var sizeStr = (totalSize / (1024*1024)).toFixed(1);
+      var ts = key.replace(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/, '$2-$3 $4:$5:$6');
+      var camLinks = recs.map(function(r) {
+        var cname = r.filename.match(/cam\d+/)[0];
+        return '<span style="white-space:nowrap">' + cname +
+          ' <a class="rec-dl" href="/api/download/' + r.filename + '">H264</a>' +
+          ' <a class="rec-dl rec-mp4" href="/api/convert/' + r.filename + '">MP4</a></span>';
+      }).join('  ');
+      return '<div class="rec-item">' +
+        '<div class="rec-meta"><div class="rec-time">' + ts + '</div><div class="rec-size">' + sizeStr + ' MB</div></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + camLinks + '</div></div>';
+    }).join('');
+  } catch(e) {}
+}
+
+fetchStatus();
+fetchRecordings();
+setInterval(fetchStatus, 3000);
+setInterval(fetchRecordings, 5000);
+</script>
+</body>
+</html>
