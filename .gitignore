@@ -11,6 +11,10 @@ references/TennisProject/
 data/calibration/charuco_board*.png
 data/calibration/board_charuco_pairs/
 data/calibration/board_stereo_charuco.json
+data/calibration/calibrate_pairs/
+data/calibration/calibrate_pairs_good/
+data/calibration/offset_trials/
+data/calibration/calibrate_stereo_charuco*.json
 data/recordings/board_test_001/
 data/samples/stereo_synthetic/
 scripts/hardware/test_camera_ffmpeg.py

@@ -76,21 +76,17 @@ def main() -> int:
         raise ValueError("No valid ChArUco pairs found for calibration.")
 
     print(f"valid_pairs={len(all_corners_left)} image_size={image_size}", flush=True)
-    err_left, camera_matrix_left, dist_left, _, _ = cv2.aruco.calibrateCameraCharuco(
-        charucoCorners=all_corners_left,
-        charucoIds=all_ids_left,
-        board=board,
-        imageSize=image_size,
-        cameraMatrix=None,
-        distCoeffs=None,
+    err_left, camera_matrix_left, dist_left, _, _ = _calibrate_charuco_camera(
+        board,
+        all_corners_left,
+        all_ids_left,
+        image_size,
     )
-    err_right, camera_matrix_right, dist_right, _, _ = cv2.aruco.calibrateCameraCharuco(
-        charucoCorners=all_corners_right,
-        charucoIds=all_ids_right,
-        board=board,
-        imageSize=image_size,
-        cameraMatrix=None,
-        distCoeffs=None,
+    err_right, camera_matrix_right, dist_right, _, _ = _calibrate_charuco_camera(
+        board,
+        all_corners_right,
+        all_ids_right,
+        image_size,
     )
     print(f"mono_left_error={err_left:.6f} mono_right_error={err_right:.6f}", flush=True)
 
@@ -150,6 +146,44 @@ def main() -> int:
     calibration.save(output_path)
     print(f"saved calibration={output_path}", flush=True)
     return 0
+
+
+def _calibrate_charuco_camera(
+    board: cv2.aruco.CharucoBoard,
+    charuco_corners: list[np.ndarray],
+    charuco_ids: list[np.ndarray],
+    image_size: tuple[int, int],
+) -> tuple[float, np.ndarray, np.ndarray, tuple[np.ndarray, ...], tuple[np.ndarray, ...]]:
+    calibrate_charuco = getattr(cv2.aruco, "calibrateCameraCharuco", None)
+    if calibrate_charuco is not None:
+        return calibrate_charuco(
+            charucoCorners=charuco_corners,
+            charucoIds=charuco_ids,
+            board=board,
+            imageSize=image_size,
+            cameraMatrix=None,
+            distCoeffs=None,
+        )
+
+    object_points = []
+    image_points = []
+    for corners, ids in zip(charuco_corners, charuco_ids):
+        obj_pts, img_pts = board.matchImagePoints(corners, ids)
+        if len(obj_pts) < 6:
+            continue
+        object_points.append(obj_pts.astype(np.float32))
+        image_points.append(img_pts.astype(np.float32))
+
+    if not object_points:
+        raise ValueError("No valid ChArUco views found for mono calibration.")
+
+    return cv2.calibrateCamera(
+        objectPoints=object_points,
+        imagePoints=image_points,
+        imageSize=image_size,
+        cameraMatrix=None,
+        distCoeffs=None,
+    )
 
 
 if __name__ == "__main__":
