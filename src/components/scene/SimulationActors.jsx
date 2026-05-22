@@ -12,13 +12,16 @@ import {
   getPredictedLanding,
   shouldReturnBall,
   startReturn,
-  steerRobot,
 } from '../../utils/robotSimulation.js';
 import { observeBall } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
 import { RobotCar } from './RobotCar.jsx';
+import { connect, subscribeRobotPose, publishTargetPose } from '../../utils/rosBridge.js';
+import { gazeboToThree, threeToGazebo } from '../../utils/coordinates.js';
 
 const AUTO_DELAY = 0.9;
+const TARGET_MIN_DIST = 0.15;
+const TARGET_MIN_INTERVAL = 0.4;
 
 export function SimulationActors({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry }) {
   const ballRef = useRef(null);
@@ -32,15 +35,34 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
   const pausedRef = useRef(paused);
   const logOnceRef = useRef(false);
   pausedRef.current = paused;
+  const gazeboPoseRef = useRef(null);
+  const lastTargetRef = useRef({ x: NaN, y: NaN, t: 0 });
+  const lastTargetSentAt = useRef(0);
+
+  useEffect(() => {
+    connect();
+    const sub = subscribeRobotPose((pose) => {
+      gazeboPoseRef.current = pose;
+    });
+    return () => { sub.unsubscribe(); };
+  }, []);
 
   useEffect(() => {
     simRef.current = createRunState(params, 0);
     syncTrajectory(trajectoryRef.current, simRef.current);
+    lastTargetRef.current = { x: NaN, y: NaN, t: 0 };
   }, [params, launchTick]);
 
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
     if (sim.phaseStartedAt === 0) sim.phaseStartedAt = clock.elapsedTime;
+
+    const gzPose = gazeboPoseRef.current;
+    if (gzPose) {
+      const threePose = gazeboToThree(gzPose);
+      sim.robotPosition.set(threePose.x, threePose.y, threePose.z);
+      sim.robotYaw = threePose.yaw;
+    }
 
     if (pausedRef.current) {
       sim.phaseStartedAt += delta;
@@ -110,10 +132,18 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       : sim.predictedLanding;
     const remainingTime = Math.max(0.05, sim.flightDuration - phaseTime);
 
-    if (trackingEnabled) {
-      steerRobot(sim, estimate ?? state.position, predicted, remainingTime, delta);
-    } else {
-      sim.robotSpeed = 0;
+    sim.robotSpeed = 0;
+
+    if (trackingEnabled && predicted && gzPose) {
+      const gzTarget = threeToGazebo({ x: predicted.x, z: predicted.z });
+      const prev = lastTargetRef.current;
+      const dt = clock.elapsedTime - lastTargetSentAt.current;
+      const dist = Math.hypot(gzTarget.x - prev.x, gzTarget.y - prev.y);
+      if (dt > TARGET_MIN_INTERVAL || dist > TARGET_MIN_DIST || Number.isNaN(prev.x)) {
+        lastTargetRef.current = { x: gzTarget.x, y: gzTarget.y, t: remainingTime };
+        lastTargetSentAt.current = clock.elapsedTime;
+        publishTargetPose(gzTarget, remainingTime);
+      }
     }
 
     if (shouldReturnBall(sim, state)) {

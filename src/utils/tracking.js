@@ -62,15 +62,6 @@ export function triangulateFromFeeds(feeds) {
   return closestPointBetweenRays(rayA.origin, rayA.direction, rayB.origin, rayB.direction);
 }
 
-export function angleToPoint(from, to) {
-  return Math.atan2(to.x - from.x, to.z - from.z);
-}
-
-export function rotateYawToward(current, target, maxStep) {
-  const delta = Math.atan2(Math.sin(target - current), Math.cos(target - current));
-  return current + THREE.MathUtils.clamp(delta, -maxStep, maxStep);
-}
-
 export function rayFromProjection(feed) {
   const horizontalFov = THREE.MathUtils.degToRad(feed.fov);
   const verticalFov = 2 * Math.atan(Math.tan(horizontalFov / 2) / ASPECT);

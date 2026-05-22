@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { HALF_LENGTH, HALF_WIDTH } from '../constants/court.js';
-import { BALL_RADIUS, GRAVITY, ROBOT_SIDE_MAX_Z } from '../constants/simulation.js';
+import { BALL_RADIUS, GRAVITY } from '../constants/simulation.js';
 
 const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
@@ -108,26 +108,6 @@ export function clampCourtPoint(point) {
   point.x = THREE.MathUtils.clamp(point.x, -HALF_WIDTH, HALF_WIDTH);
   point.z = THREE.MathUtils.clamp(point.z, -HALF_LENGTH, HALF_LENGTH);
   return point;
-}
-
-export function clampRobotPoint(point) {
-  point.x = THREE.MathUtils.clamp(point.x, -HALF_WIDTH + 0.45, HALF_WIDTH - 0.45);
-  point.z = THREE.MathUtils.clamp(point.z, -HALF_LENGTH + 0.55, ROBOT_SIDE_MAX_Z);
-  return point;
-}
-
-export function moveTowardXZ(current, target, maxDistance) {
-  const delta = new THREE.Vector3(target.x - current.x, 0, target.z - current.z);
-  const distance = delta.length();
-  if (distance <= maxDistance || distance === 0) {
-    current.x = target.x;
-    current.z = target.z;
-    return current;
-  }
-
-  delta.normalize().multiplyScalar(maxDistance);
-  current.add(delta);
-  return current;
 }
 
 export function solveGroundTime(y, vy, groundY) {

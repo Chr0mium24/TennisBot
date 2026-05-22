@@ -1,15 +1,13 @@
 import * as THREE from 'three';
 import { HALF_LENGTH } from '../constants/court.js';
-import { RETURN_ANGLE, RETURN_SPEED, ROBOT_TURN_RATE } from '../constants/simulation.js';
+import { RETURN_ANGLE, RETURN_SPEED } from '../constants/simulation.js';
 import {
-  clampRobotPoint,
   getLaunchStart,
   getLaunchVelocity,
   getProjectileStateFrom,
-  moveTowardXZ,
   predictLandingFromState,
 } from './physics.js';
-import { angleToPoint, getRobotStart, rotateYawToward } from './tracking.js';
+import { getRobotStart } from './tracking.js';
 
 const CATCH_RADIUS = 0.85;
 
@@ -59,15 +57,6 @@ export function getPredictedLanding(sim, estimate, phaseTime) {
   sim.lastEstimate = estimate.clone();
   sim.lastEstimateAt = phaseTime;
   return sim.predictedLanding;
-}
-
-export function steerRobot(sim, lookAt, target, remainingTime, delta) {
-  const targetAtRobotHeight = new THREE.Vector3(target.x, sim.robotPosition.y, target.z);
-  const distance = sim.robotPosition.distanceTo(targetAtRobotHeight);
-
-  sim.robotSpeed = distance / remainingTime;
-  moveTowardXZ(sim.robotPosition, target, sim.robotSpeed * delta);
-  clampRobotPoint(sim.robotPosition);
 }
 
 export function shouldReturnBall(sim, state) {
