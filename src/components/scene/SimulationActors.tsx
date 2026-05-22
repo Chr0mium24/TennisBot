@@ -1,8 +1,7 @@
-import { useFrame } from '@react-three/fiber';
+import { useFrame, extend } from '@react-three/fiber';
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import {
-  createTrajectoryFrom,
   getLaunchStart,
   getProjectileStateFrom,
 } from '../../utils/physics.js';
@@ -12,6 +11,7 @@ import {
   getPredictedLanding,
   shouldReturnBall,
   startReturn,
+  syncTrajectory,
 } from '../../utils/robotSimulation.js';
 import { observeBall } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
@@ -26,6 +26,10 @@ import type {
   CameraFeedObs,
   TrackingObservation,
 } from '../../types';
+
+extend({ Line: THREE.Line });
+
+const Line = 'line' as any;
 
 const AUTO_DELAY = 0.9;
 const TARGET_MIN_DIST = 0.15;
@@ -188,10 +192,10 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
 
   return (
     <group>
-      <threeLine ref={trajectoryRef} onUpdate={(self) => self.layers.set(1)}>
+      <Line ref={trajectoryRef} onUpdate={(self: any) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#d9f24f" transparent opacity={0.72} />
-      </threeLine>
+      </Line>
       <mesh ref={ballRef} castShadow>
         <sphereGeometry args={[0.22, 32, 32]} />
         <meshStandardMaterial color="#d9f24f" roughness={0.35} />
@@ -208,27 +212,16 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
         <torusGeometry args={[0.42, 0.035, 12, 36]} />
         <meshStandardMaterial color="#ff7a45" emissive="#ff4f1f" emissiveIntensity={0.38} />
       </mesh>
-      <threeLine ref={rayWideRef} onUpdate={(self) => self.layers.set(1)}>
+      <Line ref={rayWideRef} onUpdate={(self: any) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#10b981" transparent opacity={0.9} />
-      </threeLine>
-      <threeLine ref={rayTeleRef} onUpdate={(self) => self.layers.set(1)}>
+      </Line>
+      <Line ref={rayTeleRef} onUpdate={(self: any) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#f43f5e" transparent opacity={0.9} />
-      </threeLine>
+      </Line>
       <RobotCar ref={robotRef} />
     </group>
-  );
-}
-
-function syncTrajectory(
-  line: { geometry: THREE.BufferGeometry } | null,
-  sim: SimState,
-): void {
-  if (!line) return;
-  line.geometry.dispose();
-  line.geometry = new THREE.BufferGeometry().setFromPoints(
-    createTrajectoryFrom(sim.ballStart, sim.ballVelocity, 100),
   );
 }
 
