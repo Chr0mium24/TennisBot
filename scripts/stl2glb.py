@@ -16,7 +16,12 @@ JSON_CHUNK = 0x4E4F534A
 BIN_CHUNK = 0x004E4942
 
 
-def pad_buf(data: bytes) -> bytes:
+def pad_json(data: bytes) -> bytes:
+    rem = len(data) % 4
+    return data if rem == 0 else data + b' ' * (4 - rem)
+
+
+def pad_bin(data: bytes) -> bytes:
     rem = len(data) % 4
     return data if rem == 0 else data + b'\x00' * (4 - rem)
 
@@ -99,7 +104,7 @@ def stl_to_glb(stl_path: Path, glb_path: Path) -> None:
     }
 
     glm_json = json.dumps(glm).encode('utf-8')
-    glm_json = pad_buf(glm_json)
+    glm_json = pad_json(glm_json)
 
     total_len = 12 + 8 + len(glm_json) + 8 + len(total_bin)
     header = struct.pack('<III', GLTF_MAGIC, GLTF_VERSION, total_len)
