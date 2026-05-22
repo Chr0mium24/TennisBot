@@ -10,7 +10,7 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@react-three/drei": "^10.0.0",
+    "@react-three/drei": "^10.7.7",
     "@react-three/fiber": "^9.0.0",
     "@tailwindcss/vite": "^4.0.0",
     "lucide-react": "^0.468.0",
