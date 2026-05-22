@@ -1,4 +1,6 @@
-export function createRandomServe() {
+import type { LaunchParams } from '../types.js';
+
+export function createRandomServe(): LaunchParams {
   return {
     edge: 'far',
     edgePosition: Math.round(18 + Math.random() * 64),

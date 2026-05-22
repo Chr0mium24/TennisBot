@@ -1,4 +1,12 @@
-export function Field({ label, children, value }) {
+import type { ReactNode } from 'react';
+
+interface FieldProps {
+  label: string;
+  children: ReactNode;
+  value?: string;
+}
+
+export function Field({ label, children, value }: FieldProps) {
   return (
     <label className="grid gap-2 text-sm text-stone-700">
       <span className="flex items-center justify-between">

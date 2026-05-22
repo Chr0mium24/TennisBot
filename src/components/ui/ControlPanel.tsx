@@ -2,6 +2,20 @@ import { useState } from 'react';
 import { Pause, Play, RotateCcw, SlidersHorizontal, Activity } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
 import { Field } from './Field.jsx';
+import type { LaunchParams, TelemetryData } from '../../types';
+import type { ChangeEvent } from 'react';
+
+interface ControlPanelProps {
+  params: LaunchParams;
+  telemetry: TelemetryData | null;
+  autoMode: boolean;
+  paused: boolean;
+  onAutoModeChange: (value: boolean) => void;
+  onPauseChange: (value: boolean) => void;
+  onParamChange: (key: string, value: number) => void;
+  onLaunch: () => void;
+  onReset: () => void;
+}
 
 export function ControlPanel({
   params,
@@ -13,7 +27,7 @@ export function ControlPanel({
   onParamChange,
   onLaunch,
   onReset,
-}) {
+}: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
     { id: 'tracking', label: '追踪', icon: Activity },
@@ -56,7 +70,7 @@ export function ControlPanel({
                 <input
                   type="checkbox"
                   checked={autoMode}
-                  onChange={(event) => onAutoModeChange(event.target.checked)}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onAutoModeChange(event.target.checked)}
                   className="h-5 w-5 accent-emerald-700"
                 />
               </label>
@@ -67,7 +81,7 @@ export function ControlPanel({
                   min="0"
                   max="100"
                   value={params.edgePosition}
-                  onChange={(event) => onParamChange('edgePosition', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('edgePosition', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
@@ -78,7 +92,7 @@ export function ControlPanel({
                   min="8"
                   max="55"
                   value={params.speed}
-                  onChange={(event) => onParamChange('speed', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('speed', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
@@ -89,7 +103,7 @@ export function ControlPanel({
                   min="-45"
                   max="45"
                   value={params.direction}
-                  onChange={(event) => onParamChange('direction', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('direction', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
@@ -100,7 +114,7 @@ export function ControlPanel({
                   min="0"
                   max="35"
                   value={params.launchAngle}
-                  onChange={(event) => onParamChange('launchAngle', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('launchAngle', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>

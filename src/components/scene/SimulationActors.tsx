@@ -18,30 +18,47 @@ import { vectorToPlain } from '../../utils/vector.js';
 import { RobotCar } from './RobotCar.jsx';
 import { connect, subscribeRobotPose, publishTargetPose } from '../../utils/rosBridge.js';
 import { gazeboToThree, threeToGazebo } from '../../utils/coordinates.js';
+import type {
+  LaunchParams,
+  SimState,
+  TelemetryData,
+  GazeboPose,
+  CameraFeedObs,
+  TrackingObservation,
+} from '../../types';
 
 const AUTO_DELAY = 0.9;
 const TARGET_MIN_DIST = 0.15;
 const TARGET_MIN_INTERVAL = 0.4;
 
-export function SimulationActors({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry }) {
-  const ballRef = useRef(null);
-  const robotRef = useRef(null);
-  const predictedRef = useRef(null);
-  const estimateRef = useRef(null);
-  const trajectoryRef = useRef(null);
-  const rayWideRef = useRef(null);
-  const rayTeleRef = useRef(null);
-  const simRef = useRef(createRunState(params, 0));
+interface SimulationActorsProps {
+  params: LaunchParams;
+  launchTick: number;
+  autoMode: boolean;
+  paused: boolean;
+  onAutoServe: (nextParams: LaunchParams) => void;
+  onTelemetry: (data: TelemetryData) => void;
+}
+
+export function SimulationActors({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry }: SimulationActorsProps) {
+  const ballRef = useRef<THREE.Mesh>(null);
+  const robotRef = useRef<THREE.Group>(null);
+  const predictedRef = useRef<THREE.Mesh>(null);
+  const estimateRef = useRef<THREE.Mesh>(null);
+  const trajectoryRef = useRef<THREE.Line>(null);
+  const rayWideRef = useRef<THREE.Line>(null);
+  const rayTeleRef = useRef<THREE.Line>(null);
+  const simRef = useRef<SimState>(createRunState(params, 0));
   const pausedRef = useRef(paused);
   const logOnceRef = useRef(false);
   pausedRef.current = paused;
-  const gazeboPoseRef = useRef(null);
-  const lastTargetRef = useRef({ x: NaN, y: NaN, t: 0 });
+  const gazeboPoseRef = useRef<GazeboPose | null>(null);
+  const lastTargetRef = useRef<{ x: number; y: number; t: number }>({ x: NaN, y: NaN, t: 0 });
   const lastTargetSentAt = useRef(0);
 
   useEffect(() => {
     connect();
-    const sub = subscribeRobotPose((pose) => {
+    const sub = subscribeRobotPose((pose: GazeboPose) => {
       gazeboPoseRef.current = pose;
     });
     return () => { sub.unsubscribe(); };
@@ -73,7 +90,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
         yaw: sim.robotYaw,
       });
       const trackingEnabled = sim.phase === 'serve';
-      const estimate = trackingEnabled ? trackingObservation.estimatedBall ?? sim.lastEstimate : null;
+      const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
       const predicted = trackingEnabled
         ? getPredictedLanding(sim, estimate, phaseTime)
         : sim.predictedLanding;
@@ -126,7 +143,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       yaw: sim.robotYaw,
     });
     const trackingEnabled = sim.phase === 'serve';
-    const estimate = trackingEnabled ? trackingObservation.estimatedBall ?? sim.lastEstimate : null;
+    const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
     const predicted = trackingEnabled
       ? getPredictedLanding(sim, estimate, phaseTime)
       : sim.predictedLanding;
@@ -171,10 +188,10 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
 
   return (
     <group>
-      <line ref={trajectoryRef} onUpdate={(self) => self.layers.set(1)}>
+      <threeLine ref={trajectoryRef} onUpdate={(self) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#d9f24f" transparent opacity={0.72} />
-      </line>
+      </threeLine>
       <mesh ref={ballRef} castShadow>
         <sphereGeometry args={[0.22, 32, 32]} />
         <meshStandardMaterial color="#d9f24f" roughness={0.35} />
@@ -191,20 +208,23 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
         <torusGeometry args={[0.42, 0.035, 12, 36]} />
         <meshStandardMaterial color="#ff7a45" emissive="#ff4f1f" emissiveIntensity={0.38} />
       </mesh>
-      <line ref={rayWideRef} onUpdate={(self) => self.layers.set(1)}>
+      <threeLine ref={rayWideRef} onUpdate={(self) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#10b981" transparent opacity={0.9} />
-      </line>
-      <line ref={rayTeleRef} onUpdate={(self) => self.layers.set(1)}>
+      </threeLine>
+      <threeLine ref={rayTeleRef} onUpdate={(self) => self.layers.set(1)}>
         <bufferGeometry />
         <lineBasicMaterial color="#f43f5e" transparent opacity={0.9} />
-      </line>
+      </threeLine>
       <RobotCar ref={robotRef} />
     </group>
   );
 }
 
-function syncTrajectory(line, sim) {
+function syncTrajectory(
+  line: { geometry: THREE.BufferGeometry } | null,
+  sim: SimState,
+): void {
   if (!line) return;
   line.geometry.dispose();
   line.geometry = new THREE.BufferGeometry().setFromPoints(
@@ -212,7 +232,24 @@ function syncTrajectory(line, sim) {
   );
 }
 
-function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball, estimate, predicted, sim, trackingObservation }) {
+interface UpdateObjectsParams {
+  ballRef: React.RefObject<THREE.Mesh | null>;
+  robotRef: React.RefObject<THREE.Group | null>;
+  predictedRef: React.RefObject<THREE.Mesh | null>;
+  estimateRef: React.RefObject<THREE.Mesh | null>;
+  rayWideRef: React.RefObject<THREE.Line | null>;
+  rayTeleRef: React.RefObject<THREE.Line | null>;
+  ball: THREE.Vector3;
+  estimate: THREE.Vector3 | null;
+  predicted: THREE.Vector3;
+  sim: SimState;
+  trackingObservation: TrackingObservation;
+}
+
+function updateObjects({
+  ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef,
+  ball, estimate, predicted, sim, trackingObservation,
+}: UpdateObjectsParams): void {
   ballRef.current?.position.copy(ball);
   robotRef.current?.position.copy(sim.robotPosition);
   robotRef.current?.rotation.set(0, sim.robotYaw, 0);
@@ -225,11 +262,15 @@ function updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRe
     estimateRef.current.visible = false;
   }
 
-  updateRay(rayWideRef.current, trackingObservation?.feeds?.find((f) => f.id === 'wide'), ball);
-  updateRay(rayTeleRef.current, trackingObservation?.feeds?.find((f) => f.id === 'tele'), ball);
+  updateRay(rayWideRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'wide') ?? null, ball);
+  updateRay(rayTeleRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'tele') ?? null, ball);
 }
 
-function updateRay(line, feed, ballPosition) {
+function updateRay(
+  line: THREE.Line | null,
+  feed: CameraFeedObs | null | undefined,
+  ballPosition: THREE.Vector3 | null,
+): void {
   if (!line) return;
   if (!feed?.projection?.visible || !ballPosition) {
     line.geometry.dispose();
@@ -242,7 +283,15 @@ function updateRay(line, feed, ballPosition) {
   line.geometry = new THREE.BufferGeometry().setFromPoints([origin, target]);
 }
 
-function createTelemetry(sim, state, observation, estimate, predicted, phaseTime, autoMode) {
+function createTelemetry(
+  sim: SimState,
+  state: { position: THREE.Vector3; velocity: THREE.Vector3; landed: boolean },
+  observation: TrackingObservation,
+  estimate: THREE.Vector3 | null,
+  predicted: THREE.Vector3,
+  phaseTime: number,
+  autoMode: boolean,
+): TelemetryData {
   return {
     elapsed: phaseTime,
     phase: sim.phase,

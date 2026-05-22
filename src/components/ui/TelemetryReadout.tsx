@@ -1,6 +1,11 @@
 import { Crosshair, MapPin } from 'lucide-react';
+import type { TelemetryData, PlainVector } from '../../types';
 
-export function TelemetryReadout({ telemetry }) {
+interface TelemetryReadoutProps {
+  telemetry: TelemetryData | null;
+}
+
+export function TelemetryReadout({ telemetry }: TelemetryReadoutProps) {
   return (
     <div className="rounded-md border border-stone-200 bg-white p-4">
       <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
@@ -9,13 +14,13 @@ export function TelemetryReadout({ telemetry }) {
       </div>
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
         <dt className="text-stone-500">小球坐标</dt>
-        <dd className="text-right text-stone-900">{formatVector(telemetry?.ball)}</dd>
+        <dd className="text-right text-stone-900">{formatVector(telemetry?.ball ?? null)}</dd>
         <dt className="text-stone-500">双目估算</dt>
-        <dd className="text-right text-stone-900">{formatVector(telemetry?.estimate)}</dd>
+        <dd className="text-right text-stone-900">{formatVector(telemetry?.estimate ?? null)}</dd>
         <dt className="text-stone-500">预测落点</dt>
-        <dd className="text-right text-stone-900">{formatVector(telemetry?.predicted)}</dd>
+        <dd className="text-right text-stone-900">{formatVector(telemetry?.predicted ?? null)}</dd>
         <dt className="text-stone-500">小车位置</dt>
-        <dd className="text-right text-stone-900">{formatVector(telemetry?.car?.position)}</dd>
+        <dd className="text-right text-stone-900">{formatVector(telemetry?.car?.position ?? null)}</dd>
         <dt className="text-stone-500">小车速度</dt>
         <dd className="text-right text-stone-900">{formatSpeed(telemetry?.car?.speed)}</dd>
         <dt className="text-stone-500">回击次数</dt>
@@ -32,17 +37,17 @@ export function TelemetryReadout({ telemetry }) {
   );
 }
 
-function formatVector(vector) {
+function formatVector(vector: PlainVector | null): string {
   if (!vector) return '--';
   return `${vector.x}, ${vector.y}, ${vector.z}`;
 }
 
-function formatSpeed(speed) {
+function formatSpeed(speed: number | undefined): string {
   if (typeof speed !== 'number') return '--';
   return `${speed.toFixed(2)} m/s`;
 }
 
-function getStatus(telemetry) {
+function getStatus(telemetry: TelemetryData | null): string {
   if (!telemetry) return '等待观测';
   if (telemetry.phase === 'return') return '已接球，弹回中';
   if (telemetry.landed) return telemetry.autoMode ? '等待下一次随机发球' : '已到达落点';

@@ -1,21 +1,23 @@
 import { useState } from 'react';
 import { Trophy, Radio } from 'lucide-react';
+import * as THREE from 'three';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
 import { createRandomServe } from './utils/randomServe.js';
 import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
+import type { LaunchParams, TelemetryData, FallbackFeed } from './types';
 
 function App() {
-  const [params, setParams] = useState(DEFAULT_PARAMS);
+  const [params, setParams] = useState<LaunchParams>(DEFAULT_PARAMS);
   const [launchTick, setLaunchTick] = useState(1);
   const [autoMode, setAutoMode] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [telemetry, setTelemetry] = useState(null);
-  const [sharedScene, setSharedScene] = useState(null);
+  const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
+  const [sharedScene, setSharedScene] = useState<THREE.Scene | null>(null);
 
-  const updateParam = (key, value) => {
+  const updateParam = (key: string, value: number) => {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
   };
 
@@ -32,7 +34,7 @@ function App() {
   };
 
   const feeds = telemetry?.feeds ?? [];
-  const fallbackFeeds = getFallbackFeeds();
+  const fallbackFeeds: FallbackFeed[] = getFallbackFeeds();
   const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
   const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
 
@@ -45,7 +47,7 @@ function App() {
         launchTick={launchTick}
         autoMode={autoMode}
         paused={paused}
-        onAutoServe={(nextParams) => {
+        onAutoServe={(nextParams: LaunchParams) => {
           setParams(nextParams);
           setLaunchTick((value) => value + 1);
         }}

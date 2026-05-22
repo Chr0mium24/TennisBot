@@ -2,16 +2,18 @@ import * as THREE from 'three';
 import { HALF_LENGTH } from '../constants/court.js';
 import { RETURN_ANGLE, RETURN_SPEED } from '../constants/simulation.js';
 import {
+  createTrajectoryFrom,
   getLaunchStart,
   getLaunchVelocity,
   getProjectileStateFrom,
   predictLandingFromState,
 } from './physics.js';
 import { getRobotStart } from './tracking.js';
+import type { LaunchParams, ProjectileState, SimState } from '../types.js';
 
 const CATCH_RADIUS = 0.85;
 
-export function createRunState(params, phaseStartedAt) {
+export function createRunState(params: LaunchParams, phaseStartedAt: number): SimState {
   const robot = getRobotStart();
   const ballStart = getLaunchStart({ ...params, edge: 'far' });
   const ballVelocity = getLaunchVelocity({ ...params, edge: 'far' });
@@ -38,17 +40,14 @@ export function createRunState(params, phaseStartedAt) {
   };
 }
 
-export function getPredictedLanding(sim, estimate, phaseTime) {
+export function getPredictedLanding(sim: SimState, estimate: THREE.Vector3 | null, phaseTime: number): THREE.Vector3 {
   if (!estimate) return sim.predictedLanding;
 
-  // 如果 estimate 和 lastEstimate 是同一个引用，说明没有新的观测数据，
-  // 只是沿用了上一次的估计值。此时不应重新计算速度，否则速度会变成零向量，
-  // 导致 predictedLanding 突变到当前球的位置。
   if (sim.lastEstimate && estimate === sim.lastEstimate) {
     return sim.predictedLanding;
   }
 
-  if (sim.lastEstimateAt !== null) {
+  if (sim.lastEstimateAt !== null && sim.lastEstimate) {
     const dt = Math.max(0.016, phaseTime - sim.lastEstimateAt);
     sim.observedVelocity = estimate.clone().sub(sim.lastEstimate).divideScalar(dt);
     sim.predictedLanding = predictLandingFromState(estimate, sim.observedVelocity);
@@ -59,7 +58,7 @@ export function getPredictedLanding(sim, estimate, phaseTime) {
   return sim.predictedLanding;
 }
 
-export function shouldReturnBall(sim, state) {
+export function shouldReturnBall(sim: SimState, state: ProjectileState): boolean {
   if (sim.phase !== 'serve' || state.velocity.y > 0 || state.position.z > -0.25) return false;
 
   const dx = state.position.x - sim.robotPosition.x;
@@ -67,7 +66,7 @@ export function shouldReturnBall(sim, state) {
   return Math.hypot(dx, dz) < CATCH_RADIUS && state.position.y < 0.9;
 }
 
-export function startReturn(sim, state, now) {
+export function startReturn(sim: SimState, state: ProjectileState, now: number): void {
   const target = new THREE.Vector3(-state.position.x * 0.55, 0.18, HALF_LENGTH - 1.6);
   const direction = target.sub(state.position).setY(0).normalize();
   const angle = THREE.MathUtils.degToRad(RETURN_ANGLE);
@@ -85,4 +84,12 @@ export function startReturn(sim, state, now) {
   sim.caughtCount += 1;
   sim.lastEstimate = null;
   sim.lastEstimateAt = null;
+}
+
+export function syncTrajectory(line: { geometry: THREE.BufferGeometry } | null, sim: SimState): void {
+  if (!line) return;
+  line.geometry.dispose();
+  line.geometry = new THREE.BufferGeometry().setFromPoints(
+    createTrajectoryFrom(sim.ballStart, sim.ballVelocity, 100),
+  );
 }

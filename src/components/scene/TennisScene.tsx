@@ -3,8 +3,20 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
 import { TennisCourt } from './TennisCourt.jsx';
 import { SimulationActors } from './SimulationActors.jsx';
+import type * as THREE from 'three';
+import type { LaunchParams, TelemetryData } from '../../types';
 
-function SceneGrabber({ onSceneReady }) {
+interface TennisSceneProps {
+  params: LaunchParams;
+  launchTick: number;
+  autoMode: boolean;
+  paused: boolean;
+  onAutoServe: (nextParams: LaunchParams) => void;
+  onTelemetry: (data: TelemetryData) => void;
+  onSceneReady: (scene: THREE.Scene) => void;
+}
+
+function SceneGrabber({ onSceneReady }: { onSceneReady: (scene: THREE.Scene) => void }) {
   const { scene } = useThree();
   useEffect(() => {
     onSceneReady(scene);
@@ -12,7 +24,7 @@ function SceneGrabber({ onSceneReady }) {
   return null;
 }
 
-export function TennisScene({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry, onSceneReady }) {
+export function TennisScene({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry, onSceneReady }: TennisSceneProps) {
   return (
     <Canvas shadows className="h-full w-full" style={{ position: 'absolute', inset: 0 }}>
       <SceneGrabber onSceneReady={onSceneReady} />

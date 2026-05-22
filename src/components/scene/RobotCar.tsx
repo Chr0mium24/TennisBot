@@ -1,13 +1,14 @@
 import { forwardRef } from 'react';
 import { CAMERA_MOUNTS } from '../../constants/simulation.js';
+import type * as THREE from 'three';
 
-export const RobotCar = forwardRef(function RobotCar(_, ref) {
+export const RobotCar = forwardRef<THREE.Group>(function RobotCar(_, ref) {
   return (
     <group
       ref={ref}
       onUpdate={(self) => {
         self.traverse((child) => {
-          if (child.isMesh || child.isLine) child.layers.set(1);
+          if ((child as THREE.Mesh).isMesh || (child as THREE.Line).isLine) child.layers.set(1);
         });
       }}
     >
