@@ -6,7 +6,7 @@ import type { CameraMountDef, CameraPose, CameraProjection, CameraFeedObs, Robot
 const ASPECT = 16 / 9;
 
 export function getRobotStart(): RobotState {
-  return { position: new THREE.Vector3(0, 0.2, -5.8), yaw: 0 };
+  return { position: new THREE.Vector3(0, 0.0, -5.8), yaw: 0 };
 }
 
 export function observeBall(ballPosition: THREE.Vector3, robot: RobotState): TrackingObservation {

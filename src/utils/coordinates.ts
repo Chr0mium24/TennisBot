@@ -1,5 +1,7 @@
 import type { GazeboPose, ThreePose } from '../types.js';
 
+const ROBOT_RENDER_Y = 0.0;
+
 export function yawFromQuaternion({ x, y, z, w }: { x: number; y: number; z: number; w: number }): number {
   const siny = 2.0 * (w * z + x * y);
   const cosy = 1.0 - 2.0 * (y * y + z * z);
@@ -10,11 +12,14 @@ export function yawFromQuaternion({ x, y, z, w }: { x: number; y: number; z: num
  * Convert Gazebo pose to Three.js pose.
  *   Gazebo:  X=length, Y=width, Z=up, yaw=0 faces +X
  *   Three.js: X=width, Z=length, Y=up, yaw=0 faces +Z
+ *
+ * /robot_pose is a planar feedback topic for the app, so keep the visual car at
+ * the same render height instead of treating pose.position.z as model altitude.
  */
 export function gazeboToThree(pose: GazeboPose): ThreePose {
   return {
     x: pose.y,
-    y: pose.z,
+    y: ROBOT_RENDER_Y,
     z: pose.x,
     yaw: pose.yaw,
   };
