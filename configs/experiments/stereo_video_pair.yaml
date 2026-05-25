@@ -15,19 +15,15 @@ stereo:
   temporal_weight: 0.25
 pipeline:
   detector:
-    type: hsv_threshold
-    confidence_threshold: 0.2
-    ball_rgb_threshold:
-      red_min: 220
-      green_min: 180
-      blue_max: 120
-    ball_hsv_threshold:
-      hue_min: 22
-      hue_max: 55
-      saturation_min: 35
-      value_min: 115
-    min_area_px: 2
-    max_area_px: 300
+    type: yolo
+    confidence_threshold: 0.05
+    model_path: yolov8n.pt
+    class_names:
+      - sports ball
+      - tennis ball
+      - ball
+    imgsz: 1280
+    device: cpu
   tracker_3d:
     process_noise: 1.0
     measurement_noise: 0.05

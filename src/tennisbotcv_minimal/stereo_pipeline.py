@@ -4,9 +4,8 @@ from dataclasses import asdict
 from pathlib import Path
 import time
 
-from tennisbotcv_minimal.detectors import build_detector
+from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
 from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
-from tennisbotcv_minimal.pipeline import _build_detector_spec
 from tennisbotcv_minimal.predictor_3d import ProjectilePredictor3D
 from tennisbotcv_minimal.state_estimator_3d import KalmanStateEstimator3D
 from tennisbotcv_minimal.stereo_calib import StereoCalibration
@@ -54,7 +53,7 @@ def run_stereo_pipeline(config: dict, repo_root: Path) -> Path:
     calibration = StereoCalibration.load(calibration_path)
     logger.info("loaded calibration=%s image_size=%s stereo_error=%.4f", calibration_path, calibration.image_size, calibration.stereo_error)
 
-    detector_spec = _build_detector_spec(config, "video_file")
+    detector_spec = _build_yolo_detector_spec(config)
     left_detector = build_detector(detector_spec)
     right_detector = build_detector(detector_spec)
 
@@ -104,15 +103,11 @@ def run_stereo_pipeline(config: dict, repo_root: Path) -> Path:
             left_sample = FrameSample(
                 frame_id=sample.frame_id,
                 timestamp=sample.timestamp,
-                ball_x=None,
-                ball_y=None,
                 pixels=left_frame,
             )
             right_sample = FrameSample(
                 frame_id=sample.frame_id,
                 timestamp=sample.timestamp,
-                ball_x=None,
-                ball_y=None,
                 pixels=right_frame,
             )
 
@@ -275,3 +270,57 @@ def run_stereo_pipeline(config: dict, repo_root: Path) -> Path:
     )
     logger.info("completed frames=%s matched=%s total_time_s=%.3f", total_frames, matched_frames, total_time)
     return output_root
+
+
+def _build_yolo_detector_spec(config: dict) -> DetectorSpec:
+    detector_config = config["pipeline"]["detector"]
+    detector_type = str(detector_config.get("type", "yolo")).strip() or "yolo"
+    if detector_type != "yolo":
+        raise ValueError(f"Only yolo detector configs are supported, got: {detector_type}")
+
+    roi = detector_config.get("roi", {})
+    return DetectorSpec(
+        kind="yolo",
+        confidence_threshold=float(detector_config.get("confidence_threshold", 0.05)),
+        yolo_model_path=str(detector_config.get("model_path", "yolov8n.pt")),
+        yolo_class_names=_parse_str_tuple(
+            detector_config.get("class_names", ["sports ball", "tennis ball", "ball"])
+        ),
+        yolo_class_ids=_parse_int_tuple(detector_config.get("class_ids", [])),
+        yolo_imgsz=_optional_int(detector_config.get("imgsz")),
+        yolo_device=_optional_str(detector_config.get("device")),
+        roi_x_min=_optional_int(roi.get("x_min")),
+        roi_y_min=_optional_int(roi.get("y_min")),
+        roi_x_max=_optional_int(roi.get("x_max")),
+        roi_y_max=_optional_int(roi.get("y_max")),
+    )
+
+
+def _optional_int(raw) -> int | None:
+    if raw in (None, ""):
+        return None
+    return int(raw)
+
+
+def _optional_str(raw) -> str | None:
+    if raw in (None, ""):
+        return None
+    return str(raw)
+
+
+def _parse_str_tuple(raw) -> tuple[str, ...]:
+    if raw in (None, ""):
+        return ()
+    if isinstance(raw, str):
+        return (raw,)
+    return tuple(str(item) for item in raw)
+
+
+def _parse_int_tuple(raw) -> tuple[int, ...]:
+    if raw in (None, ""):
+        return ()
+    if isinstance(raw, int):
+        return (raw,)
+    if isinstance(raw, str):
+        return (int(raw),)
+    return tuple(int(item) for item in raw)
