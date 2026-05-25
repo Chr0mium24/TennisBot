@@ -65,7 +65,9 @@ Then open `http://127.0.0.1:8765`. The backend reads images from `yolo/dataset/i
 
 The static fallback still works: open `yolo/annotator/index.html` in Chrome or Edge, choose `yolo/dataset/images` as the image directory, then choose `yolo/dataset/labels` as the label directory.
 
-Draw one box around the ball. A new drawn box is saved automatically and the tool advances to the next image. If there is no ball, press `D` to save an empty negative label and go next. Existing boxes can be adjusted by dragging the corner handles.
+In backend mode, the left list groups frames by source video. Each row shows total labeled progress, plus `cam1` and `cam2` progress. Selecting a camera loads the first frame from that video/camera group.
+
+Draw one box around the ball. A new drawn box is saved automatically and the tool advances to the next image. If there is no ball, press `D` to save an empty negative label and go next. Existing boxes can be adjusted by dragging the corner handles, and the updated label is saved when the drag ends.
 
 Use the mouse wheel or `+`/`-` to zoom, and `0` to fit the image. The zoom and pan view is kept when moving to the previous or next image. Pan with `Space` + left drag, middle drag, or right drag.
 

@@ -155,6 +155,113 @@
       text-overflow: ellipsis;
     }
 
+    .workspace {
+      display: flex;
+      flex: 1 1 auto;
+      min-height: 0;
+    }
+
+    .video-panel {
+      display: none;
+      flex: 0 0 360px;
+      width: 360px;
+      min-height: 0;
+      border-right: 1px solid var(--line);
+      background: #11161a;
+    }
+
+    .video-panel.visible {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .panel-title {
+      min-height: 42px;
+      padding: 12px 12px 8px;
+      border-bottom: 1px solid var(--line);
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 750;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .video-list {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow: auto;
+    }
+
+    .video-row {
+      padding: 10px 10px 11px;
+      border-bottom: 1px solid #242b31;
+    }
+
+    .video-row.active {
+      background: #192024;
+    }
+
+    .video-title {
+      overflow: hidden;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .video-total {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .camera-buttons {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+      margin-top: 8px;
+    }
+
+    .camera-choice {
+      display: flex;
+      min-width: 0;
+      height: 34px;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0 9px;
+      font-size: 12px;
+    }
+
+    .camera-choice.active {
+      border-color: #8b7b35;
+      background: #332d15;
+      color: #fff3bf;
+    }
+
+    .camera-name,
+    .camera-count {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .camera-count {
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .camera-choice.active .camera-count {
+      color: #fff3bf;
+    }
+
+    .empty-list {
+      padding: 14px 12px;
+      color: var(--muted);
+    }
+
     .stage {
       position: relative;
       flex: 1 1 auto;
@@ -173,6 +280,18 @@
     @media (max-width: 760px) {
       .toolbar {
         align-content: center;
+      }
+
+      .workspace {
+        flex-direction: column;
+      }
+
+      .video-panel.visible {
+        flex: 0 0 auto;
+        width: 100%;
+        max-height: 34vh;
+        border-right: 0;
+        border-bottom: 1px solid var(--line);
       }
 
       .meta {
@@ -206,9 +325,15 @@
       <span id="status" class="status"></span>
     </div>
   </div>
-  <main class="stage">
-    <canvas id="canvas" aria-label="Image annotation canvas"></canvas>
-  </main>
+  <div class="workspace">
+    <aside id="videoPanel" class="video-panel" aria-label="Video list">
+      <div class="panel-title">Videos</div>
+      <div id="videoList" class="video-list"></div>
+    </aside>
+    <main class="stage">
+      <canvas id="canvas" aria-label="Image annotation canvas"></canvas>
+    </main>
+  </div>
 
   <script>
     (() => {
@@ -236,10 +361,15 @@
       const countEl = document.getElementById("count");
       const filenameEl = document.getElementById("filename");
       const statusEl = document.getElementById("status");
+      const videoPanel = document.getElementById("videoPanel");
+      const videoListEl = document.getElementById("videoList");
 
       let imageRoot = null;
       let labelRoot = null;
       let backendMode = false;
+      let videos = [];
+      let selectedVideoId = "";
+      let selectedCamera = "";
       let images = [];
       let currentIndex = -1;
       let currentImage = null;
@@ -272,6 +402,17 @@
         return path ? `${prefix}/${apiPath(path)}` : prefix;
       }
 
+      function apiQuery(prefix, params) {
+        const search = new URLSearchParams();
+        for (const [key, value] of Object.entries(params)) {
+          if (value !== undefined && value !== null && value !== "") {
+            search.set(key, value);
+          }
+        }
+        const query = search.toString();
+        return query ? `${prefix}?${query}` : prefix;
+      }
+
       async function apiJson(url, options = {}) {
         const response = await fetch(url, options);
         if (response.ok) {
@@ -297,6 +438,121 @@
         }
       }
 
+      function normalizeBackendImages(rawImages) {
+        return rawImages
+          .map((entry) => {
+            const frame = entry.frame === null || entry.frame === undefined ? null : Number(entry.frame);
+            return {
+              path: String(entry.path || ""),
+              video: String(entry.video || ""),
+              camera: String(entry.camera || ""),
+              frame: Number.isFinite(frame) ? frame : null,
+              labelExists: Boolean(entry.label_exists),
+            };
+          })
+          .filter((entry) => entry.path && isImageName(entry.path));
+      }
+
+      function cameraNames(video) {
+        const cameras = video && video.cameras ? Object.keys(video.cameras) : [];
+        const preferred = ["cam1", "cam2"].filter((camera) => cameras.includes(camera));
+        const remaining = cameras
+          .filter((camera) => !preferred.includes(camera))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+        return [...preferred, ...remaining];
+      }
+
+      function findVideo(videoId) {
+        return videos.find((video) => video.id === videoId) || null;
+      }
+
+      function renderVideoList() {
+        videoPanel.classList.toggle("visible", backendMode);
+        videoListEl.replaceChildren();
+        if (!backendMode) {
+          return;
+        }
+        if (!videos.length) {
+          const empty = document.createElement("div");
+          empty.className = "empty-list";
+          empty.textContent = "No videos";
+          videoListEl.append(empty);
+          return;
+        }
+
+        for (const video of videos) {
+          const row = document.createElement("div");
+          row.className = `video-row${video.id === selectedVideoId ? " active" : ""}`;
+
+          const title = document.createElement("div");
+          title.className = "video-title";
+          title.title = video.id;
+          title.textContent = video.id;
+          row.append(title);
+
+          const total = document.createElement("div");
+          total.className = "video-total";
+          total.textContent = `${video.labeled || 0}/${video.total || 0}`;
+          row.append(total);
+
+          const buttonsWrap = document.createElement("div");
+          buttonsWrap.className = "camera-buttons";
+          for (const camera of ["cam1", "cam2"]) {
+            const stats = video.cameras ? video.cameras[camera] : null;
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `camera-choice${
+              video.id === selectedVideoId && camera === selectedCamera ? " active" : ""
+            }`;
+            button.disabled = !stats || !stats.total;
+            button.title = stats ? `${camera} ${stats.labeled || 0}/${stats.total || 0}` : camera;
+            button.addEventListener("click", () => {
+              selectVideoCamera(video.id, camera).catch((error) => {
+                console.error(error);
+                setStatus(error.message || "Could not load video");
+              });
+            });
+
+            const name = document.createElement("span");
+            name.className = "camera-name";
+            name.textContent = camera;
+            const count = document.createElement("span");
+            count.className = "camera-count";
+            count.textContent = stats ? `${stats.labeled || 0}/${stats.total || 0}` : "0/0";
+            button.append(name, count);
+            buttonsWrap.append(button);
+          }
+
+          const otherCameras = cameraNames(video).filter((camera) => camera !== "cam1" && camera !== "cam2");
+          for (const camera of otherCameras) {
+            const stats = video.cameras[camera];
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = `camera-choice${
+              video.id === selectedVideoId && camera === selectedCamera ? " active" : ""
+            }`;
+            button.title = `${camera} ${stats.labeled || 0}/${stats.total || 0}`;
+            button.addEventListener("click", () => {
+              selectVideoCamera(video.id, camera).catch((error) => {
+                console.error(error);
+                setStatus(error.message || "Could not load video");
+              });
+            });
+
+            const name = document.createElement("span");
+            name.className = "camera-name";
+            name.textContent = camera;
+            const count = document.createElement("span");
+            count.className = "camera-count";
+            count.textContent = `${stats.labeled || 0}/${stats.total || 0}`;
+            button.append(name, count);
+            buttonsWrap.append(button);
+          }
+          row.append(buttonsWrap);
+          videoListEl.append(row);
+        }
+      }
+
       function isImageName(name) {
         const ext = name.split(".").pop().toLowerCase();
         return imageExts.has(ext);
@@ -316,6 +572,7 @@
       }
 
       function updateUi() {
+        videoPanel.classList.toggle("visible", backendMode);
         countEl.textContent = images.length ? `${currentIndex + 1} / ${images.length}` : "0 / 0";
         filenameEl.textContent = currentIndex >= 0 ? images[currentIndex].path : "";
         buttons.pickImages.disabled = backendMode;
@@ -743,6 +1000,24 @@
         return `0 ${format(cx)} ${format(cy)} ${format(bw)} ${format(bh)}\n`;
       }
 
+      function markBackendLabelSaved(entry, created) {
+        if (!backendMode || !created || entry.labelExists) {
+          return;
+        }
+        entry.labelExists = true;
+        const video = findVideo(entry.video || selectedVideoId);
+        if (!video || !video.cameras) {
+          return;
+        }
+        const stats = video.cameras[entry.camera || selectedCamera];
+        if (!stats) {
+          return;
+        }
+        stats.labeled = Math.min((stats.labeled || 0) + 1, stats.total || 0);
+        video.labeled = Math.min((video.labeled || 0) + 1, video.total || 0);
+        renderVideoList();
+      }
+
       async function saveCurrent() {
         if (currentIndex < 0 || !images[currentIndex]) {
           return false;
@@ -750,11 +1025,12 @@
         const entry = images[currentIndex];
         try {
           if (backendMode) {
-            await apiJson(apiUrl("/api/labels", labelPathFor(entry)), {
+            const result = await apiJson(apiUrl("/api/labels", labelPathFor(entry)), {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ text: yoloText() }),
             });
+            markBackendLabelSaved(entry, Boolean(result.created));
             setStatus(`Saved ${labelPathFor(entry)}`);
             return true;
           }
@@ -866,6 +1142,25 @@
         await go(1);
       }
 
+      async function selectVideoCamera(videoId, camera) {
+        selectedVideoId = videoId;
+        selectedCamera = camera;
+        renderVideoList();
+        setStatus("Loading images");
+        const data = await apiJson(apiQuery("/api/images", { video: videoId, camera }));
+        images = normalizeBackendImages(data.images || []);
+        currentIndex = images.length ? 0 : -1;
+        updateUi();
+        if (images.length) {
+          await loadIndex(0);
+        } else {
+          currentImage = null;
+          box = null;
+          setStatus("No images found");
+          render();
+        }
+      }
+
       async function pickImages() {
         if (backendMode) {
           return;
@@ -915,22 +1210,23 @@
           return;
         }
         try {
-          const data = await apiJson("/api/images");
-          if (!Array.isArray(data.images)) {
+          const data = await apiJson("/api/videos");
+          if (!Array.isArray(data.videos)) {
             return;
           }
           backendMode = true;
           imageRoot = null;
           labelRoot = null;
-          images = data.images
-            .map((entry) => ({ path: String(entry.path || "") }))
-            .filter((entry) => entry.path && isImageName(entry.path));
-          images.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
-          currentIndex = images.length ? 0 : -1;
+          videos = data.videos;
+          const firstVideo = videos[0] || null;
+          const firstCamera = firstVideo ? cameraNames(firstVideo)[0] : "";
           updateUi();
-          if (images.length) {
-            await loadIndex(0);
+          renderVideoList();
+          if (firstVideo && firstCamera) {
+            await selectVideoCamera(firstVideo.id, firstCamera);
           } else {
+            images = [];
+            currentIndex = -1;
             currentImage = null;
             box = null;
             setStatus("Backend ready, no images found");

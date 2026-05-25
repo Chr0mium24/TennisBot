@@ -5,7 +5,9 @@ from __future__ import annotations
 
 import argparse
 import os
+import re
 import tempfile
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Iterable
 
@@ -16,6 +18,7 @@ from pydantic import BaseModel
 
 
 IMAGE_SUFFIXES = {".bmp", ".jpeg", ".jpg", ".png", ".webp"}
+FRAME_NAME_RE = re.compile(r"^(?P<video>.+)_(?P<camera>cam\d+)_frame_(?P<frame>\d+)$")
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_IMAGES_ROOT = REPO_ROOT / "yolo" / "dataset" / "images"
 DEFAULT_LABELS_ROOT = REPO_ROOT / "yolo" / "dataset" / "labels"
@@ -24,6 +27,14 @@ DEFAULT_INDEX_FILE = REPO_ROOT / "yolo" / "annotator" / "index.html"
 
 class LabelPayload(BaseModel):
     text: str = ""
+
+
+@dataclass(frozen=True)
+class ImageRecord:
+    path: str
+    video: str
+    camera: str
+    frame: int | None
 
 
 def iter_image_paths(root: Path) -> list[str]:
@@ -35,6 +46,70 @@ def iter_image_paths(root: Path) -> list[str]:
         if path.is_file() and not path.is_symlink() and path.suffix.lower() in IMAGE_SUFFIXES
     ]
     return sorted(images)
+
+
+def parse_image_path(image_path: str) -> ImageRecord:
+    rel_path = PurePosixPath(image_path)
+    match = FRAME_NAME_RE.match(rel_path.stem)
+    if match:
+        return ImageRecord(
+            path=image_path,
+            video=match.group("video"),
+            camera=match.group("camera"),
+            frame=int(match.group("frame")),
+        )
+
+    parts = rel_path.parts
+    camera = parts[0] if parts else "default"
+    video = rel_path.parent.as_posix() if rel_path.parent.as_posix() != "." else rel_path.stem
+    return ImageRecord(path=image_path, video=video, camera=camera, frame=None)
+
+
+def label_path_for_image(labels_root: Path, image_path: str) -> Path:
+    label_rel = PurePosixPath(image_path).with_suffix(".txt")
+    return labels_root / Path(*label_rel.parts)
+
+
+def image_record_sort_key(record: ImageRecord) -> tuple[str, str, int, str]:
+    frame = record.frame if record.frame is not None else 10**12
+    return (record.video, record.camera, frame, record.path)
+
+
+def image_entries(images_root: Path, labels_root: Path) -> list[dict[str, str | int | bool | None]]:
+    records = [parse_image_path(path) for path in iter_image_paths(images_root)]
+    entries = []
+    for record in sorted(records, key=image_record_sort_key):
+        entries.append(
+            {
+                "path": record.path,
+                "video": record.video,
+                "camera": record.camera,
+                "frame": record.frame,
+                "label_exists": label_path_for_image(labels_root, record.path).is_file(),
+            }
+        )
+    return entries
+
+
+def build_video_summaries(images_root: Path, labels_root: Path) -> list[dict[str, object]]:
+    videos: dict[str, dict[str, object]] = {}
+    for entry in image_entries(images_root, labels_root):
+        video_id = str(entry["video"])
+        camera = str(entry["camera"])
+        video = videos.setdefault(
+            video_id,
+            {"id": video_id, "total": 0, "labeled": 0, "cameras": {}},
+        )
+        cameras = video["cameras"]
+        assert isinstance(cameras, dict)
+        stats = cameras.setdefault(camera, {"total": 0, "labeled": 0, "first_image": entry["path"]})
+        assert isinstance(stats, dict)
+        stats["total"] = int(stats["total"]) + 1
+        video["total"] = int(video["total"]) + 1
+        if entry["label_exists"]:
+            stats["labeled"] = int(stats["labeled"]) + 1
+            video["labeled"] = int(video["labeled"]) + 1
+    return [videos[key] for key in sorted(videos)]
 
 
 def safe_relative_path(root: Path, raw_path: str, allowed_suffixes: Iterable[str] | None = None) -> Path:
@@ -109,9 +184,18 @@ def create_app(
             "labels_root": labels_root.as_posix(),
         }
 
+    @app.get("/api/videos")
+    async def list_videos() -> dict[str, list[dict[str, object]]]:
+        return {"videos": build_video_summaries(images_root, labels_root)}
+
     @app.get("/api/images")
-    async def list_images() -> dict[str, list[dict[str, str]]]:
-        return {"images": [{"path": path} for path in iter_image_paths(images_root)]}
+    async def list_images(video: str | None = None, camera: str | None = None) -> dict[str, list[dict[str, object]]]:
+        entries = image_entries(images_root, labels_root)
+        if video:
+            entries = [entry for entry in entries if entry["video"] == video]
+        if camera:
+            entries = [entry for entry in entries if entry["camera"] == camera]
+        return {"images": entries}
 
     @app.get("/api/images/{image_path:path}")
     async def get_image(image_path: str) -> FileResponse:
@@ -141,8 +225,9 @@ def create_app(
             path = safe_relative_path(labels_root, label_path, {".txt"})
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
+        created = not path.is_file()
         byte_count = atomic_write_text(path, payload.text)
-        return {"ok": True, "path": label_path, "bytes": byte_count}
+        return {"ok": True, "path": label_path, "bytes": byte_count, "created": created}
 
     return app
 
