@@ -1,25 +1,15 @@
 # Stereo Calibration Workflow
 
-## Overview
-
-This document covers the real-board stereo workflow after confirming that the device can capture both cameras locally from `/dev/video22` and `/dev/video31`.
-
-The shortest path is:
-
-1. Generate and print a ChArUco board
-2. Record synchronized left/right video on the board itself
-3. Extract paired frames from the recorded videos
-4. Run stereo calibration
-5. Run the stereo pipeline with the generated calibration JSON
+This is the retained calibration workflow for the YOLO stereo pipeline.
 
 ## 1. Generate A Printable ChArUco Board
 
 ```bash
-uv run python scripts/generate_charuco_board.py \
+uv run python scripts/calibration/generate_charuco_board.py \
   --output data/calibration/charuco_board.png
 ```
 
-Defaults are aligned with `scripts/calibrate_stereo_charuco.py`:
+Default board parameters:
 
 - `squares_x=7`
 - `squares_y=5`
@@ -27,23 +17,23 @@ Defaults are aligned with `scripts/calibrate_stereo_charuco.py`:
 - `square_length=0.04m`
 - `marker_length=0.03m`
 
-After printing, mount the paper on a flat rigid surface. Avoid using soft paper directly by hand.
+Mount the printed board on a flat rigid surface.
 
-## 2. Record Stereo Video On The Board
+## 2. Record Stereo Calibration Video
 
-If the current hardware still exports only one UVC stream over USB, do not record from the PC side. Record directly on the board:
+On the RK board:
 
 ```bash
-bash scripts/record_board_stereo.sh /data/stereo/session_001
+bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 ```
 
-Override devices or capture parameters when needed:
+Override devices and capture parameters when needed:
 
 ```bash
 LEFT_DEVICE=/dev/video22 \
 RIGHT_DEVICE=/dev/video31 \
 WIDTH=3840 HEIGHT=2160 FPS=30 DURATION=10 \
-bash scripts/record_board_stereo.sh /data/stereo/session_001
+bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 ```
 
 Outputs:
@@ -56,73 +46,62 @@ Outputs:
 
 ## 3. Capture Good Calibration Footage
 
-When recording the ChArUco board, move it through different poses:
+Move the board through varied poses:
 
-- center, left, right, top, bottom of the frame
+- center, left, right, top, and bottom of frame
 - near and far distances
-- slight rotations around pitch, yaw, and roll
-- partial views are acceptable, but keep enough corners visible
+- pitch, yaw, and roll variation
+- enough visible ChArUco corners in each selected frame
 
-Practical guidance:
-
-- collect at least 20 to 40 good paired views
-- avoid motion blur
-- avoid severe reflections
-- keep the board flat
-- do not keep all samples at one distance or one angle
+Practical target: 20 to 40 good paired views.
 
 ## 4. Extract Paired Frames
 
 ```bash
-uv run python scripts/extract_stereo_pairs.py \
-  --left-video data/recordings/board_test_001/left.mp4 \
-  --right-video data/recordings/board_test_001/right.mp4 \
-  --output-dir data/calibration/board_charuco_pairs \
+uv run python scripts/calibration/extract_stereo_pairs.py \
+  --left-video data/recordings/session_001/left.mp4 \
+  --right-video data/recordings/session_001/right.mp4 \
+  --output-dir data/calibration/session_001_charuco_pairs \
   --every-n 15 \
   --max-pairs 40
 ```
 
-This produces:
-
-- `data/calibration/board_charuco_pairs/left/`
-- `data/calibration/board_charuco_pairs/right/`
-
-## 5. Run Stereo Calibration
+## 5. Review Pairs
 
 ```bash
-uv run python scripts/calibrate_stereo_charuco.py \
-  --left-dir data/calibration/board_charuco_pairs/left \
-  --right-dir data/calibration/board_charuco_pairs/right \
-  --output data/calibration/board_stereo_charuco.json
+uv run python scripts/calibration/review_charuco_pairs.py \
+  --pairs-dir data/calibration/session_001_charuco_pairs
 ```
 
-The script prints:
-
-- detected corners per pair
-- valid pair count
-- left mono reprojection error
-- right mono reprojection error
-- stereo reprojection error
-- estimated baseline length
-
-## 6. Run The Stereo Pipeline
-
-Use the real-board experiment template:
+## 6. Run Stereo Calibration
 
 ```bash
-uv run python scripts/run_stereo_pipeline.py \
-  --config configs/experiments/stereo_board_test.yaml
+uv run python scripts/calibration/calibrate_stereo_charuco.py \
+  --left-dir data/calibration/session_001_charuco_pairs/left \
+  --right-dir data/calibration/session_001_charuco_pairs/right \
+  --output data/calibration/stereo_session_001.json
 ```
 
-The template expects:
+The script prints detected corners, valid pair count, left/right mono reprojection error, stereo reprojection error, and estimated baseline length.
 
-- `data/recordings/board_test_001/left.mp4`
-- `data/recordings/board_test_001/right.mp4`
-- `data/calibration/board_stereo_charuco.json`
+## 7. Use The Calibration
 
-If your files live elsewhere, update the config paths first.
+Edit:
 
-## Notes
+```text
+configs/experiments/stereo_video_pair.yaml
+```
 
-- Board-side capture is required only because the current USB gadget setup exports one camera stream at a time.
-- Stereo calibration for real footage should use a real calibration file from the physical camera pair. Do not reuse the synthetic calibration JSON for real recordings.
+Set:
+
+- `input.left_path`
+- `input.right_path`
+- `stereo.calibration_path`
+- `pipeline.detector.model_path`
+
+Run:
+
+```bash
+uv run python scripts/pipeline/run_stereo_pipeline.py \
+  --config configs/experiments/stereo_video_pair.yaml
+```
