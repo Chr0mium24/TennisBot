@@ -1,0 +1,1022 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tennis Ball YOLO Annotator</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0f1214;
+      --panel: #171c20;
+      --panel-2: #20262b;
+      --line: #343d45;
+      --text: #f2f4f1;
+      --muted: #aab4bb;
+      --accent: #ffd34d;
+      --accent-2: #57d6a3;
+      --danger: #ff6f61;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      height: 100%;
+    }
+
+    body {
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    .toolbar {
+      display: flex;
+      min-height: 58px;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--line);
+      background: var(--panel);
+      flex-wrap: wrap;
+    }
+
+    button {
+      appearance: none;
+      min-width: 42px;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 12px;
+      background: var(--panel-2);
+      color: var(--text);
+      font: inherit;
+      font-weight: 650;
+      letter-spacing: 0;
+      cursor: pointer;
+    }
+
+    .zoom-button {
+      min-width: 56px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    button:hover:not(:disabled) {
+      border-color: var(--muted);
+      background: #293138;
+    }
+
+    button:active:not(:disabled) {
+      transform: translateY(1px);
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    input {
+      appearance: textfield;
+      width: 78px;
+      height: 38px;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 0 10px;
+      background: #11161a;
+      color: var(--text);
+      font: inherit;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    input::-webkit-outer-spin-button,
+    input::-webkit-inner-spin-button {
+      appearance: none;
+      margin: 0;
+    }
+
+    input:focus {
+      border-color: var(--accent);
+    }
+
+    input:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .primary {
+      border-color: #5d7f71;
+      background: #20463a;
+    }
+
+    .danger {
+      border-color: #874d49;
+      color: #ffd8d5;
+    }
+
+    .spacer {
+      flex: 1 1 auto;
+      min-width: 12px;
+    }
+
+    .meta {
+      display: flex;
+      min-width: 0;
+      align-items: center;
+      gap: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    .count {
+      min-width: 84px;
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+      text-align: right;
+    }
+
+    .filename {
+      max-width: min(48vw, 720px);
+      overflow: hidden;
+      color: var(--text);
+      text-overflow: ellipsis;
+    }
+
+    .status {
+      max-width: min(34vw, 520px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .stage {
+      position: relative;
+      flex: 1 1 auto;
+      min-height: 0;
+      background: #090b0c;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    @media (max-width: 760px) {
+      .toolbar {
+        align-content: center;
+      }
+
+      .meta {
+        width: 100%;
+      }
+
+      .filename,
+      .status {
+        max-width: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button id="pickImages" class="primary" type="button" title="Open image directory">Images</button>
+    <button id="pickLabels" class="primary" type="button" title="Open label directory">Labels</button>
+    <button id="prev" type="button" title="Previous image (A)">A</button>
+    <button id="next" type="button" title="Save current label and go next (D)">D</button>
+    <input id="jumpIndex" type="number" min="1" step="1" inputmode="numeric" placeholder="#" title="Image number">
+    <button id="jump" type="button" title="Jump to image number">Go</button>
+    <button id="save" type="button" title="Save current label">Save</button>
+    <button id="clear" class="danger" type="button" title="Clear current label">Clear</button>
+    <button id="zoomOut" type="button" title="Zoom out (-)">-</button>
+    <button id="zoomReset" class="zoom-button" type="button" title="Fit view (0)">100%</button>
+    <button id="zoomIn" type="button" title="Zoom in (+)">+</button>
+    <div class="spacer"></div>
+    <div class="meta">
+      <span id="count" class="count">0 / 0</span>
+      <span id="filename" class="filename"></span>
+      <span id="status" class="status"></span>
+    </div>
+  </div>
+  <main class="stage">
+    <canvas id="canvas" aria-label="Image annotation canvas"></canvas>
+  </main>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const imageExts = new Set(["jpg", "jpeg", "png", "webp", "bmp"]);
+      const canvas = document.getElementById("canvas");
+      const ctx = canvas.getContext("2d");
+      const MIN_ZOOM = 1;
+      const MAX_ZOOM = 24;
+      const ZOOM_STEP = 1.25;
+      const buttons = {
+        pickImages: document.getElementById("pickImages"),
+        pickLabels: document.getElementById("pickLabels"),
+        prev: document.getElementById("prev"),
+        next: document.getElementById("next"),
+        jump: document.getElementById("jump"),
+        save: document.getElementById("save"),
+        clear: document.getElementById("clear"),
+        zoomOut: document.getElementById("zoomOut"),
+        zoomReset: document.getElementById("zoomReset"),
+        zoomIn: document.getElementById("zoomIn"),
+      };
+      const jumpIndexInput = document.getElementById("jumpIndex");
+      const countEl = document.getElementById("count");
+      const filenameEl = document.getElementById("filename");
+      const statusEl = document.getElementById("status");
+
+      let imageRoot = null;
+      let labelRoot = null;
+      let images = [];
+      let currentIndex = -1;
+      let currentImage = null;
+      let currentUrl = "";
+      let box = null;
+      let drag = null;
+      let isSpaceDown = false;
+      let viewport = { zoom: 1, panX: 0, panY: 0 };
+      let baseView = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
+      let view = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
+      let loadToken = 0;
+
+      function setStatus(message) {
+        statusEl.textContent = message || "";
+      }
+
+      function isFileSystemAccessReady() {
+        if ("showDirectoryPicker" in window) {
+          return true;
+        }
+        setStatus("Chrome or Edge is required");
+        return false;
+      }
+
+      function isImageName(name) {
+        const ext = name.split(".").pop().toLowerCase();
+        return imageExts.has(ext);
+      }
+
+      async function walkDirectory(handle, prefix = "") {
+        const found = [];
+        for await (const [name, child] of handle.entries()) {
+          const rel = prefix ? `${prefix}/${name}` : name;
+          if (child.kind === "directory") {
+            found.push(...await walkDirectory(child, rel));
+          } else if (child.kind === "file" && isImageName(name)) {
+            found.push({ path: rel, handle: child });
+          }
+        }
+        return found;
+      }
+
+      function updateUi() {
+        countEl.textContent = images.length ? `${currentIndex + 1} / ${images.length}` : "0 / 0";
+        filenameEl.textContent = currentIndex >= 0 ? images[currentIndex].path : "";
+        buttons.prev.disabled = currentIndex <= 0;
+        buttons.next.disabled = currentIndex < 0 || currentIndex >= images.length - 1;
+        buttons.jump.disabled = !images.length;
+        jumpIndexInput.disabled = !images.length;
+        jumpIndexInput.max = images.length || "";
+        jumpIndexInput.placeholder = images.length && currentIndex >= 0 ? String(currentIndex + 1) : "#";
+        buttons.save.disabled = currentIndex < 0 || !labelRoot;
+        buttons.clear.disabled = currentIndex < 0 || !labelRoot;
+        buttons.zoomOut.disabled = !currentImage || viewport.zoom <= MIN_ZOOM;
+        buttons.zoomIn.disabled = !currentImage || viewport.zoom >= MAX_ZOOM;
+        buttons.zoomReset.disabled = !currentImage || (
+          viewport.zoom === 1 &&
+          Math.abs(viewport.panX) < 0.5 &&
+          Math.abs(viewport.panY) < 0.5
+        );
+        buttons.zoomReset.textContent = currentImage ? `${Math.round(viewport.zoom * 100)}%` : "100%";
+      }
+
+      function imageSize() {
+        return {
+          w: currentImage ? currentImage.naturalWidth : 0,
+          h: currentImage ? currentImage.naturalHeight : 0,
+        };
+      }
+
+      function clamp(value, min, max) {
+        return Math.min(max, Math.max(min, value));
+      }
+
+      function isEditableTarget(target) {
+        return Boolean(target && (
+          target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable
+        ));
+      }
+
+      function centerPoint() {
+        return {
+          x: canvas.clientWidth / 2,
+          y: canvas.clientHeight / 2,
+        };
+      }
+
+      function normalizeBox(raw) {
+        if (!raw || !currentImage) {
+          return null;
+        }
+        const { w, h } = imageSize();
+        const x1 = clamp(Math.min(raw.x1, raw.x2), 0, w);
+        const x2 = clamp(Math.max(raw.x1, raw.x2), 0, w);
+        const y1 = clamp(Math.min(raw.y1, raw.y2), 0, h);
+        const y2 = clamp(Math.max(raw.y1, raw.y2), 0, h);
+        return { x1, y1, x2, y2 };
+      }
+
+      function boxIsUsable(raw) {
+        const b = normalizeBox(raw);
+        return Boolean(b && b.x2 - b.x1 >= 3 && b.y2 - b.y1 >= 3);
+      }
+
+      function computeBaseView() {
+        const cw = Math.max(1, canvas.clientWidth);
+        const ch = Math.max(1, canvas.clientHeight);
+        if (!currentImage) {
+          return { x: 0, y: 0, w: cw, h: ch, scale: 1 };
+        }
+        const iw = currentImage.naturalWidth;
+        const ih = currentImage.naturalHeight;
+        const scale = Math.min(cw / iw, ch / ih);
+        const w = iw * scale;
+        const h = ih * scale;
+        return {
+          x: (cw - w) / 2,
+          y: (ch - h) / 2,
+          w,
+          h,
+          scale,
+        };
+      }
+
+      function clampPan() {
+        if (!currentImage) {
+          return;
+        }
+
+        const cw = Math.max(1, canvas.clientWidth);
+        const ch = Math.max(1, canvas.clientHeight);
+        const scaledW = baseView.w * viewport.zoom;
+        const scaledH = baseView.h * viewport.zoom;
+
+        if (scaledW <= cw) {
+          viewport.panX = (cw - scaledW) / 2 - baseView.x;
+        } else {
+          viewport.panX = clamp(viewport.panX, cw - baseView.x - scaledW, -baseView.x);
+        }
+
+        if (scaledH <= ch) {
+          viewport.panY = (ch - scaledH) / 2 - baseView.y;
+        } else {
+          viewport.panY = clamp(viewport.panY, ch - baseView.y - scaledH, -baseView.y);
+        }
+      }
+
+      function computeView() {
+        baseView = computeBaseView();
+        if (!currentImage) {
+          view = baseView;
+          return;
+        }
+        viewport.zoom = clamp(viewport.zoom, MIN_ZOOM, MAX_ZOOM);
+        clampPan();
+        view = {
+          x: baseView.x + viewport.panX,
+          y: baseView.y + viewport.panY,
+          w: baseView.w * viewport.zoom,
+          h: baseView.h * viewport.zoom,
+          scale: baseView.scale * viewport.zoom,
+        };
+      }
+
+      function zoomAt(point, factor) {
+        if (!currentImage) {
+          return;
+        }
+        const before = {
+          x: clamp((point.x - view.x) / view.scale, 0, currentImage.naturalWidth),
+          y: clamp((point.y - view.y) / view.scale, 0, currentImage.naturalHeight),
+        };
+        const nextZoom = clamp(viewport.zoom * factor, MIN_ZOOM, MAX_ZOOM);
+        if (nextZoom === viewport.zoom) {
+          return;
+        }
+
+        viewport.zoom = nextZoom;
+        baseView = computeBaseView();
+        viewport.panX = point.x - baseView.x - before.x * baseView.scale * viewport.zoom;
+        viewport.panY = point.y - baseView.y - before.y * baseView.scale * viewport.zoom;
+        computeView();
+        updateUi();
+        render();
+      }
+
+      function resetZoom() {
+        viewport = { zoom: 1, panX: 0, panY: 0 };
+        computeView();
+        updateUi();
+        render();
+      }
+
+      function resizeCanvas() {
+        const dpr = window.devicePixelRatio || 1;
+        const width = Math.max(1, Math.round(canvas.clientWidth * dpr));
+        const height = Math.max(1, Math.round(canvas.clientHeight * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        computeView();
+        render();
+      }
+
+      function drawPlaceholder() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.fillStyle = "#090b0c";
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = "#66717a";
+        ctx.font = "600 16px system-ui, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("No image loaded", w / 2, h / 2);
+      }
+
+      function screenCorner(point) {
+        return {
+          x: view.x + point.x * view.scale,
+          y: view.y + point.y * view.scale,
+        };
+      }
+
+      function boxCorners(raw) {
+        const b = normalizeBox(raw);
+        if (!b) {
+          return [];
+        }
+        return [
+          { name: "nw", x: b.x1, y: b.y1 },
+          { name: "ne", x: b.x2, y: b.y1 },
+          { name: "sw", x: b.x1, y: b.y2 },
+          { name: "se", x: b.x2, y: b.y2 },
+        ];
+      }
+
+      function render() {
+        const w = canvas.clientWidth;
+        const h = canvas.clientHeight;
+        ctx.clearRect(0, 0, w, h);
+        if (!currentImage) {
+          drawPlaceholder();
+          return;
+        }
+
+        ctx.fillStyle = "#090b0c";
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(currentImage, view.x, view.y, view.w, view.h);
+
+        const b = normalizeBox(box);
+        if (!b) {
+          return;
+        }
+
+        const x = view.x + b.x1 * view.scale;
+        const y = view.y + b.y1 * view.scale;
+        const bw = (b.x2 - b.x1) * view.scale;
+        const bh = (b.y2 - b.y1) * view.scale;
+
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#ffd34d";
+        ctx.fillStyle = "rgba(255, 211, 77, 0.12)";
+        ctx.fillRect(x, y, bw, bh);
+        ctx.strokeRect(x, y, bw, bh);
+
+        for (const corner of boxCorners(b)) {
+          const p = screenCorner(corner);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+          ctx.fillStyle = "#57d6a3";
+          ctx.fill();
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = "#0b1110";
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      function canvasPoint(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: event.clientX - rect.left,
+          y: event.clientY - rect.top,
+        };
+      }
+
+      function imagePoint(event) {
+        const point = canvasPoint(event);
+        if (!currentImage) {
+          return { x: 0, y: 0, inside: false };
+        }
+        const inside =
+          point.x >= view.x &&
+          point.x <= view.x + view.w &&
+          point.y >= view.y &&
+          point.y <= view.y + view.h;
+        const { w, h } = imageSize();
+        return {
+          x: clamp((point.x - view.x) / view.scale, 0, w),
+          y: clamp((point.y - view.y) / view.scale, 0, h),
+          inside,
+        };
+      }
+
+      function hitHandle(event) {
+        if (!box || !currentImage) {
+          return null;
+        }
+        const point = canvasPoint(event);
+        let hit = null;
+        let bestDistance = Infinity;
+        for (const corner of boxCorners(box)) {
+          const p = screenCorner(corner);
+          const distance = Math.hypot(point.x - p.x, point.y - p.y);
+          if (distance <= 12 && distance < bestDistance) {
+            hit = corner.name;
+            bestDistance = distance;
+          }
+        }
+        return hit;
+      }
+
+      function cursorForHandle(handle) {
+        if (isSpaceDown) {
+          return "grab";
+        }
+        if (handle === "nw" || handle === "se") {
+          return "nwse-resize";
+        }
+        if (handle === "ne" || handle === "sw") {
+          return "nesw-resize";
+        }
+        return "crosshair";
+      }
+
+      function updateCanvasCursor(event = null) {
+        if (!currentImage) {
+          canvas.style.cursor = "crosshair";
+          return;
+        }
+        if (drag && drag.type === "pan") {
+          canvas.style.cursor = "grabbing";
+          return;
+        }
+        if (isSpaceDown) {
+          canvas.style.cursor = "grab";
+          return;
+        }
+        canvas.style.cursor = cursorForHandle(event ? hitHandle(event) : null);
+      }
+
+      function isPanPointer(event) {
+        return (isSpaceDown && event.button === 0) || event.button === 1 || event.button === 2;
+      }
+
+      function updateHandle(handle, point) {
+        if (!box) {
+          return;
+        }
+        const next = { ...box };
+        if (handle === "nw" || handle === "sw") {
+          next.x1 = point.x;
+        }
+        if (handle === "ne" || handle === "se") {
+          next.x2 = point.x;
+        }
+        if (handle === "nw" || handle === "ne") {
+          next.y1 = point.y;
+        }
+        if (handle === "sw" || handle === "se") {
+          next.y2 = point.y;
+        }
+        box = next;
+      }
+
+      function labelPathFor(entry) {
+        return entry.path.replace(/\.[^.]+$/, ".txt");
+      }
+
+      async function getLabelFile(entry, create) {
+        if (!labelRoot) {
+          return null;
+        }
+        const parts = labelPathFor(entry).split("/");
+        let dir = labelRoot;
+        for (let i = 0; i < parts.length - 1; i += 1) {
+          dir = await dir.getDirectoryHandle(parts[i], { create });
+        }
+        return dir.getFileHandle(parts[parts.length - 1], { create });
+      }
+
+      async function loadLabel(entry) {
+        if (!labelRoot) {
+          return null;
+        }
+        try {
+          const handle = await getLabelFile(entry, false);
+          const file = await handle.getFile();
+          const line = (await file.text()).trim().split(/\r?\n/)[0];
+          if (!line) {
+            return null;
+          }
+          const parts = line.trim().split(/\s+/).map(Number);
+          if (parts.length < 5 || parts.slice(1, 5).some((n) => !Number.isFinite(n))) {
+            return null;
+          }
+          const { w, h } = imageSize();
+          const cx = parts[1] * w;
+          const cy = parts[2] * h;
+          const bw = parts[3] * w;
+          const bh = parts[4] * h;
+          return normalizeBox({
+            x1: cx - bw / 2,
+            y1: cy - bh / 2,
+            x2: cx + bw / 2,
+            y2: cy + bh / 2,
+          });
+        } catch (error) {
+          if (error.name !== "NotFoundError") {
+            console.warn(error);
+          }
+          return null;
+        }
+      }
+
+      async function ensureWritable() {
+        if (!labelRoot) {
+          setStatus("Open labels first");
+          return false;
+        }
+        const options = { mode: "readwrite" };
+        if ((await labelRoot.queryPermission(options)) === "granted") {
+          return true;
+        }
+        return (await labelRoot.requestPermission(options)) === "granted";
+      }
+
+      function yoloText() {
+        const b = normalizeBox(box);
+        if (!b || !currentImage) {
+          return "";
+        }
+        const { w, h } = imageSize();
+        const cx = ((b.x1 + b.x2) / 2) / w;
+        const cy = ((b.y1 + b.y2) / 2) / h;
+        const bw = (b.x2 - b.x1) / w;
+        const bh = (b.y2 - b.y1) / h;
+        const format = (n) => clamp(n, 0, 1).toFixed(6);
+        return `0 ${format(cx)} ${format(cy)} ${format(bw)} ${format(bh)}\n`;
+      }
+
+      async function saveCurrent() {
+        if (currentIndex < 0 || !images[currentIndex]) {
+          return false;
+        }
+        if (!await ensureWritable()) {
+          setStatus("Labels are read only");
+          return false;
+        }
+        const handle = await getLabelFile(images[currentIndex], true);
+        const writable = await handle.createWritable();
+        await writable.write(yoloText());
+        await writable.close();
+        setStatus(`Saved ${labelPathFor(images[currentIndex])}`);
+        return true;
+      }
+
+      async function loadIndex(index) {
+        if (index < 0 || index >= images.length) {
+          return;
+        }
+        const token = ++loadToken;
+        currentIndex = index;
+        currentImage = null;
+        box = null;
+        updateUi();
+        render();
+
+        const entry = images[index];
+        const file = await entry.handle.getFile();
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        await new Promise((resolve, reject) => {
+          img.onload = resolve;
+          img.onerror = reject;
+          img.src = url;
+        });
+        if (token !== loadToken) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        if (currentUrl) {
+          URL.revokeObjectURL(currentUrl);
+        }
+        currentUrl = url;
+        currentImage = img;
+        computeView();
+        box = await loadLabel(entry);
+        setStatus(box ? "Loaded label" : "");
+        updateUi();
+        render();
+      }
+
+      async function go(offset) {
+        if (!images.length) {
+          return;
+        }
+        await loadIndex(clamp(currentIndex + offset, 0, images.length - 1));
+      }
+
+      async function jumpToInputIndex() {
+        if (!images.length) {
+          return;
+        }
+        const rawValue = jumpIndexInput.value.trim();
+        const rawIndex = Number(rawValue);
+        if (!rawValue) {
+          setStatus("Enter an image number");
+          jumpIndexInput.select();
+          return;
+        }
+        if (!Number.isInteger(rawIndex)) {
+          setStatus("Enter an image number");
+          jumpIndexInput.select();
+          return;
+        }
+        const index = rawIndex - 1;
+        if (index < 0 || index >= images.length) {
+          setStatus(`Enter 1-${images.length}`);
+          jumpIndexInput.select();
+          return;
+        }
+        await loadIndex(index);
+        jumpIndexInput.value = "";
+      }
+
+      async function saveAndGoNext() {
+        if (!images.length || currentIndex < 0) {
+          return;
+        }
+        if (labelRoot) {
+          const saved = await saveCurrent();
+          if (!saved) {
+            return;
+          }
+        }
+        await go(1);
+      }
+
+      async function pickImages() {
+        if (!isFileSystemAccessReady()) {
+          return;
+        }
+        imageRoot = await window.showDirectoryPicker({
+          id: "tennis-yolo-images",
+          mode: "read",
+        });
+        setStatus("Indexing images");
+        images = await walkDirectory(imageRoot);
+        images.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+        currentIndex = images.length ? 0 : -1;
+        updateUi();
+        if (images.length) {
+          await loadIndex(0);
+        } else {
+          currentImage = null;
+          box = null;
+          setStatus("No images found");
+          render();
+        }
+      }
+
+      async function pickLabels() {
+        if (!isFileSystemAccessReady()) {
+          return;
+        }
+        labelRoot = await window.showDirectoryPicker({
+          id: "tennis-yolo-labels",
+          mode: "readwrite",
+        });
+        setStatus("Labels ready");
+        updateUi();
+        if (currentIndex >= 0) {
+          await loadIndex(currentIndex);
+        }
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (!currentImage) {
+          return;
+        }
+        if (isPanPointer(event)) {
+          event.preventDefault();
+          const point = canvasPoint(event);
+          canvas.setPointerCapture(event.pointerId);
+          drag = {
+            type: "pan",
+            pointerId: event.pointerId,
+            startX: point.x,
+            startY: point.y,
+            panX: viewport.panX,
+            panY: viewport.panY,
+          };
+          updateCanvasCursor(event);
+          return;
+        }
+        if (event.button !== 0) {
+          return;
+        }
+        const point = imagePoint(event);
+        if (!point.inside) {
+          return;
+        }
+        event.preventDefault();
+        canvas.setPointerCapture(event.pointerId);
+        const handle = hitHandle(event);
+        if (handle) {
+          drag = { type: "handle", handle, pointerId: event.pointerId };
+        } else {
+          box = { x1: point.x, y1: point.y, x2: point.x, y2: point.y };
+          drag = { type: "draw", pointerId: event.pointerId };
+        }
+        render();
+      });
+
+      canvas.addEventListener("pointermove", (event) => {
+        if (!currentImage) {
+          return;
+        }
+        if (!drag) {
+          updateCanvasCursor(event);
+          return;
+        }
+        if (event.pointerId !== drag.pointerId) {
+          return;
+        }
+        if (drag.type === "pan") {
+          const point = canvasPoint(event);
+          viewport.panX = drag.panX + point.x - drag.startX;
+          viewport.panY = drag.panY + point.y - drag.startY;
+          computeView();
+          updateUi();
+          render();
+          return;
+        }
+        const point = imagePoint(event);
+        if (drag.type === "handle") {
+          updateHandle(drag.handle, point);
+        } else if (box) {
+          box.x2 = point.x;
+          box.y2 = point.y;
+        }
+        render();
+      });
+
+      async function finishPointer(event) {
+        if (!drag || event.pointerId !== drag.pointerId) {
+          return;
+        }
+        const finishedType = drag.type;
+        drag = null;
+        updateCanvasCursor(event);
+        if (finishedType === "pan") {
+          return;
+        }
+        if (!boxIsUsable(box)) {
+          box = null;
+          render();
+          return;
+        }
+        box = normalizeBox(box);
+        render();
+        if (finishedType === "draw") {
+          const saved = await saveCurrent();
+          if (saved) {
+            await go(1);
+          }
+        } else {
+          await saveCurrent();
+        }
+      }
+
+      canvas.addEventListener("pointerup", finishPointer);
+      canvas.addEventListener("pointercancel", finishPointer);
+      canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+      canvas.addEventListener("wheel", (event) => {
+        if (!currentImage) {
+          return;
+        }
+        event.preventDefault();
+        zoomAt(canvasPoint(event), event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
+      }, { passive: false });
+
+      buttons.pickImages.addEventListener("click", () => {
+        pickImages().catch((error) => {
+          console.error(error);
+          setStatus(error.message || "Could not open images");
+        });
+      });
+      buttons.pickLabels.addEventListener("click", () => {
+        pickLabels().catch((error) => {
+          console.error(error);
+          setStatus(error.message || "Could not open labels");
+        });
+      });
+      buttons.prev.addEventListener("click", () => go(-1));
+      buttons.next.addEventListener("click", () => saveAndGoNext());
+      buttons.jump.addEventListener("click", () => jumpToInputIndex());
+      jumpIndexInput.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          jumpToInputIndex();
+        }
+      });
+      buttons.save.addEventListener("click", () => saveCurrent());
+      buttons.zoomOut.addEventListener("click", () => zoomAt(centerPoint(), 1 / ZOOM_STEP));
+      buttons.zoomIn.addEventListener("click", () => zoomAt(centerPoint(), ZOOM_STEP));
+      buttons.zoomReset.addEventListener("click", resetZoom);
+      buttons.clear.addEventListener("click", async () => {
+        box = null;
+        render();
+        await saveCurrent();
+      });
+
+      document.addEventListener("keydown", async (event) => {
+        if (isEditableTarget(event.target)) {
+          return;
+        }
+        if (event.code === "Space") {
+          event.preventDefault();
+          isSpaceDown = true;
+          updateCanvasCursor();
+          return;
+        }
+        if (event.ctrlKey || event.metaKey || event.altKey) {
+          return;
+        }
+        const key = event.key.toLowerCase();
+        if (key === "a") {
+          event.preventDefault();
+          await go(-1);
+        } else if (key === "d") {
+          event.preventDefault();
+          await saveAndGoNext();
+        } else if (event.key === "Delete" || event.key === "Backspace") {
+          event.preventDefault();
+          box = null;
+          render();
+          await saveCurrent();
+        } else if (key === "-" || key === "_") {
+          event.preventDefault();
+          zoomAt(centerPoint(), 1 / ZOOM_STEP);
+        } else if (key === "+" || key === "=") {
+          event.preventDefault();
+          zoomAt(centerPoint(), ZOOM_STEP);
+        } else if (key === "0") {
+          event.preventDefault();
+          resetZoom();
+        }
+      });
+
+      document.addEventListener("keyup", (event) => {
+        if (event.code === "Space") {
+          isSpaceDown = false;
+          updateCanvasCursor();
+        }
+      });
+
+      window.addEventListener("resize", resizeCanvas);
+      updateUi();
+      resizeCanvas();
+    })();
+  </script>
+</body>
+</html>

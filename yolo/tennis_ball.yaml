@@ -1,0 +1,10 @@
+path: yolo
+train:
+  - images/cam1
+  - images/cam2
+val:
+  - images/cam1
+  - images/cam2
+nc: 1
+names:
+  0: tennis_ball
