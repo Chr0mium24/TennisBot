@@ -1,6 +1,5 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Trophy, Radio } from 'lucide-react';
-import * as THREE from 'three';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
@@ -15,7 +14,8 @@ function App() {
   const [autoMode, setAutoMode] = useState(false);
   const [paused, setPaused] = useState(false);
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
-  const [sharedScene, setSharedScene] = useState<THREE.Scene | null>(null);
+  const widePreviewRef = useRef<HTMLDivElement>(null);
+  const telePreviewRef = useRef<HTMLDivElement>(null);
 
   const updateParam = (key: string, value: number) => {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
@@ -37,6 +37,9 @@ function App() {
   const fallbackFeeds: FallbackFeed[] = getFallbackFeeds();
   const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
   const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
+  const cameraPreviewFeeds = [wideFeed, teleFeed].filter(
+    (feed): feed is NonNullable<typeof feed> => Boolean(feed),
+  );
 
   return (
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
@@ -47,12 +50,13 @@ function App() {
         launchTick={launchTick}
         autoMode={autoMode}
         paused={paused}
+        cameraFeeds={cameraPreviewFeeds}
+        cameraPreviewTargets={{ wide: widePreviewRef, tele: telePreviewRef }}
         onAutoServe={(nextParams: LaunchParams) => {
           setParams(nextParams);
           setLaunchTick((value) => value + 1);
         }}
         onTelemetry={setTelemetry}
-        onSceneReady={setSharedScene}
       />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2 text-sm font-semibold">
@@ -68,8 +72,8 @@ function App() {
               摄像头预览
             </div>
             <div className="flex flex-col gap-2">
-              <CameraFeed feed={wideFeed} sharedScene={sharedScene} />
-              <CameraFeed feed={teleFeed} sharedScene={sharedScene} />
+              <CameraFeed ref={widePreviewRef} feed={wideFeed} />
+              <CameraFeed ref={telePreviewRef} feed={teleFeed} />
             </div>
           </div>
         </section>
