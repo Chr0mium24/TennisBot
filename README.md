@@ -104,6 +104,17 @@ On the RK board, use the board-side capture script:
 bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 ```
 
+## Board Web Control
+
+The RK board web control service has been restored under `src/tennisbotcv/board_web/`.
+It provides low-bandwidth live preview, start/stop recording, snapshots, recording
+download, MP4 conversion, and batch ZIP download. The board-side service helper is:
+
+```bash
+sh scripts/hardware/board_web_svc.sh status
+sh scripts/hardware/board_web_svc.sh start
+```
+
 ## Run Stereo YOLO Pipeline
 
 Edit [configs/experiments/stereo_video_pair.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/stereo_video_pair.yaml) with the left/right video paths, calibration path, and YOLO model path.
