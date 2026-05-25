@@ -18,7 +18,11 @@ export function TelemetryReadout({ telemetry }: TelemetryReadoutProps) {
         <dt className="text-stone-500">双目估算</dt>
         <dd className="text-right text-stone-900">{formatVector(telemetry?.estimate ?? null)}</dd>
         <dt className="text-stone-500">预测落点</dt>
-        <dd className="text-right text-stone-900">{formatVector(telemetry?.predicted ?? null)}</dd>
+        <dd className="text-right text-stone-900">{formatGroundPoint(telemetry?.predicted ?? null)}</dd>
+        <dt className="text-stone-500">预计落地</dt>
+        <dd className="text-right text-stone-900">{formatTime(telemetry?.landingTime)}</dd>
+        <dt className="text-stone-500">剩余时间</dt>
+        <dd className="text-right text-stone-900">{formatTime(telemetry?.timeToLanding)}</dd>
         <dt className="text-stone-500">小车位置</dt>
         <dd className="text-right text-stone-900">{formatVector(telemetry?.car?.position ?? null)}</dd>
         <dt className="text-stone-500">小车速度</dt>
@@ -48,9 +52,19 @@ function formatVector(vector: PlainVector | null): string {
   return `${vector.x}, ${vector.y}, ${vector.z}`;
 }
 
+function formatGroundPoint(vector: PlainVector | null): string {
+  if (!vector) return '--';
+  return `${vector.x}, ${vector.z}`;
+}
+
 function formatSpeed(speed: number | undefined): string {
   if (typeof speed !== 'number') return '--';
   return `${speed.toFixed(2)} m/s`;
+}
+
+function formatTime(time: number | undefined): string {
+  if (typeof time !== 'number') return '--';
+  return `${time.toFixed(2)} s`;
 }
 
 function formatCatchStatus(catchAttempt: CatchAttempt | null): string {

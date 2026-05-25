@@ -137,7 +137,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
 
     if (autoMode && sim.done && clock.elapsedTime >= sim.nextAutoAt && !sim.autoRequested) {
       sim.autoRequested = true;
-      onAutoServe(createRandomServe());
+      onAutoServe(createRandomServe(params));
       return;
     }
 
@@ -338,6 +338,8 @@ function createTelemetry(
     landed: state.landed,
     caughtCount: sim.caughtCount,
     catchAttempt: { ...sim.catchAttempt },
+    landingTime: Number(sim.flightDuration.toFixed(2)),
+    timeToLanding: Number(Math.max(0, sim.flightDuration - phaseTime).toFixed(2)),
     ball: vectorToPlain(state.position),
     estimate: vectorToPlain(estimate),
     predicted: vectorToPlain(predicted),

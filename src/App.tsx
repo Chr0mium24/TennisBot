@@ -28,7 +28,7 @@ function App() {
 
   const launch = () => {
     if (autoMode) {
-      setParams(createRandomServe());
+      setParams(createRandomServe(params));
     }
     setLaunchTick((value) => value + 1);
   };

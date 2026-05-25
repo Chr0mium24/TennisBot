@@ -54,7 +54,7 @@ export function ControlPanel({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-sm font-semibold text-stone-900">发球来源</div>
-                    <p className="mt-1 text-sm text-stone-500">固定为小车对侧底线</p>
+                    <p className="mt-1 text-sm text-stone-500">底线后发出，落入对角发球区</p>
                   </div>
                   <span className="rounded bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-800">
                     对侧
@@ -86,11 +86,12 @@ export function ControlPanel({
                 />
               </Field>
 
-              <Field label="速度" value={`${params.speed} m/s`}>
+              <Field label="水平速度" value={`${params.speed} m/s`}>
                 <input
                   type="range"
                   min="8"
-                  max="55"
+                  max="160"
+                  step="0.1"
                   value={params.speed}
                   onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('speed', Number(event.target.value))}
                   className="accent-emerald-700"
@@ -108,13 +109,14 @@ export function ControlPanel({
                 />
               </Field>
 
-              <Field label="抛射角" value={`${params.launchAngle}°`}>
+              <Field label="发球高度" value={`${params.launchHeight.toFixed(1)} m`}>
                 <input
                   type="range"
-                  min="0"
-                  max="35"
-                  value={params.launchAngle}
-                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('launchAngle', Number(event.target.value))}
+                  min="2"
+                  max="8"
+                  step="0.1"
+                  value={params.launchHeight}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('launchHeight', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>

@@ -5,7 +5,7 @@ export interface LaunchParams {
   edgePosition: number;
   speed: number;
   direction: number;
-  launchAngle: number;
+  launchHeight: number;
 }
 
 export interface ProjectileState {
@@ -118,6 +118,8 @@ export interface TelemetryData {
   landed: boolean;
   caughtCount: number;
   catchAttempt: CatchAttempt;
+  landingTime: number;
+  timeToLanding: number;
   ball: PlainVector | null;
   estimate: PlainVector | null;
   predicted: PlainVector | null;

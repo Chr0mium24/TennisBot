@@ -7,20 +7,21 @@ const Y_AXIS = new THREE.Vector3(0, 1, 0);
 
 export function getLaunchStart(params: LaunchParams): THREE.Vector3 {
   const t = params.edgePosition / 100;
+  const y = Math.max(BALL_RADIUS + 0.01, params.launchHeight);
 
   if (params.edge === 'near') {
-    return new THREE.Vector3(THREE.MathUtils.lerp(-HALF_WIDTH, HALF_WIDTH, t), 0.32, -HALF_LENGTH - 0.2);
+    return new THREE.Vector3(THREE.MathUtils.lerp(-HALF_WIDTH, HALF_WIDTH, t), y, -HALF_LENGTH - 0.2);
   }
 
   if (params.edge === 'far') {
-    return new THREE.Vector3(THREE.MathUtils.lerp(HALF_WIDTH, -HALF_WIDTH, t), 0.32, HALF_LENGTH + 0.2);
+    return new THREE.Vector3(THREE.MathUtils.lerp(HALF_WIDTH, -HALF_WIDTH, t), y, HALF_LENGTH + 0.2);
   }
 
   if (params.edge === 'left') {
-    return new THREE.Vector3(-HALF_WIDTH - 0.2, 0.32, THREE.MathUtils.lerp(HALF_LENGTH, -HALF_LENGTH, t));
+    return new THREE.Vector3(-HALF_WIDTH - 0.2, y, THREE.MathUtils.lerp(HALF_LENGTH, -HALF_LENGTH, t));
   }
 
-  return new THREE.Vector3(HALF_WIDTH + 0.2, 0.32, THREE.MathUtils.lerp(-HALF_LENGTH, HALF_LENGTH, t));
+  return new THREE.Vector3(HALF_WIDTH + 0.2, y, THREE.MathUtils.lerp(-HALF_LENGTH, HALF_LENGTH, t));
 }
 
 export function getBaseDirection(edge: string): THREE.Vector3 {
@@ -34,13 +35,12 @@ export function getLaunchVelocity(params: LaunchParams): THREE.Vector3 {
   const base = getBaseDirection(params.edge);
   const yaw = THREE.MathUtils.degToRad(params.direction);
   const horizontal = base.clone().applyAxisAngle(Y_AXIS, yaw).normalize();
-  const angle = THREE.MathUtils.degToRad(params.launchAngle);
   const sceneSpeed = params.speed / 4.8;
 
   return new THREE.Vector3(
-    horizontal.x * Math.cos(angle) * sceneSpeed,
-    Math.sin(angle) * sceneSpeed,
-    horizontal.z * Math.cos(angle) * sceneSpeed,
+    horizontal.x * sceneSpeed,
+    0,
+    horizontal.z * sceneSpeed,
   );
 }
 

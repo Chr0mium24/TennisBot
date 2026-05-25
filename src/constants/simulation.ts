@@ -3,9 +3,9 @@ import type { LaunchParams, CameraMountDef } from '../types.js';
 export const DEFAULT_PARAMS: LaunchParams = {
   edge: 'far',
   edgePosition: 18,
-  speed: 36,
-  direction: -6,
-  launchAngle: 22,
+  speed: 45.4,
+  direction: 18.7,
+  launchHeight: 4.8,
 };
 
 export const BALL_RADIUS = 0.18;
