@@ -239,6 +239,7 @@
 
       let imageRoot = null;
       let labelRoot = null;
+      let backendMode = false;
       let images = [];
       let currentIndex = -1;
       let currentImage = null;
@@ -263,6 +264,39 @@
         return false;
       }
 
+      function apiPath(path) {
+        return path.split("/").map(encodeURIComponent).join("/");
+      }
+
+      function apiUrl(prefix, path = "") {
+        return path ? `${prefix}/${apiPath(path)}` : prefix;
+      }
+
+      async function apiJson(url, options = {}) {
+        const response = await fetch(url, options);
+        if (response.ok) {
+          return response.json();
+        }
+        let message = response.statusText || `HTTP ${response.status}`;
+        try {
+          const body = await response.json();
+          message = body.detail || message;
+        } catch (error) {
+          // Keep the HTTP status message if the backend did not return JSON.
+        }
+        throw new Error(message);
+      }
+
+      function labelsAreWritable() {
+        return backendMode || Boolean(labelRoot);
+      }
+
+      function releaseUrl(url) {
+        if (url && url.startsWith("blob:")) {
+          URL.revokeObjectURL(url);
+        }
+      }
+
       function isImageName(name) {
         const ext = name.split(".").pop().toLowerCase();
         return imageExts.has(ext);
@@ -284,14 +318,19 @@
       function updateUi() {
         countEl.textContent = images.length ? `${currentIndex + 1} / ${images.length}` : "0 / 0";
         filenameEl.textContent = currentIndex >= 0 ? images[currentIndex].path : "";
+        buttons.pickImages.disabled = backendMode;
+        buttons.pickLabels.disabled = backendMode;
+        buttons.pickImages.textContent = backendMode ? "Backend" : "Images";
+        buttons.pickImages.title = backendMode ? "Images loaded from backend" : "Open image directory";
+        buttons.pickLabels.title = backendMode ? "Labels saved by backend" : "Open label directory";
         buttons.prev.disabled = currentIndex <= 0;
         buttons.next.disabled = currentIndex < 0 || currentIndex >= images.length - 1;
         buttons.jump.disabled = !images.length;
         jumpIndexInput.disabled = !images.length;
         jumpIndexInput.max = images.length || "";
         jumpIndexInput.placeholder = images.length && currentIndex >= 0 ? String(currentIndex + 1) : "#";
-        buttons.save.disabled = currentIndex < 0 || !labelRoot;
-        buttons.clear.disabled = currentIndex < 0 || !labelRoot;
+        buttons.save.disabled = currentIndex < 0 || !labelsAreWritable();
+        buttons.clear.disabled = currentIndex < 0 || !labelsAreWritable();
         buttons.zoomOut.disabled = !currentImage || viewport.zoom <= MIN_ZOOM;
         buttons.zoomIn.disabled = !currentImage || viewport.zoom >= MAX_ZOOM;
         buttons.zoomReset.disabled = !currentImage || (
@@ -636,32 +675,40 @@
         return dir.getFileHandle(parts[parts.length - 1], { create });
       }
 
+      function boxFromYoloText(text) {
+        const line = (text || "").trim().split(/\r?\n/)[0];
+        if (!line) {
+          return null;
+        }
+        const parts = line.trim().split(/\s+/).map(Number);
+        if (parts.length < 5 || parts.slice(1, 5).some((n) => !Number.isFinite(n))) {
+          return null;
+        }
+        const { w, h } = imageSize();
+        const cx = parts[1] * w;
+        const cy = parts[2] * h;
+        const bw = parts[3] * w;
+        const bh = parts[4] * h;
+        return normalizeBox({
+          x1: cx - bw / 2,
+          y1: cy - bh / 2,
+          x2: cx + bw / 2,
+          y2: cy + bh / 2,
+        });
+      }
+
       async function loadLabel(entry) {
+        if (backendMode) {
+          const data = await apiJson(apiUrl("/api/labels", labelPathFor(entry)));
+          return boxFromYoloText(data.text);
+        }
         if (!labelRoot) {
           return null;
         }
         try {
           const handle = await getLabelFile(entry, false);
           const file = await handle.getFile();
-          const line = (await file.text()).trim().split(/\r?\n/)[0];
-          if (!line) {
-            return null;
-          }
-          const parts = line.trim().split(/\s+/).map(Number);
-          if (parts.length < 5 || parts.slice(1, 5).some((n) => !Number.isFinite(n))) {
-            return null;
-          }
-          const { w, h } = imageSize();
-          const cx = parts[1] * w;
-          const cy = parts[2] * h;
-          const bw = parts[3] * w;
-          const bh = parts[4] * h;
-          return normalizeBox({
-            x1: cx - bw / 2,
-            y1: cy - bh / 2,
-            x2: cx + bw / 2,
-            y2: cy + bh / 2,
-          });
+          return boxFromYoloText(await file.text());
         } catch (error) {
           if (error.name !== "NotFoundError") {
             console.warn(error);
@@ -700,16 +747,32 @@
         if (currentIndex < 0 || !images[currentIndex]) {
           return false;
         }
-        if (!await ensureWritable()) {
-          setStatus("Labels are read only");
+        const entry = images[currentIndex];
+        try {
+          if (backendMode) {
+            await apiJson(apiUrl("/api/labels", labelPathFor(entry)), {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ text: yoloText() }),
+            });
+            setStatus(`Saved ${labelPathFor(entry)}`);
+            return true;
+          }
+          if (!await ensureWritable()) {
+            setStatus("Labels are read only");
+            return false;
+          }
+          const handle = await getLabelFile(entry, true);
+          const writable = await handle.createWritable();
+          await writable.write(yoloText());
+          await writable.close();
+          setStatus(`Saved ${labelPathFor(entry)}`);
+          return true;
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message || "Save failed");
           return false;
         }
-        const handle = await getLabelFile(images[currentIndex], true);
-        const writable = await handle.createWritable();
-        await writable.write(yoloText());
-        await writable.close();
-        setStatus(`Saved ${labelPathFor(images[currentIndex])}`);
-        return true;
       }
 
       async function loadIndex(index) {
@@ -724,8 +787,11 @@
         render();
 
         const entry = images[index];
-        const file = await entry.handle.getFile();
-        const url = URL.createObjectURL(file);
+        let url = apiUrl("/api/images", entry.path);
+        if (!backendMode) {
+          const file = await entry.handle.getFile();
+          url = URL.createObjectURL(file);
+        }
         const img = new Image();
         await new Promise((resolve, reject) => {
           img.onload = resolve;
@@ -733,17 +799,23 @@
           img.src = url;
         });
         if (token !== loadToken) {
-          URL.revokeObjectURL(url);
+          releaseUrl(url);
           return;
         }
         if (currentUrl) {
-          URL.revokeObjectURL(currentUrl);
+          releaseUrl(currentUrl);
         }
         currentUrl = url;
         currentImage = img;
         computeView();
-        box = await loadLabel(entry);
-        setStatus(box ? "Loaded label" : "");
+        try {
+          box = await loadLabel(entry);
+          setStatus(box ? "Loaded label" : "");
+        } catch (error) {
+          console.error(error);
+          box = null;
+          setStatus(error.message || "Could not load label");
+        }
         updateUi();
         render();
       }
@@ -785,7 +857,7 @@
         if (!images.length || currentIndex < 0) {
           return;
         }
-        if (labelRoot) {
+        if (labelsAreWritable()) {
           const saved = await saveCurrent();
           if (!saved) {
             return;
@@ -795,6 +867,9 @@
       }
 
       async function pickImages() {
+        if (backendMode) {
+          return;
+        }
         if (!isFileSystemAccessReady()) {
           return;
         }
@@ -818,6 +893,9 @@
       }
 
       async function pickLabels() {
+        if (backendMode) {
+          return;
+        }
         if (!isFileSystemAccessReady()) {
           return;
         }
@@ -829,6 +907,37 @@
         updateUi();
         if (currentIndex >= 0) {
           await loadIndex(currentIndex);
+        }
+      }
+
+      async function initBackend() {
+        if (window.location.protocol === "file:") {
+          return;
+        }
+        try {
+          const data = await apiJson("/api/images");
+          if (!Array.isArray(data.images)) {
+            return;
+          }
+          backendMode = true;
+          imageRoot = null;
+          labelRoot = null;
+          images = data.images
+            .map((entry) => ({ path: String(entry.path || "") }))
+            .filter((entry) => entry.path && isImageName(entry.path));
+          images.sort((a, b) => a.path.localeCompare(b.path, undefined, { numeric: true }));
+          currentIndex = images.length ? 0 : -1;
+          updateUi();
+          if (images.length) {
+            await loadIndex(0);
+          } else {
+            currentImage = null;
+            box = null;
+            setStatus("Backend ready, no images found");
+            render();
+          }
+        } catch (error) {
+          console.debug("Annotator backend unavailable", error);
         }
       }
 
@@ -1016,6 +1125,7 @@
       window.addEventListener("resize", resizeCanvas);
       updateUi();
       resizeCanvas();
+      initBackend();
     })();
   </script>
 </body>

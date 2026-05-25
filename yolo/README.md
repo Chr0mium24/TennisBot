@@ -55,7 +55,15 @@ YOLO labels do not need changes after resizing because the box coordinates are n
 
 ## Annotate
 
-Open `yolo/annotator/index.html` in Chrome or Edge, choose `yolo/dataset/images` as the image directory, then choose `yolo/dataset/labels` as the label directory.
+Use the local backend from the repository root:
+
+```bash
+uv run python yolo/scripts/serve_annotator.py
+```
+
+Then open `http://127.0.0.1:8765`. The backend reads images from `yolo/dataset/images` and writes labels under `yolo/dataset/labels` with atomic saves.
+
+The static fallback still works: open `yolo/annotator/index.html` in Chrome or Edge, choose `yolo/dataset/images` as the image directory, then choose `yolo/dataset/labels` as the label directory.
 
 Draw one box around the ball. A new drawn box is saved automatically and the tool advances to the next image. If there is no ball, press `D` to save an empty negative label and go next. Existing boxes can be adjusted by dragging the corner handles.
 
