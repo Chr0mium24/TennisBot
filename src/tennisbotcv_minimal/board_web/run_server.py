@@ -1,17 +1,23 @@
 #!/userdata/python/bin/python3
 import sys
 import os
+import subprocess
+import tempfile
+import zipfile
+from datetime import datetime
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config import BOARD_CONFIG
-from models import CommandResponse, Mode, RecordingsResponse, RecordingInfo, StatusResponse
+from models import CommandResponse, FileBatchRequest, Mode, RecordingsResponse, RecordingInfo, StatusResponse
 from pipeline import PREVIEW_BOUNDARY, ProcessManager
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Query
+from starlette.background import BackgroundTask
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
+from typing import AsyncGenerator
 import logging
 
 STATIC_DIR = Path(__file__).parent / "static"
@@ -74,8 +80,6 @@ async def preview_stop():
 @app.get("/api/preview/{cam_name}/stream")
 async def preview_stream(cam_name: str):
     cam = _camera_by_name(cam_name)
-    if manager.mode == Mode.RECORD:
-        raise HTTPException(status_code=409, detail="Stop recording before starting live preview")
     try:
         return StreamingResponse(
             manager.stream_preview(cam),
@@ -136,16 +140,183 @@ async def list_recordings():
 
 @app.get("/api/download/{filename}")
 async def download(filename: str):
+    return _serve_raw(filename)
+
+
+@app.get("/api/convert/{filename}")
+async def convert(filename: str):
+    file_path = _resolve_file(filename)
+    return StreamingResponse(
+        _stream_ffmpeg_convert(file_path),
+        media_type="video/mp4",
+        headers={"Content-Disposition": f'attachment; filename="{filename.rsplit(".", 1)[0]}.mp4"'},
+    )
+
+
+@app.get("/api/play/{filename}")
+async def play_recording(filename: str):
+    if manager.mode != Mode.IDLE:
+        raise HTTPException(status_code=409, detail="Recording preview is only available when idle")
+    file_path = _resolve_file(filename)
+    return StreamingResponse(
+        _stream_ffmpeg_convert(file_path),
+        media_type="video/mp4",
+        headers={
+            "Content-Disposition": f'inline; filename="{filename.rsplit(".", 1)[0]}.mp4"',
+            "Cache-Control": "no-cache",
+        },
+    )
+
+
+@app.post("/api/download_zip")
+async def download_zip(req: FileBatchRequest, zip_format: str = Query("h264", alias="format")):
+    return _zip_response(req.filenames, zip_format)
+
+
+@app.get("/api/download_zip")
+async def download_zip_get(
+    filenames: list[str] = Query(...),
+    zip_format: str = Query("h264", alias="format"),
+):
+    return _zip_response(filenames, zip_format)
+
+
+def _zip_response(filenames: list[str], zip_format: str):
+    zip_format = _normalize_zip_format(zip_format)
+    paths = _resolve_batch(filenames)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    BOARD_CONFIG.snapshot_dir.mkdir(parents=True, exist_ok=True)
+    tmp = tempfile.NamedTemporaryFile(
+        prefix=f"recordings_{stamp}_",
+        suffix=".zip",
+        dir=str(BOARD_CONFIG.snapshot_dir),
+        delete=False,
+    )
+    tmp_path = Path(tmp.name)
+    tmp.close()
+    try:
+        with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_STORED) as zf:
+            for path in paths:
+                if zip_format == "mp4":
+                    _write_mp4_zip_entry(zf, path)
+                else:
+                    _write_zip_entry(zf, path, path.name)
+    except Exception:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    return FileResponse(
+        path=str(tmp_path),
+        media_type="application/zip",
+        filename=f"recordings_{zip_format}_{stamp}.zip",
+        background=BackgroundTask(tmp_path.unlink, missing_ok=True),
+    )
+
+
+@app.post("/api/delete", response_model=CommandResponse)
+async def delete_recordings(req: FileBatchRequest):
+    if manager.mode == Mode.RECORD:
+        return CommandResponse(ok=False, message="Stop recording before deleting files")
+    paths = _resolve_batch(req.filenames)
+    deleted = 0
+    for path in paths:
+        try:
+            path.unlink()
+            deleted += 1
+        except FileNotFoundError:
+            pass
+    return CommandResponse(ok=True, message=f"Deleted {deleted} file(s)")
+
+
+def _resolve_file(filename: str) -> Path:
     file_path = BOARD_CONFIG.recording_dir / filename
     if not file_path.exists():
         raise HTTPException(status_code=404, detail="File not found")
     real_path = file_path.resolve()
     real_rec_dir = BOARD_CONFIG.recording_dir.resolve()
-    if not str(real_path).startswith(str(real_rec_dir)):
+    try:
+        real_path.relative_to(real_rec_dir)
+    except ValueError:
         raise HTTPException(status_code=403, detail="Access denied")
-    return FileResponse(
-        path=str(real_path), media_type="application/octet-stream", filename=filename,
+    if not real_path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+    return real_path
+
+
+def _resolve_batch(filenames: list[str]) -> list[Path]:
+    if not filenames:
+        raise HTTPException(status_code=400, detail="No files selected")
+    seen = set()
+    paths = []
+    for filename in filenames:
+        if filename in seen:
+            continue
+        seen.add(filename)
+        paths.append(_resolve_file(filename))
+    return paths
+
+
+def _normalize_zip_format(zip_format: str) -> str:
+    value = zip_format.lower()
+    if value not in {"h264", "mp4"}:
+        raise HTTPException(status_code=400, detail="format must be h264 or mp4")
+    return value
+
+
+def _write_zip_entry(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
+    info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
+    info.compress_type = zipfile.ZIP_STORED
+    with path.open("rb") as src, zf.open(info, "w") as dst:
+        while True:
+            chunk = src.read(1024 * 1024)
+            if not chunk:
+                break
+            dst.write(chunk)
+
+
+def _write_mp4_zip_entry(zf: zipfile.ZipFile, path: Path) -> None:
+    tmp = tempfile.NamedTemporaryFile(
+        prefix=f"{path.stem}_",
+        suffix=".mp4",
+        dir=str(BOARD_CONFIG.snapshot_dir),
+        delete=False,
     )
+    tmp_path = Path(tmp.name)
+    tmp.close()
+    try:
+        result = subprocess.run(
+            ["ffmpeg", "-y", "-i", str(path), "-c", "copy", str(tmp_path)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        if result.returncode != 0:
+            raise HTTPException(status_code=500, detail=f"MP4 conversion failed: {result.stderr[-400:]}")
+        _write_zip_entry(zf, tmp_path, f"{path.stem}.mp4")
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _serve_raw(filename: str):
+    return FileResponse(
+        path=str(_resolve_file(filename)), media_type="application/octet-stream", filename=filename,
+    )
+
+
+def _stream_ffmpeg_convert(src: Path) -> AsyncGenerator[bytes, None]:
+    proc = subprocess.Popen(
+        ["ffmpeg", "-i", str(src), "-c", "copy", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov", "-y", "pipe:1"],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+    )
+    try:
+        while True:
+            chunk = proc.stdout.read(65536)
+            if not chunk:
+                break
+            yield chunk
+    finally:
+        proc.stdout.close()
+        proc.wait()
 
 
 def _camera_by_name(cam_name: str):

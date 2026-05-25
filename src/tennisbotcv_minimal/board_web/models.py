@@ -38,3 +38,7 @@ class RecordingsResponse(BaseModel):
 class CommandResponse(BaseModel):
     ok: bool
     message: str
+
+
+class FileBatchRequest(BaseModel):
+    filenames: list[str]

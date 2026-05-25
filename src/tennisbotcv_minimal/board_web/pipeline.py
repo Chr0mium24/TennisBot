@@ -10,10 +10,14 @@ from collections.abc import Callable, Iterator
 from datetime import datetime, timezone
 from itertools import count
 from pathlib import Path
+from typing import BinaryIO
 
-from tennisbotcv_minimal.board_web.config import BoardConfig, CameraConfig, PipelineConfig
-
-from tennisbotcv_minimal.board_web.models import CameraStatus, Mode
+try:
+    from tennisbotcv_minimal.board_web.config import BoardConfig, CameraConfig, PipelineConfig
+    from tennisbotcv_minimal.board_web.models import CameraStatus, Mode
+except ModuleNotFoundError:
+    from config import BoardConfig, CameraConfig, PipelineConfig
+    from models import CameraStatus, Mode
 
 logger = logging.getLogger(__name__)
 
@@ -54,11 +58,11 @@ def build_snapshot_pipeline(
     cfg: PipelineConfig,
     output_path: Path,
 ) -> list[str]:
-    src_caps = f"video/x-raw,format=NV21,width=1920,height=2160,framerate={cfg.fps}/1"
+    src_caps = f"video/x-raw,format=NV21,width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
     return [
         "gst-launch-1.0",
         "v4l2src",
-        f"device={cam.selfpath_device}",
+        f"device={cam.mainpath_device}",
         "num-buffers=1",
         "!",
         src_caps,
@@ -78,8 +82,22 @@ def build_snapshot_pipeline(
 def build_preview_pipeline(
     cam: CameraConfig,
     cfg: PipelineConfig,
+    *,
+    use_selfpath: bool = False,
 ) -> list[str]:
-    src_caps = f"video/x-raw,format=NV21,width=1920,height=2160,framerate={cfg.fps}/1"
+    if use_selfpath:
+        device = cam.selfpath_device
+        src_caps = f"video/x-raw,format=NV21,width=1920,height=2160,framerate={cfg.fps}/1"
+        path_fix = [
+            "videocrop",
+            "top=540",
+            "bottom=540",
+            "!",
+        ]
+    else:
+        device = cam.mainpath_device
+        src_caps = f"video/x-raw,format=NV21,width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
+        path_fix = []
     preview_rate_caps = f"video/x-raw,framerate={cfg.preview_fps}/1"
     preview_size_caps = (
         "video/x-raw,"
@@ -89,11 +107,12 @@ def build_preview_pipeline(
         "gst-launch-1.0",
         "-q",
         "v4l2src",
-        f"device={cam.selfpath_device}",
+        f"device={device}",
         "io-mode=mmap",
         "!",
         src_caps,
         "!",
+        *path_fix,
         "queue",
         "max-size-buffers=1",
         "leaky=downstream",
@@ -111,9 +130,6 @@ def build_preview_pipeline(
         "!",
         "jpegenc",
         f"quality={cfg.preview_jpeg_quality}",
-        "!",
-        "multipartmux",
-        f"boundary={PREVIEW_BOUNDARY}",
         "!",
         "fdsink",
         "fd=1",
@@ -152,44 +168,41 @@ class ProcessManager:
 
     def start_preview(self) -> None:
         with self._lock:
-            if self._mode == Mode.RECORD:
-                raise RuntimeError("Stop recording before starting live preview")
-            self._mode = Mode.PREVIEW
-            self._recording_session = None
-            self._recording_start = None
+            if self._mode == Mode.IDLE:
+                self._mode = Mode.PREVIEW
+                self._recording_session = None
+                self._recording_start = None
 
     def stop_preview(self) -> None:
         with self._lock:
-            if self._mode != Mode.PREVIEW:
-                return
             self._kill_matching(lambda name: self._is_preview_process(name))
-            self._mode = Mode.IDLE
-            self._recording_session = None
-            self._recording_start = None
+            if self._mode == Mode.PREVIEW:
+                self._mode = Mode.IDLE
+                self._recording_session = None
+                self._recording_start = None
 
     def stream_preview(self, cam: CameraConfig) -> Iterator[bytes]:
         key = f"preview:{cam.name}:{next(self._preview_counter)}"
-        cmd = build_preview_pipeline(cam, self._config.pipeline)
-        logger.info("Starting live preview %s: %s", cam.name, " ".join(cmd))
         with self._lock:
-            if self._mode == Mode.RECORD:
-                raise RuntimeError("Stop recording before starting live preview")
+            cmd = build_preview_pipeline(
+                cam,
+                self._config.pipeline,
+                use_selfpath=self._mode == Mode.RECORD,
+            )
+            logger.info("Starting live preview %s: %s", cam.name, " ".join(cmd))
             proc = subprocess.Popen(
                 cmd,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.DEVNULL,
                 preexec_fn=os.setsid,
             )
-            self._mode = Mode.PREVIEW
+            if self._mode == Mode.IDLE:
+                self._mode = Mode.PREVIEW
             self._processes[key] = proc
         try:
             if proc.stdout is None:
                 raise RuntimeError(f"Preview pipeline did not expose stdout for {cam.name}")
-            while True:
-                chunk = proc.stdout.read(65536)
-                if not chunk:
-                    break
-                yield chunk
+            yield from _iter_mjpeg_parts(proc.stdout)
         finally:
             if proc.stdout is not None:
                 proc.stdout.close()
@@ -200,13 +213,12 @@ class ProcessManager:
 
     def start_record(self, session_time: str | None = None) -> str:
         with self._lock:
-            self._kill_all()
+            self._kill_matching(lambda name: self._is_record_process(name))
             if session_time:
                 session = session_time
             else:
                 session = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             self._config.recording_dir.mkdir(parents=True, exist_ok=True)
-            procs: dict[str, subprocess.Popen[bytes]] = {}
             for cam in self._config.cameras:
                 output_path = self._config.recording_dir / f"session_{session}_{cam.name}.h264"
                 cmd = build_record_pipeline(cam, self._config.pipeline, output_path)
@@ -217,8 +229,7 @@ class ProcessManager:
                     stderr=subprocess.DEVNULL,
                     preexec_fn=os.setsid,
                 )
-                procs[cam.name] = proc
-            self._processes = procs
+                self._processes[f"record:{cam.name}"] = proc
             self._mode = Mode.RECORD
             self._recording_session = session
             self._recording_start = time.time()
@@ -228,8 +239,8 @@ class ProcessManager:
         with self._lock:
             if self._mode != Mode.RECORD:
                 return
-            self._kill_all()
-            self._mode = Mode.IDLE
+            self._kill_matching(lambda name: self._is_record_process(name))
+            self._mode = Mode.PREVIEW if self._has_running_preview() else Mode.IDLE
             self._recording_session = None
             self._recording_start = None
 
@@ -297,9 +308,44 @@ class ProcessManager:
         return name.startswith("preview:")
 
     @staticmethod
+    def _is_record_process(name: str) -> bool:
+        return name.startswith("record:")
+
+    @staticmethod
     def _process_camera_name(name: str) -> str:
         if name.startswith("preview:"):
             parts = name.split(":", 2)
             if len(parts) >= 2:
                 return parts[1]
+        if name.startswith("record:"):
+            parts = name.split(":", 1)
+            if len(parts) == 2:
+                return parts[1]
         return name
+
+
+def _iter_mjpeg_parts(stream: BinaryIO) -> Iterator[bytes]:
+    buffer = bytearray()
+    header = f"--{PREVIEW_BOUNDARY}\r\nContent-Type: image/jpeg\r\n".encode()
+
+    while True:
+        chunk = stream.read(65536)
+        if not chunk:
+            break
+        buffer.extend(chunk)
+
+        while True:
+            start = buffer.find(b"\xff\xd8")
+            if start < 0:
+                buffer.clear()
+                break
+            if start:
+                del buffer[:start]
+
+            end = buffer.find(b"\xff\xd9", 2)
+            if end < 0:
+                break
+
+            frame = bytes(buffer[: end + 2])
+            del buffer[: end + 2]
+            yield header + f"Content-Length: {len(frame)}\r\n\r\n".encode() + frame + b"\r\n"

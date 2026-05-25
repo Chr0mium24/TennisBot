@@ -3,99 +3,218 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
 <title>TennisBot Board Control</title>
 <style>
 *{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:#1a1a2e;color:#e0e0e0;min-height:100vh}
-.container{max-width:960px;margin:0 auto;padding:12px}
-h1{text-align:center;font-size:1.4rem;padding:8px 0;color:#00d4ff}
-.status-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;background:#16213e;border-radius:8px;margin-bottom:12px}
-.status-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
-.status-dot.idle{background:#888}
-.status-dot.preview{background:#44ff88}
-.status-dot.record{background:#ff4444;animation:pulse 0.5s infinite}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
-.status-text{font-size:1rem;font-weight:600}
-.controls{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-bottom:12px}
-button{padding:10px 16px;border:none;border-radius:6px;font-size:0.9rem;font-weight:600;cursor:pointer;transition:opacity 0.2s}
-button:hover{opacity:0.85}
-button:disabled{opacity:0.4;cursor:not-allowed}
-.btn-record{background:#ff4444;color:#fff}
-.btn-snap{background:#00d4ff;color:#1a1a2e}
-.btn-preview{background:#44ff88;color:#102015}
-.btn-stop{background:#555;color:#fff}
-.cameras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
-.cam-panel{background:#16213e;border-radius:8px;overflow:hidden}
-.cam-panel h2{text-align:center;font-size:0.85rem;padding:4px;background:#0f3460}
-.cam-panel img{width:100%;display:block;background:#000;min-height:200px;object-fit:contain}
-.recordings{background:#16213e;border-radius:8px;padding:10px;margin-bottom:12px}
-.recordings h2{font-size:1rem;margin-bottom:8px}
-.rec-item{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #0f3460}
-.rec-item:last-child{border-bottom:none}
-.rec-meta{flex:1;min-width:0}
-.rec-time{font-size:0.85rem;color:#e0e0e0}
-.rec-size{font-size:0.72rem;color:#888;margin-top:2px}
-.rec-dl{font-size:0.7rem;padding:2px 6px;border-radius:4px;background:#0f3460;color:#00d4ff;text-decoration:none;white-space:nowrap}
-.rec-dl:hover{background:#1a4a7a}
-.rec-mp4{background:#1a5a2a;color:#44ff44}
-.rec-mp4:hover{background:#2a6a3a}
-@media(max-width:600px){
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f7fb;color:#1f2937;min-height:100vh}
+.container{max-width:1180px;margin:0 auto;padding:18px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+h1{font-size:1.28rem;font-weight:700;color:#111827;letter-spacing:0}
+.status-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
+.status-dot.idle{background:#9ca3af}
+.status-dot.preview{background:#22c55e}
+.status-dot.record{background:#ef4444;animation:pulse .7s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
+.status-text{font-size:.82rem;font-weight:700;color:#374151}
+.panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.toolbar{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:14px}
+button{min-height:38px;padding:8px 14px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:.86rem;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
+button:hover{background:#f9fafb;border-color:#9ca3af}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+.btn-record{background:#dc2626;border-color:#dc2626;color:#fff}
+.btn-record:hover{background:#b91c1c;border-color:#b91c1c}
+.btn-record.is-recording{background:#991b1b;border-color:#991b1b;box-shadow:0 0 0 3px rgba(220,38,38,.16)}
+.btn-danger{background:#fff;border-color:#fecaca;color:#b91c1c}
+.btn-danger:hover{background:#fef2f2;border-color:#fca5a5}
+.btn-light{background:#f9fafb}
+.cameras{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+.cam-panel{overflow:hidden}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-bottom:1px solid #e5e7eb}
+.panel-title h2{font-size:.9rem;color:#111827;font-weight:700}
+.panel-title span{font-size:.74rem;color:#6b7280}
+.cam-view{background:#0b0f17;overflow:hidden}
+.cam-panel img{display:block;width:100%;height:auto;object-fit:contain}
+.recordings{padding:0}
+.rec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
+.rec-head h2{font-size:.95rem;color:#111827;font-weight:700}
+.batch-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;min-width:720px}
+th,td{text-align:left;padding:11px 12px;border-bottom:1px solid #eef2f7;font-size:.84rem;vertical-align:middle}
+th{font-size:.72rem;text-transform:uppercase;color:#6b7280;background:#f9fafb;font-weight:750}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:#fbfdff}
+.check-cell{width:44px}
+.rec-check{width:17px;height:17px;accent-color:#2563eb}
+.session-time{font-weight:700;color:#111827}
+.file-tags{display:flex;gap:6px;flex-wrap:wrap}
+.file-tag{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #dbe4f0;border-radius:999px;background:#f8fafc;color:#475569;font-size:.72rem;font-weight:650}
+.muted{color:#6b7280}
+.row-actions{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
+.empty{padding:22px;text-align:center;color:#6b7280;font-size:.9rem}
+.modal{position:fixed;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
+.modal.hidden{display:none}
+.dialog{width:min(420px,100%);background:#fff;border-radius:12px;border:1px solid #e5e7eb;box-shadow:0 20px 40px rgba(15,23,42,.18);padding:18px}
+.preview-dialog{width:min(980px,100%)}
+.dialog h3{font-size:1rem;color:#111827;margin-bottom:6px}
+.dialog p{font-size:.86rem;color:#6b7280;margin-bottom:16px;line-height:1.45}
+.format-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
+.format-btn{min-height:74px;text-align:left;padding:12px}
+.format-btn strong{display:block;color:#111827;margin-bottom:4px}
+.format-btn span{display:block;font-size:.76rem;color:#6b7280;font-weight:500}
+.video-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
+.video-panel{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#f9fafb}
+.video-panel h4{font-size:.82rem;font-weight:700;color:#374151;padding:9px 10px;border-bottom:1px solid #e5e7eb;background:#fff}
+.video-view{display:flex;align-items:center;justify-content:center;background:#0b0f17;overflow:auto}
+.video-panel video{display:block;width:auto;height:auto;max-width:100%;max-height:70vh;background:#0b0f17}
+.dialog-footer{display:flex;justify-content:flex-end}
+@media(max-width:760px){
+  .container{padding:12px}
+  .topbar{align-items:flex-start;flex-direction:column}
+  .toolbar{align-items:stretch;flex-direction:column}
+  .toolbar button{width:100%}
   .cameras{grid-template-columns:1fr}
-  button{padding:8px 12px;font-size:0.8rem}
+  .cam-view{min-height:205px}
+  .video-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
 <body>
 <div class="container">
-  <h1>TennisBot Board Control</h1>
-  <div class="status-bar">
-    <span class="status-dot" id="statusDot"></span>
-    <span class="status-text" id="statusText">IDLE</span>
+  <div class="topbar">
+    <h1>TennisBot Board Control</h1>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">IDLE</span>
+    </div>
   </div>
-  <div class="controls">
-    <button class="btn-record" id="btnRecord" onclick="startRecord()">Start Record</button>
-    <button class="btn-stop" id="btnStop" onclick="stopCurrent()">Stop</button>
-    <button class="btn-preview" id="btnPreview" onclick="togglePreview()">Live Preview</button>
-    <button class="btn-snap" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
+
+  <div class="toolbar panel">
+    <button class="btn-record" id="btnRecord" onclick="toggleRecord()">Start Record</button>
+    <button class="btn-primary" id="btnPreview" onclick="togglePreview()">Live Preview</button>
+    <button class="btn-light" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
   </div>
+
   <div class="cameras">
-    <div class="cam-panel">
-      <h2>Cam 1</h2>
-      <img id="cam1img" alt="Cam 1" src="">
+    <div class="cam-panel panel">
+      <div class="panel-title"><h2>Camera 1</h2><span>Preview</span></div>
+      <div class="cam-view"><img id="cam1img" alt="Camera 1" src=""></div>
     </div>
-    <div class="cam-panel">
-      <h2>Cam 2</h2>
-      <img id="cam2img" alt="Cam 2" src="">
+    <div class="cam-panel panel">
+      <div class="panel-title"><h2>Camera 2</h2><span>Preview</span></div>
+      <div class="cam-view"><img id="cam2img" alt="Camera 2" src=""></div>
     </div>
   </div>
-  <div class="recordings">
-    <h2>Recordings</h2>
-    <div id="recList"><span style="color:#888;font-size:0.85rem">Loading...</span></div>
+
+  <div class="recordings panel">
+    <div class="rec-head">
+      <h2>Recordings</h2>
+      <div class="batch-controls">
+        <button class="btn-light" id="btnSelectAll" onclick="toggleSelectAll()">Select All</button>
+        <button class="btn-primary" id="btnDownload" onclick="downloadSelected()" disabled>Download</button>
+        <button class="btn-danger" id="btnDelete" onclick="deleteSelected()" disabled>Delete</button>
+      </div>
+    </div>
+    <div id="recList" class="empty">Loading...</div>
   </div>
 </div>
+
+<div class="modal hidden" id="formatModal">
+  <div class="dialog">
+    <h3>Choose Download Format</h3>
+    <p id="formatSummary">Select the format to package into a ZIP file.</p>
+    <div class="format-grid">
+      <button class="format-btn" onclick="confirmDownload('h264')">
+        <strong>H264</strong>
+        <span>Original camera files, fastest download.</span>
+      </button>
+      <button class="format-btn" onclick="confirmDownload('mp4')">
+        <strong>MP4</strong>
+        <span>Converted for playback before packaging.</span>
+      </button>
+    </div>
+    <div class="dialog-footer">
+      <button class="btn-light" onclick="closeFormatModal()">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="previewModal">
+  <div class="dialog preview-dialog">
+    <h3 id="recordingPreviewTitle">Recording Preview</h3>
+    <p>Playback preview is available when the system is idle.</p>
+    <div class="video-grid" id="recordingVideos"></div>
+    <div class="dialog-footer">
+      <button class="btn-light" onclick="closeRecordingPreview()">Close</button>
+    </div>
+  </div>
+</div>
+
 <script>
 let currentMode = 'idle';
 let previewLive = false;
+let sessions = {};
+let visibleSessionKeys = [];
+let selectedSessions = {};
+let pendingDownloadKeys = [];
 
 function $(id) { return document.getElementById(id); }
+
+function formatBytes(bytes) {
+  if (bytes >= 1024 * 1024 * 1024) return (bytes / (1024 * 1024 * 1024)).toFixed(2) + ' GB';
+  if (bytes >= 1024 * 1024) return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  if (bytes >= 1024) return (bytes / 1024).toFixed(1) + ' KB';
+  return bytes + ' B';
+}
+
+function selectedSessionList() {
+  return Object.keys(selectedSessions).filter(function(key) { return selectedSessions[key] && sessions[key]; });
+}
+
+function filesForSessions(keys) {
+  var files = [];
+  keys.forEach(function(key) {
+    if (!sessions[key]) return;
+    sessions[key].files.forEach(function(file) { files.push(file.filename); });
+  });
+  return files;
+}
 
 function updateUI(mode) {
   currentMode = mode;
   $('statusDot').className = 'status-dot ' + mode;
   $('statusText').textContent = mode.toUpperCase();
-  $('btnRecord').disabled = mode !== 'idle';
-  $('btnStop').disabled = mode === 'idle';
-  $('btnPreview').disabled = mode === 'record';
+  $('btnRecord').textContent = mode === 'record' ? 'Stop Record' : 'Start Record';
+  $('btnRecord').className = mode === 'record' ? 'btn-record is-recording' : 'btn-record';
   $('btnSnap').disabled = mode === 'record';
-  if (mode === 'record' && previewLive) {
-    previewLive = false;
-    clearPreviewImages();
-    updatePreviewButton();
-  }
+  updatePreviewButton();
+  updateBatchButtons();
+  updateRowButtons();
 }
 
 function updatePreviewButton() {
   $('btnPreview').textContent = previewLive ? 'Stop Preview' : 'Live Preview';
+}
+
+function updateBatchButtons() {
+  var count = selectedSessionList().length;
+  $('btnDownload').disabled = count === 0;
+  $('btnDelete').disabled = count === 0 || currentMode === 'record';
+  var allSelected = visibleSessionKeys.length > 0 && visibleSessionKeys.every(function(key) { return selectedSessions[key]; });
+  $('btnSelectAll').textContent = allSelected ? 'Clear Selection' : 'Select All';
+}
+
+function updateRowButtons() {
+  Array.prototype.forEach.call(document.querySelectorAll('[data-preview-key]'), function(btn) {
+    btn.disabled = currentMode !== 'idle';
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-delete-key]'), function(btn) {
+    btn.disabled = currentMode === 'record';
+  });
 }
 
 function clearPreviewImages() {
@@ -103,22 +222,26 @@ function clearPreviewImages() {
   $('cam2img').removeAttribute('src');
 }
 
-async function refreshSnapshots() {
-  if (previewLive) {
-    await stopPreview(false);
-  }
-  var t = Date.now();
-  $('cam1img').src = '/api/snapshot/cam1?t=' + t;
-  $('cam2img').src = '/api/snapshot/cam2?t=' + t;
+function setSessionSelected(key, checked) {
+  if (checked) selectedSessions[key] = true;
+  else delete selectedSessions[key];
+  updateBatchButtons();
+}
+
+function toggleSelectAll() {
+  var allSelected = visibleSessionKeys.length > 0 && visibleSessionKeys.every(function(key) { return selectedSessions[key]; });
+  visibleSessionKeys.forEach(function(key) {
+    if (allSelected) delete selectedSessions[key];
+    else selectedSessions[key] = true;
+  });
+  fetchRecordings();
 }
 
 async function apiPost(url) {
   try {
     var res = await fetch(url, {method: 'POST'});
     var data = await res.json();
-    if (!data.ok && data.message) {
-      alert(data.message);
-    }
+    if (!data.ok && data.message) alert(data.message);
     fetchStatus();
     return data;
   } catch(e) {
@@ -127,12 +250,29 @@ async function apiPost(url) {
   }
 }
 
-async function togglePreview() {
-  if (previewLive) {
-    await stopPreview();
-  } else {
-    await startPreview();
+async function postJson(url, payload) {
+  var res = await fetch(url, {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify(payload)
+  });
+  if (!res.ok) {
+    var msg = await res.text();
+    throw new Error(msg || res.statusText);
   }
+  return res;
+}
+
+async function refreshSnapshots() {
+  if (previewLive) await stopPreview(false);
+  var t = Date.now();
+  $('cam1img').src = '/api/snapshot/cam1?t=' + t;
+  $('cam2img').src = '/api/snapshot/cam2?t=' + t;
+}
+
+async function togglePreview() {
+  if (previewLive) await stopPreview();
+  else await startPreview();
 }
 
 async function startPreview() {
@@ -150,31 +290,113 @@ async function stopPreview(loadSnapshot) {
   clearPreviewImages();
   updatePreviewButton();
   await apiPost('/api/preview/stop');
-  if (loadSnapshot !== false) {
-    await refreshSnapshots();
-  }
+  if (loadSnapshot !== false && currentMode !== 'record') await refreshSnapshots();
 }
 
 async function startRecord() {
-  if (previewLive) {
-    await stopPreview(false);
-  }
   var now = new Date();
   var pad = function(n) { return n < 10 ? '0' + n : n; };
-  var session = now.getFullYear() +
-    pad(now.getMonth() + 1) +
-    pad(now.getDate()) + '_' +
-    pad(now.getHours()) +
-    pad(now.getMinutes()) +
-    pad(now.getSeconds());
-  apiPost('/api/record/start?session=' + session);
+  var session = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '_' +
+    pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
+  var data = await apiPost('/api/record/start?session=' + session);
+  if (data.ok && !previewLive) await startPreview();
 }
-function stopCurrent() {
-  if (currentMode === 'preview' || previewLive) {
-    stopPreview();
+
+async function stopRecord() {
+  await apiPost('/api/record/stop');
+  setTimeout(fetchRecordings, 600);
+}
+
+function toggleRecord() {
+  if (currentMode === 'record') stopRecord();
+  else startRecord();
+}
+
+function downloadSelected() {
+  openFormatModal(selectedSessionList());
+}
+
+function downloadSession(key) {
+  openFormatModal([key]);
+}
+
+function openFormatModal(keys) {
+  pendingDownloadKeys = keys.filter(function(key) { return sessions[key]; });
+  if (pendingDownloadKeys.length === 0) return;
+  var fileCount = filesForSessions(pendingDownloadKeys).length;
+  $('formatSummary').textContent = 'Download ' + pendingDownloadKeys.length + ' recording item(s), ' + fileCount + ' file(s), as a ZIP file.';
+  $('formatModal').className = 'modal';
+}
+
+function closeFormatModal() {
+  pendingDownloadKeys = [];
+  $('formatModal').className = 'modal hidden';
+}
+
+function previewSession(key) {
+  if (currentMode !== 'idle') {
+    alert('Recording preview is only available when idle');
     return;
   }
-  apiPost('/api/record/stop');
+  if (!sessions[key]) return;
+  $('recordingPreviewTitle').textContent = 'Preview ' + sessions[key].label;
+  $('recordingVideos').innerHTML = sessions[key].files.map(function(file) {
+    var cam = file.filename.match(/cam\d+/);
+    var label = cam ? cam[0].toUpperCase() : file.filename;
+    return '<div class="video-panel"><h4>' + label + '</h4>' +
+      '<div class="video-view"><video controls preload="metadata" src="/api/play/' + encodeURIComponent(file.filename) + '?t=' + Date.now() + '"></video></div></div>';
+  }).join('');
+  $('previewModal').className = 'modal';
+}
+
+function closeRecordingPreview() {
+  Array.prototype.forEach.call(document.querySelectorAll('#recordingVideos video'), function(video) {
+    video.pause();
+    video.removeAttribute('src');
+    video.load();
+  });
+  $('recordingVideos').innerHTML = '';
+  $('previewModal').className = 'modal hidden';
+}
+
+function confirmDownload(format) {
+  var files = filesForSessions(pendingDownloadKeys);
+  if (files.length === 0) return;
+  var query = files.map(function(name) {
+    return 'filenames=' + encodeURIComponent(name);
+  }).join('&') + '&format=' + encodeURIComponent(format);
+  closeFormatModal();
+  window.location.href = '/api/download_zip?' + query;
+}
+
+async function deleteSession(key) {
+  if (currentMode === 'record') {
+    alert('Stop recording before deleting files');
+    return;
+  }
+  if (!sessions[key]) return;
+  if (!confirm('Delete this recording item?')) return;
+  await deleteKeys([key]);
+}
+
+async function deleteSelected() {
+  var keys = selectedSessionList();
+  if (keys.length === 0) return;
+  if (!confirm('Delete ' + keys.length + ' selected recording item(s)?')) return;
+  await deleteKeys(keys);
+}
+
+async function deleteKeys(keys) {
+  try {
+    var files = filesForSessions(keys);
+    var res = await postJson('/api/delete', {filenames: files});
+    var data = await res.json();
+    keys.forEach(function(key) { delete selectedSessions[key]; });
+    await fetchRecordings();
+    alert(data.message || 'Deleted');
+  } catch(e) {
+    alert('Delete failed: ' + e.message);
+  }
 }
 
 async function fetchStatus() {
@@ -185,39 +407,66 @@ async function fetchStatus() {
   } catch(e) {}
 }
 
+function renderRecordings() {
+  var keys = Object.keys(sessions).sort().reverse();
+  visibleSessionKeys = keys;
+  if (keys.length === 0) {
+    $('recList').className = 'empty';
+    $('recList').innerHTML = 'No recordings';
+    selectedSessions = {};
+    updateBatchButtons();
+    return;
+  }
+
+  $('recList').className = 'table-wrap';
+  $('recList').innerHTML = '<table><thead><tr>' +
+    '<th class="check-cell"></th><th>Recording Item</th><th>Files</th><th>Size</th><th style="text-align:right">Actions</th>' +
+    '</tr></thead><tbody>' + keys.map(function(key) {
+      var s = sessions[key];
+      var checked = selectedSessions[key] ? ' checked' : '';
+      var tags = s.files.map(function(file) {
+        var cam = file.filename.match(/cam\d+/);
+        return '<span class="file-tag">' + (cam ? cam[0].toUpperCase() : file.filename) + '</span>';
+      }).join('');
+      return '<tr>' +
+        '<td class="check-cell"><input class="rec-check" type="checkbox"' + checked + ' onchange="setSessionSelected(\'' + key + '\', this.checked)"></td>' +
+        '<td><div class="session-time">' + s.label + '</div><div class="muted">' + s.files.length + ' camera file(s)</div></td>' +
+        '<td><div class="file-tags">' + tags + '</div></td>' +
+        '<td>' + formatBytes(s.size) + '</td>' +
+        '<td><div class="row-actions"><button class="btn-light" data-preview-key="' + key + '" onclick="previewSession(\'' + key + '\')">Preview</button><button class="btn-light" onclick="downloadSession(\'' + key + '\')">Download</button><button class="btn-danger" data-delete-key="' + key + '" onclick="deleteSession(\'' + key + '\')">Delete</button></div></td>' +
+        '</tr>';
+    }).join('') + '</tbody></table>';
+
+  Object.keys(selectedSessions).forEach(function(key) {
+    if (!sessions[key]) delete selectedSessions[key];
+  });
+  updateBatchButtons();
+  updateRowButtons();
+}
+
 async function fetchRecordings() {
   try {
     var res = await fetch('/api/recordings');
     var data = await res.json();
-    var list = $('recList');
-    if (!data.recordings || data.recordings.length === 0) {
-      list.innerHTML = '<span style="color:#888;font-size:0.85rem">No recordings</span>';
-      return;
-    }
-    var sessions = {};
-    data.recordings.forEach(function(r) {
+    sessions = {};
+    (data.recordings || []).forEach(function(r) {
       var m = r.filename.match(/^session_(\d{8}_\d{6})_cam\d+\.h264$/);
       if (!m) return;
       var key = m[1];
-      if (!sessions[key]) sessions[key] = [];
-      sessions[key].push(r);
+      if (!sessions[key]) {
+        sessions[key] = {
+          files: [],
+          size: 0,
+          label: key.replace(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/, '$1-$2-$3 $4:$5:$6')
+        };
+      }
+      sessions[key].files.push(r);
+      sessions[key].size += r.size_bytes;
     });
-    var keys = Object.keys(sessions).sort().reverse();
-    list.innerHTML = keys.map(function(key) {
-      var recs = sessions[key];
-      var totalSize = recs.reduce(function(s,r){return s+r.size_bytes},0);
-      var sizeStr = (totalSize / (1024*1024)).toFixed(1);
-      var ts = key.replace(/(\d{4})(\d{2})(\d{2})_(\d{2})(\d{2})(\d{2})/, '$2-$3 $4:$5:$6');
-      var camLinks = recs.map(function(r) {
-        var cname = r.filename.match(/cam\d+/)[0];
-        return '<span style="white-space:nowrap">' + cname +
-          ' <a class="rec-dl" href="/api/download/' + r.filename + '">H264</a>' +
-          ' <a class="rec-dl rec-mp4" href="/api/convert/' + r.filename + '">MP4</a></span>';
-      }).join('  ');
-      return '<div class="rec-item">' +
-        '<div class="rec-meta"><div class="rec-time">' + ts + '</div><div class="rec-size">' + sizeStr + ' MB</div></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap">' + camLinks + '</div></div>';
-    }).join('');
+    Object.keys(sessions).forEach(function(key) {
+      sessions[key].files.sort(function(a, b) { return a.filename.localeCompare(b.filename); });
+    });
+    renderRecordings();
   } catch(e) {}
 }
 
