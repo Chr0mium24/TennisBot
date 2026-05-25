@@ -10,12 +10,11 @@ from zipfile import ZIP_STORED, ZipFile
 
 
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
-DATASET_DIRS = {
-    "images",
-    "labels",
-}
 EXCLUDED_PARTS = {
     "__pycache__",
+    ".venv-yolo-cu128",
+    "exports",
+    "runs",
     "splits",
 }
 EXCLUDED_SUFFIXES = {
@@ -25,11 +24,11 @@ EXCLUDED_SUFFIXES = {
 
 
 def parse_args() -> argparse.Namespace:
-    repo_root = Path(__file__).resolve().parents[1]
+    yolo_root = Path(__file__).resolve().parents[1]
     default_name = f"tennisbotcv_yolo_{datetime.now():%Y%m%d_%H%M%S}.zip"
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--yolo-root", type=Path, default=repo_root / "yolo")
-    parser.add_argument("--output", type=Path, default=repo_root / "data" / default_name)
+    parser.add_argument("--yolo-root", type=Path, default=yolo_root)
+    parser.add_argument("--output", type=Path, default=yolo_root / "exports" / default_name)
     parser.add_argument("--no-images", action="store_true", help="Only package labels and scripts.")
     parser.add_argument(
         "--camera",
@@ -52,7 +51,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def image_for_label(yolo_root: Path, camera: str, label_path: Path) -> Path | None:
-    image_dir = yolo_root / "images" / camera
+    image_dir = yolo_root / "dataset" / "images" / camera
     for suffix in IMAGE_SUFFIXES:
         candidate = image_dir / f"{label_path.stem}{suffix}"
         if candidate.exists():
@@ -67,7 +66,7 @@ def collect_limited_dataset_files(
     include_images: bool,
     allow_fewer: bool,
 ) -> set[Path]:
-    labels_dir = yolo_root / "labels" / camera
+    labels_dir = yolo_root / "dataset" / "labels" / camera
     if not labels_dir.exists():
         raise FileNotFoundError(labels_dir)
 
@@ -109,14 +108,12 @@ def should_include(
         return False
     if path.suffix in EXCLUDED_SUFFIXES:
         return False
-    if rel.parts and rel.parts[0] in DATASET_DIRS:
-        if not include_images and rel.parts[0] == "images":
+    if len(rel.parts) >= 2 and rel.parts[0] == "dataset" and rel.parts[1] in {"images", "labels"}:
+        if not include_images and rel.parts[1] == "images":
             return False
         if selected_dataset_files is not None:
             return rel in selected_dataset_files
         return True
-    if not include_images and rel.parts and rel.parts[0] == "images":
-        return False
     return True
 
 

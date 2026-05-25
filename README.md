@@ -1,42 +1,48 @@
 # TennisBotCV
 
-TennisBotCV is now focused on one practical path:
+TennisBotCV is focused on one practical path:
 
 ```text
 YOLO tennis-ball detection -> stereo pairing -> triangulation -> 3D trajectory prediction
 ```
 
-Old DA3, motion-difference/HSV, synthetic/minimal baselines, web dashboard, and demo overlays have been removed from the active code path. Historical DA3 reports remain under `reports/`.
+DA3-related models and reports have been removed. Historical run outputs and local capture data live outside the tracked source tree under ignored folders.
 
-## Core Workflow
+## Layout
 
-1. Calibrate the stereo camera pair with ChArUco.
-2. Record synchronized left/right videos.
-3. Detect tennis balls with YOLO.
-4. Pair left/right detections and triangulate 3D points.
-5. Estimate state and predict the landing trajectory.
-6. Export CSV/JSON/HTML artifacts for review.
+```text
+src/                         core Python package
+scripts/                     stereo, calibration, data, eval, and hardware CLIs
+configs/                     experiment configs
+docs/                        workflow notes
+data/raw/                    local recordings and packages, ignored by Git
+models/                      local model weights, ignored by Git
+runs/                        local pipeline/eval outputs, ignored by Git
+hardware/                    board and camera helper files
+third_party/                 external project checkouts, ignored by Git
+yolo/                        self-contained YOLO dataset and training workspace
+```
 
 ## YOLO Dataset Tools
 
-The `yolo/` folder contains the labeling, packaging, training, and brightness/contrast augmentation helpers.
+The `yolo/` folder keeps the labeling, packaging, training, and brightness/contrast augmentation workflow together.
 
 Package the first 700 labeled `cam1` samples:
 
 ```bash
-uv run python yolo/make_yolo_zip.py --camera cam1 --limit 700
+uv run python yolo/scripts/make_yolo_zip.py --camera cam1 --limit 700
 ```
 
 Generate brightness/contrast augmented data without modifying the original dataset:
 
 ```bash
-uv run python yolo/augment_brightness_contrast.py
+uv run python yolo/scripts/augment_brightness_contrast.py
 ```
 
 Train on a CUDA machine:
 
 ```bash
-./yolo/train_cu128.sh --allow-fewer
+./yolo/scripts/train_cu128.sh --allow-fewer
 ```
 
 ## Stereo Calibration
@@ -52,8 +58,8 @@ Extract paired calibration frames:
 
 ```bash
 uv run python scripts/calibration/extract_stereo_pairs.py \
-  --left-video data/recordings/session_001/left.mp4 \
-  --right-video data/recordings/session_001/right.mp4 \
+  --left-video data/raw/stereo_sessions/session_001/left.mp4 \
+  --right-video data/raw/stereo_sessions/session_001/right.mp4 \
   --output-dir data/calibration/session_001_charuco_pairs \
   --every-n 15 \
   --max-pairs 40
@@ -89,7 +95,7 @@ uv run python scripts/data/record_stereo_video.py \
   --width 1920 \
   --height 1080 \
   --duration 10 \
-  --output-dir data/recordings/session_001
+  --output-dir data/raw/stereo_sessions/session_001
 ```
 
 On the RK board, use the board-side capture script:
@@ -107,7 +113,7 @@ uv run python scripts/pipeline/run_stereo_pipeline.py \
   --config configs/experiments/stereo_video_pair.yaml
 ```
 
-Outputs are written under `logs/runs/<run_id>/`:
+Outputs are written under `runs/<run_id>/`:
 
 - `events.jsonl`
 - `metrics.csv`
@@ -119,19 +125,19 @@ For manually checked YOLO label folders, triangulate label centers and fit the c
 
 ```bash
 uv run python scripts/eval/stereo_yolo_labels_trajectory.py \
-  --left-video recordings_mp4/session_20260515_094552_cam1.mp4 \
-  --right-video recordings_mp4/session_20260515_094552_cam2.mp4 \
+  --left-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam1.mp4 \
+  --right-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam2.mp4 \
   --calibration data/calibration/current_stereo_charuco_20260525_021047_16pairs.json \
-  --left-labels yolo/labels/cam1 \
-  --right-labels yolo/labels/cam2 \
-  --output-dir logs/runs/stereo_094552_yolo_labels_trajectory
+  --left-labels yolo/dataset/labels/cam1 \
+  --right-labels yolo/dataset/labels/cam2 \
+  --output-dir runs/stereo_094552_yolo_labels_trajectory
 ```
 
 Generate an interactive HTML view:
 
 ```bash
 uv run python scripts/eval/generate_trajectory_html.py \
-  --input logs/runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main.csv \
-  --fit logs/runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
-  --output logs/runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
+  --input runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main.csv \
+  --fit runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
+  --output runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
 ```

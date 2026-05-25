@@ -4,17 +4,17 @@ from dataclasses import asdict
 from pathlib import Path
 import time
 
-from tennisbotcv_minimal.detectors import DetectorSpec, build_detector
-from tennisbotcv_minimal.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
-from tennisbotcv_minimal.predictor_3d import ProjectilePredictor3D
-from tennisbotcv_minimal.state_estimator_3d import KalmanStateEstimator3D
-from tennisbotcv_minimal.stereo_calib import StereoCalibration
-from tennisbotcv_minimal.stereo_datasets import StereoDatasetSpec, StereoVideoPairDataset, build_stereo_dataset
-from tennisbotcv_minimal.stereo_fusion import StereoDetectionFuser, StereoPairingSpec
-from tennisbotcv_minimal.stereo_geometry import reprojection_error_px, triangulate_rectified_point
-from tennisbotcv_minimal.stereo_render import StereoVideoRenderer
-from tennisbotcv_minimal.stereo_types import BallObservation3D
-from tennisbotcv_minimal.types import FrameSample
+from tennisbotcv.detectors import DetectorSpec, build_detector
+from tennisbotcv.logging_utils import append_jsonl, configure_logger, make_run_id, write_metrics_csv, write_run_meta
+from tennisbotcv.predictor_3d import ProjectilePredictor3D
+from tennisbotcv.state_estimator_3d import KalmanStateEstimator3D
+from tennisbotcv.stereo_calib import StereoCalibration
+from tennisbotcv.stereo_datasets import StereoDatasetSpec, StereoVideoPairDataset, build_stereo_dataset
+from tennisbotcv.stereo_fusion import StereoDetectionFuser, StereoPairingSpec
+from tennisbotcv.stereo_geometry import reprojection_error_px, triangulate_rectified_point
+from tennisbotcv.stereo_render import StereoVideoRenderer
+from tennisbotcv.stereo_types import BallObservation3D
+from tennisbotcv.types import FrameSample
 
 
 def run_stereo_pipeline(config: dict, repo_root: Path) -> Path:

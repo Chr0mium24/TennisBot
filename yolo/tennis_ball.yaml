@@ -1,4 +1,4 @@
-path: yolo
+path: yolo/dataset
 train:
   - images/cam1
   - images/cam2

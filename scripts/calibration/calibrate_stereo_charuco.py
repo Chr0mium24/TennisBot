@@ -16,7 +16,7 @@ SRC_ROOT = REPO_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from tennisbotcv_minimal.stereo_calib import create_stereo_calibration
+from tennisbotcv.stereo_calib import create_stereo_calibration
 
 
 def main() -> int:

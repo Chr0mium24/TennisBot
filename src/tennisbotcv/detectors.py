@@ -3,7 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Sequence
 
-from tennisbotcv_minimal.types import Detection, FrameSample
+from tennisbotcv.types import Detection, FrameSample
 
 
 class BallDetector:

@@ -39,13 +39,13 @@ class GeneratedSample:
 
 
 def parse_args() -> argparse.Namespace:
-    repo_root = Path(__file__).resolve().parents[1]
+    yolo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--yolo-root", type=Path, default=repo_root / "yolo")
+    parser.add_argument("--yolo-root", type=Path, default=yolo_root / "dataset")
     parser.add_argument(
         "--output",
         type=Path,
-        default=repo_root / "yolo_aug" / "brightness_contrast_first700",
+        default=yolo_root / "runs" / "brightness_contrast_first700",
         help="Output YOLO dataset root. The source dataset is not modified.",
     )
     parser.add_argument("--camera", default="cam1", choices=("cam1", "cam2"))

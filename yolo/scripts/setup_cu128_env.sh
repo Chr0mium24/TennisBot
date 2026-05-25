@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-VENV="${ROOT}/.venv-yolo-cu128"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+YOLO_ROOT="${ROOT}/yolo"
+VENV="${YOLO_ROOT}/.venv-yolo-cu128"
 
 cd "${ROOT}"
 
@@ -32,4 +33,4 @@ PY
 
 echo
 echo "Run training with:"
-echo "  .venv-yolo-cu128/bin/python yolo/train_yolo26n_cam1_700.py --allow-fewer"
+echo "  yolo/.venv-yolo-cu128/bin/python yolo/scripts/train_yolo26n_cam1_700.py --allow-fewer"

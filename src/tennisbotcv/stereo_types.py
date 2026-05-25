@@ -4,7 +4,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
-from tennisbotcv_minimal.types import Detection
+from tennisbotcv.types import Detection
 
 
 @dataclass

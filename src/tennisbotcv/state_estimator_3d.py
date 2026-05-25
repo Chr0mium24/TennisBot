@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from tennisbotcv_minimal.stereo_types import BallObservation3D, BallState3D
+from tennisbotcv.stereo_types import BallObservation3D, BallState3D
 
 
 class KalmanStateEstimator3D:

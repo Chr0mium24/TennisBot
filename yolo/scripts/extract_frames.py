@@ -14,30 +14,31 @@ IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png"}
 
 
 def parse_args() -> argparse.Namespace:
-    repo_root = Path(__file__).resolve().parents[1]
+    yolo_root = Path(__file__).resolve().parents[1]
+    repo_root = yolo_root.parent
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--input",
         type=Path,
-        default=repo_root / "recordings_mp4",
+        default=repo_root / "data" / "raw" / "stereo_sessions" / "mp4",
         help="Directory containing mp4 files named with _cam1/_cam2.",
     )
     parser.add_argument(
         "--output",
         type=Path,
-        default=repo_root / "yolo" / "images",
+        default=yolo_root / "dataset" / "images",
         help="Output image root. Camera subdirectories are created below it.",
     )
     parser.add_argument(
         "--labels",
         type=Path,
-        default=repo_root / "yolo" / "labels",
+        default=yolo_root / "dataset" / "labels",
         help="YOLO label root. Camera subdirectories are created below it.",
     )
     parser.add_argument(
         "--manifest",
         type=Path,
-        default=repo_root / "yolo" / "frame_manifest.csv",
+        default=yolo_root / "dataset" / "frame_manifest.csv",
         help="CSV manifest mapping output images back to source videos.",
     )
     parser.add_argument(

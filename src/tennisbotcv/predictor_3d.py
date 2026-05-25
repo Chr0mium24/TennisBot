@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 
-from tennisbotcv_minimal.stereo_types import BallState3D, Prediction3D
+from tennisbotcv.stereo_types import BallState3D, Prediction3D
 
 
 class ProjectilePredictor3D:

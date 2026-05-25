@@ -5,7 +5,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from tennisbotcv_minimal.stereo_types import BallState3D, Prediction3D, StereoDetectionMatch, StereoFrameSample
+from tennisbotcv.stereo_types import BallState3D, Prediction3D, StereoDetectionMatch, StereoFrameSample
 
 
 class StereoVideoRenderer:

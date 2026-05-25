@@ -13,9 +13,9 @@ IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 
 
 def parse_args() -> argparse.Namespace:
-    repo_root = Path(__file__).resolve().parents[1]
+    yolo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--yolo-root", type=Path, default=repo_root / "yolo")
+    parser.add_argument("--yolo-root", type=Path, default=yolo_root / "dataset")
     parser.add_argument("--camera", default="cam1", choices=("cam1", "cam2"))
     parser.add_argument("--limit", type=int, default=700)
     parser.add_argument("--val-ratio", type=float, default=0.1)
@@ -28,7 +28,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="0")
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--patience", type=int, default=30)
-    parser.add_argument("--project", type=Path, default=repo_root / "logs" / "runs" / "yolo")
+    parser.add_argument("--project", type=Path, default=yolo_root / "runs" / "training")
     parser.add_argument("--name", default="yolo26n_cam1_first700")
     parser.add_argument("--split-name", default="cam1_first700")
     parser.add_argument("--seed", type=int, default=42)

@@ -5,7 +5,7 @@ from pathlib import Path
 
 import cv2
 
-from tennisbotcv_minimal.stereo_types import StereoFrameSample
+from tennisbotcv.stereo_types import StereoFrameSample
 
 
 @dataclass

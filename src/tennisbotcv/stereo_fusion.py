@@ -3,9 +3,9 @@ from __future__ import annotations
 from dataclasses import dataclass
 import math
 
-from tennisbotcv_minimal.stereo_geometry import disparity_px, epipolar_error_rectified
-from tennisbotcv_minimal.stereo_types import StereoDetectionMatch
-from tennisbotcv_minimal.types import Detection
+from tennisbotcv.stereo_geometry import disparity_px, epipolar_error_rectified
+from tennisbotcv.stereo_types import StereoDetectionMatch
+from tennisbotcv.types import Detection
 
 
 @dataclass

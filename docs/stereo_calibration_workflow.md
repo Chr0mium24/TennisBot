@@ -59,8 +59,8 @@ Practical target: 20 to 40 good paired views.
 
 ```bash
 uv run python scripts/calibration/extract_stereo_pairs.py \
-  --left-video data/recordings/session_001/left.mp4 \
-  --right-video data/recordings/session_001/right.mp4 \
+  --left-video data/raw/stereo_sessions/session_001/left.mp4 \
+  --right-video data/raw/stereo_sessions/session_001/right.mp4 \
   --output-dir data/calibration/session_001_charuco_pairs \
   --every-n 15 \
   --max-pairs 40

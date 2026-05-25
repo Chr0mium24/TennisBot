@@ -3,8 +3,8 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from tennisbotcv_minimal.config import load_simple_yaml
-from tennisbotcv_minimal.stereo_pipeline import run_stereo_pipeline
+from tennisbotcv.config import load_simple_yaml
+from tennisbotcv.stereo_pipeline import run_stereo_pipeline
 
 
 def main() -> int:

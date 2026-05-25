@@ -13,7 +13,7 @@ def make_run_id(experiment_name: str) -> str:
 
 
 def configure_logger(log_path: Path) -> logging.Logger:
-    logger = logging.getLogger("tennisbotcv_minimal")
+    logger = logging.getLogger("tennisbotcv")
     logger.handlers.clear()
     logger.setLevel(logging.INFO)
 
