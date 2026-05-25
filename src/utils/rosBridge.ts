@@ -1,7 +1,14 @@
 import { Ros, Topic } from 'roslib';
 import type { GazeboPose } from '../types.js';
 
-const BRIDGE_URL = 'ws://localhost:9090';
+const DEFAULT_BRIDGE_URL =
+  typeof window === 'undefined'
+    ? 'ws://localhost:9090'
+    : `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.hostname}:9090`;
+const BRIDGE_URL = import.meta.env.VITE_ROSBRIDGE_URL ?? DEFAULT_BRIDGE_URL;
+const ROBOT_POSE_TOPIC = import.meta.env.VITE_ROBOT_POSE_TOPIC ?? '/omni3_pose';
+const LEGACY_ROBOT_POSE_TOPIC = '/robot_pose';
+const TARGET_POSE_TOPIC = import.meta.env.VITE_TARGET_POSE_TOPIC ?? '/omni3_api/target';
 const RECONNECT_MS = 1000;
 
 let ros: Ros | null = null;
@@ -10,6 +17,10 @@ let _url = BRIDGE_URL;
 interface SubEntry {
   topic: Topic;
   cb: (msg: unknown) => void;
+}
+
+export interface RosSubscription {
+  unsubscribe: () => void;
 }
 
 const _subs: SubEntry[] = [];
@@ -43,7 +54,7 @@ export function connect(url: string = BRIDGE_URL): Ros {
   return ros;
 }
 
-export function subscribe(name: string, type: string, cb: (msg: unknown) => void): Topic {
+export function subscribe(name: string, type: string, cb: (msg: unknown) => void): RosSubscription {
   const r = connect();
   const topic = new Topic({
     ros: r,
@@ -52,8 +63,15 @@ export function subscribe(name: string, type: string, cb: (msg: unknown) => void
     throttle_rate: 50,
   });
   topic.subscribe(cb as (msg: unknown) => void);
-  _subs.push({ topic, cb });
-  return topic;
+  const entry = { topic, cb };
+  _subs.push(entry);
+  return {
+    unsubscribe: () => {
+      topic.unsubscribe();
+      const index = _subs.indexOf(entry);
+      if (index !== -1) _subs.splice(index, 1);
+    },
+  };
 }
 
 export function publish(name: string, type: string, msg: Record<string, unknown>): void {
@@ -75,26 +93,66 @@ export function disconnect(): void {
   }
 }
 
-export function subscribeRobotPose(cb: (pose: GazeboPose) => void): Topic {
-  return subscribe('/robot_pose', 'geometry_msgs/PoseStamped', (msg: unknown) => {
-    const m = msg as { pose: { position: { x: number; y: number; z: number }; orientation: { w?: number; x?: number; y?: number; z?: number } } };
-    cb({
-      x: m.pose.position.x,
-      y: m.pose.position.y,
-      z: m.pose.position.z,
-      yaw: yawFromQuat(m.pose.orientation),
+export function subscribeRobotPose(cb: (pose: GazeboPose) => void): RosSubscription {
+  const topics = unique([ROBOT_POSE_TOPIC, LEGACY_ROBOT_POSE_TOPIC]);
+  let primarySeenAt = Number.NEGATIVE_INFINITY;
+
+  const subs = topics.map((topicName, index) => {
+    return subscribe(topicName, 'geometry_msgs/PoseStamped', (msg: unknown) => {
+      const pose = parsePoseStamped(msg);
+      if (!pose) return;
+
+      if (index === 0) {
+        primarySeenAt = performance.now();
+        cb(pose);
+        return;
+      }
+
+      if (performance.now() - primarySeenAt > RECONNECT_MS) {
+        cb(pose);
+      }
     });
   });
+
+  return {
+    unsubscribe: () => {
+      subs.forEach((sub) => sub.unsubscribe());
+    },
+  };
 }
 
 export function publishTargetPose(gazebo: { x: number; y: number }, t: number): void {
-  publish('/target_pose', 'geometry_msgs/PoseStamped', {
+  publish(TARGET_POSE_TOPIC, 'geometry_msgs/PoseStamped', {
     header: { frame_id: 'world' },
     pose: {
       position: { x: gazebo.x, y: gazebo.y, z: t },
       orientation: { x: 0, y: 0, z: 0, w: 1 },
     },
   });
+}
+
+function parsePoseStamped(msg: unknown): GazeboPose | null {
+  const m = msg as {
+    pose?: {
+      position?: { x?: number; y?: number; z?: number };
+      orientation?: { w?: number; x?: number; y?: number; z?: number };
+    };
+  };
+  const x = Number(m.pose?.position?.x);
+  const y = Number(m.pose?.position?.y);
+  const z = Number(m.pose?.position?.z ?? 0);
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z)) return null;
+
+  return {
+    x,
+    y,
+    z,
+    yaw: yawFromQuat(m.pose?.orientation),
+  };
+}
+
+function unique(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean)));
 }
 
 function yawFromQuat(q: { w?: number; x?: number; y?: number; z?: number } = {}): number {
