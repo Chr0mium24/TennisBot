@@ -8,6 +8,7 @@ from pydantic import BaseModel
 
 class Mode(str, Enum):
     IDLE = "idle"
+    PREVIEW = "preview"
     RECORD = "record"
 
 

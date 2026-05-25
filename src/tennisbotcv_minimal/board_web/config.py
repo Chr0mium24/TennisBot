@@ -20,6 +20,10 @@ class PipelineConfig:
     record_gop: int = 30
 
     snapshot_jpeg_quality: int = 85
+    preview_width: int = 320
+    preview_height: int = 360
+    preview_fps: int = 2
+    preview_jpeg_quality: int = 35
 
 
 @dataclass(frozen=True)

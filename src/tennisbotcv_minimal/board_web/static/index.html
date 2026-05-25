@@ -12,6 +12,7 @@ h1{text-align:center;font-size:1.4rem;padding:8px 0;color:#00d4ff}
 .status-bar{display:flex;align-items:center;justify-content:center;gap:12px;padding:8px;background:#16213e;border-radius:8px;margin-bottom:12px}
 .status-dot{width:12px;height:12px;border-radius:50%;display:inline-block}
 .status-dot.idle{background:#888}
+.status-dot.preview{background:#44ff88}
 .status-dot.record{background:#ff4444;animation:pulse 0.5s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
 .status-text{font-size:1rem;font-weight:600}
@@ -21,6 +22,7 @@ button:hover{opacity:0.85}
 button:disabled{opacity:0.4;cursor:not-allowed}
 .btn-record{background:#ff4444;color:#fff}
 .btn-snap{background:#00d4ff;color:#1a1a2e}
+.btn-preview{background:#44ff88;color:#102015}
 .btn-stop{background:#555;color:#fff}
 .cameras{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 .cam-panel{background:#16213e;border-radius:8px;overflow:hidden}
@@ -53,6 +55,7 @@ button:disabled{opacity:0.4;cursor:not-allowed}
   <div class="controls">
     <button class="btn-record" id="btnRecord" onclick="startRecord()">Start Record</button>
     <button class="btn-stop" id="btnStop" onclick="stopCurrent()">Stop</button>
+    <button class="btn-preview" id="btnPreview" onclick="togglePreview()">Live Preview</button>
     <button class="btn-snap" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
   </div>
   <div class="cameras">
@@ -72,6 +75,7 @@ button:disabled{opacity:0.4;cursor:not-allowed}
 </div>
 <script>
 let currentMode = 'idle';
+let previewLive = false;
 
 function $(id) { return document.getElementById(id); }
 
@@ -79,11 +83,30 @@ function updateUI(mode) {
   currentMode = mode;
   $('statusDot').className = 'status-dot ' + mode;
   $('statusText').textContent = mode.toUpperCase();
-  $('btnRecord').disabled = mode === 'record';
+  $('btnRecord').disabled = mode !== 'idle';
   $('btnStop').disabled = mode === 'idle';
+  $('btnPreview').disabled = mode === 'record';
+  $('btnSnap').disabled = mode === 'record';
+  if (mode === 'record' && previewLive) {
+    previewLive = false;
+    clearPreviewImages();
+    updatePreviewButton();
+  }
 }
 
-function refreshSnapshots() {
+function updatePreviewButton() {
+  $('btnPreview').textContent = previewLive ? 'Stop Preview' : 'Live Preview';
+}
+
+function clearPreviewImages() {
+  $('cam1img').removeAttribute('src');
+  $('cam2img').removeAttribute('src');
+}
+
+async function refreshSnapshots() {
+  if (previewLive) {
+    await stopPreview(false);
+  }
   var t = Date.now();
   $('cam1img').src = '/api/snapshot/cam1?t=' + t;
   $('cam2img').src = '/api/snapshot/cam2?t=' + t;
@@ -97,12 +120,45 @@ async function apiPost(url) {
       alert(data.message);
     }
     fetchStatus();
+    return data;
   } catch(e) {
     alert('Error: ' + e.message);
+    return {ok: false, message: e.message};
   }
 }
 
-function startRecord() {
+async function togglePreview() {
+  if (previewLive) {
+    await stopPreview();
+  } else {
+    await startPreview();
+  }
+}
+
+async function startPreview() {
+  var data = await apiPost('/api/preview/start');
+  if (!data.ok) return;
+  previewLive = true;
+  updatePreviewButton();
+  var t = Date.now();
+  $('cam1img').src = '/api/preview/cam1/stream?t=' + t;
+  $('cam2img').src = '/api/preview/cam2/stream?t=' + t;
+}
+
+async function stopPreview(loadSnapshot) {
+  previewLive = false;
+  clearPreviewImages();
+  updatePreviewButton();
+  await apiPost('/api/preview/stop');
+  if (loadSnapshot !== false) {
+    await refreshSnapshots();
+  }
+}
+
+async function startRecord() {
+  if (previewLive) {
+    await stopPreview(false);
+  }
   var now = new Date();
   var pad = function(n) { return n < 10 ? '0' + n : n; };
   var session = now.getFullYear() +
@@ -113,7 +169,13 @@ function startRecord() {
     pad(now.getSeconds());
   apiPost('/api/record/start?session=' + session);
 }
-function stopCurrent() { apiPost('/api/record/stop'); }
+function stopCurrent() {
+  if (currentMode === 'preview' || previewLive) {
+    stopPreview();
+    return;
+  }
+  apiPost('/api/record/stop');
+}
 
 async function fetchStatus() {
   try {

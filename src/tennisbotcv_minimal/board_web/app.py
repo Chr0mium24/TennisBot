@@ -18,7 +18,7 @@ from tennisbotcv_minimal.board_web.models import (
     RecordingInfo,
     StatusResponse,
 )
-from tennisbotcv_minimal.board_web.pipeline import ProcessManager
+from tennisbotcv_minimal.board_web.pipeline import PREVIEW_BOUNDARY, ProcessManager
 
 logger = logging.getLogger(__name__)
 
@@ -60,6 +60,26 @@ async def get_status() -> StatusResponse:
     )
 
 
+@app.post("/api/preview/start", response_model=CommandResponse)
+async def preview_start() -> CommandResponse:
+    try:
+        manager.start_preview()
+        return CommandResponse(ok=True, message="Preview started")
+    except Exception as exc:
+        logger.exception("Failed to start preview")
+        return CommandResponse(ok=False, message=str(exc))
+
+
+@app.post("/api/preview/stop", response_model=CommandResponse)
+async def preview_stop() -> CommandResponse:
+    try:
+        manager.stop_preview()
+        return CommandResponse(ok=True, message="Preview stopped")
+    except Exception as exc:
+        logger.exception("Failed to stop preview")
+        return CommandResponse(ok=False, message=str(exc))
+
+
 @app.post("/api/record/start", response_model=CommandResponse)
 async def record_start(session: str | None = None) -> CommandResponse:
     try:
@@ -80,15 +100,28 @@ async def record_stop() -> CommandResponse:
         return CommandResponse(ok=False, message=str(exc))
 
 
+@app.get("/api/preview/{cam_name}/stream")
+async def preview_stream(cam_name: str) -> StreamingResponse:
+    cam = _camera_by_name(cam_name)
+    if manager.mode == Mode.RECORD:
+        raise HTTPException(status_code=409, detail="Stop recording before starting live preview")
+    try:
+        return StreamingResponse(
+            manager.stream_preview(cam),
+            media_type=f"multipart/x-mixed-replace; boundary={PREVIEW_BOUNDARY}",
+            headers={
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
 @app.get("/api/snapshot/{cam_name}")
 async def snapshot(cam_name: str) -> FileResponse:
-    cam = None
-    for c in BOARD_CONFIG.cameras:
-        if c.name == cam_name:
-            cam = c
-            break
-    if cam is None:
-        raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
+    cam = _camera_by_name(cam_name)
     try:
         path = manager.capture_snapshot(cam)
         return FileResponse(path, media_type="image/jpeg", filename=f"snapshot_{cam_name}.jpg")
@@ -144,6 +177,13 @@ def _serve_raw(filename: str) -> FileResponse:
         media_type="application/octet-stream",
         filename=filename,
     )
+
+
+def _camera_by_name(cam_name: str):
+    for cam in BOARD_CONFIG.cameras:
+        if cam.name == cam_name:
+            return cam
+    raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
 
 
 def _stream_ffmpeg_convert(src: Path) -> AsyncGenerator[bytes, None]:

@@ -6,9 +6,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from config import BOARD_CONFIG
 from models import CommandResponse, Mode, RecordingsResponse, RecordingInfo, StatusResponse
-from pipeline import ProcessManager
+from pipeline import PREVIEW_BOUNDARY, ProcessManager
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -71,11 +71,30 @@ async def preview_stop():
         return CommandResponse(ok=False, message=str(exc))
 
 
-@app.post("/api/record/start", response_model=CommandResponse)
-async def record_start():
+@app.get("/api/preview/{cam_name}/stream")
+async def preview_stream(cam_name: str):
+    cam = _camera_by_name(cam_name)
+    if manager.mode == Mode.RECORD:
+        raise HTTPException(status_code=409, detail="Stop recording before starting live preview")
     try:
-        session = manager.start_record()
-        return CommandResponse(ok=True, message=f"Recording started: {session}")
+        return StreamingResponse(
+            manager.stream_preview(cam),
+            media_type=f"multipart/x-mixed-replace; boundary={PREVIEW_BOUNDARY}",
+            headers={
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/record/start", response_model=CommandResponse)
+async def record_start(session: str | None = None):
+    try:
+        result = manager.start_record(session_time=session)
+        return CommandResponse(ok=True, message=f"Recording started: {result}")
     except Exception as exc:
         logging.exception("Failed to start recording")
         return CommandResponse(ok=False, message=str(exc))
@@ -93,13 +112,7 @@ async def record_stop():
 
 @app.get("/api/snapshot/{cam_name}")
 async def snapshot(cam_name: str):
-    cam = None
-    for c in BOARD_CONFIG.cameras:
-        if c.name == cam_name:
-            cam = c
-            break
-    if cam is None:
-        raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
+    cam = _camera_by_name(cam_name)
     try:
         path = manager.capture_snapshot(cam)
         return FileResponse(path, media_type="image/jpeg", filename=f"snapshot_{cam_name}.jpg")
@@ -133,6 +146,13 @@ async def download(filename: str):
     return FileResponse(
         path=str(real_path), media_type="application/octet-stream", filename=filename,
     )
+
+
+def _camera_by_name(cam_name: str):
+    for cam in BOARD_CONFIG.cameras:
+        if cam.name == cam_name:
+            return cam
+    raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
 
 
 if __name__ == "__main__":
