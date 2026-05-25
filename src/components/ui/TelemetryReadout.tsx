@@ -1,5 +1,5 @@
 import { Crosshair, MapPin } from 'lucide-react';
-import type { TelemetryData, PlainVector } from '../../types';
+import type { CatchAttempt, TelemetryData, PlainVector } from '../../types';
 
 interface TelemetryReadoutProps {
   telemetry: TelemetryData | null;
@@ -25,6 +25,12 @@ export function TelemetryReadout({ telemetry }: TelemetryReadoutProps) {
         <dd className="text-right text-stone-900">{formatSpeed(telemetry?.car?.speed)}</dd>
         <dt className="text-stone-500">回击次数</dt>
         <dd className="text-right text-stone-900">{telemetry?.caughtCount ?? '--'}</dd>
+        <dt className="text-stone-500">本次接球</dt>
+        <dd className={`text-right font-semibold ${getCatchStatusClass(telemetry?.catchAttempt ?? null)}`}>
+          {formatCatchStatus(telemetry?.catchAttempt ?? null)}
+        </dd>
+        <dt className="text-stone-500">提前到达</dt>
+        <dd className="text-right text-stone-900">{formatLeadTime(telemetry?.catchAttempt ?? null)}</dd>
       </dl>
       <div className="mt-4 flex items-center justify-between rounded-md bg-emerald-50 px-3 py-2 text-sm text-emerald-900">
         <span className="inline-flex items-center gap-2">
@@ -47,8 +53,32 @@ function formatSpeed(speed: number | undefined): string {
   return `${speed.toFixed(2)} m/s`;
 }
 
+function formatCatchStatus(catchAttempt: CatchAttempt | null): string {
+  if (!catchAttempt) return '--';
+  if (catchAttempt.status === 'caught') return '接到';
+  if (catchAttempt.status === 'missed') return '未接到';
+  return catchAttempt.arrivedAt === null ? '接球中' : '已到位';
+}
+
+function getCatchStatusClass(catchAttempt: CatchAttempt | null): string {
+  if (!catchAttempt) return 'text-stone-900';
+  if (catchAttempt.status === 'caught') return 'text-emerald-700';
+  if (catchAttempt.status === 'missed') return 'text-rose-700';
+  return catchAttempt.arrivedAt === null ? 'text-stone-900' : 'text-sky-700';
+}
+
+function formatLeadTime(catchAttempt: CatchAttempt | null): string {
+  if (!catchAttempt) return '--';
+  if (typeof catchAttempt.leadTime === 'number') return `${catchAttempt.leadTime.toFixed(2)} s`;
+  if (catchAttempt.status === 'missed') return '未到位';
+  if (catchAttempt.arrivedAt !== null) return '等待球到达';
+  return '--';
+}
+
 function getStatus(telemetry: TelemetryData | null): string {
   if (!telemetry) return '等待观测';
+  if (telemetry.catchAttempt.status === 'caught') return '本次已接到';
+  if (telemetry.catchAttempt.status === 'missed') return '本次未接到';
   if (telemetry.phase === 'return') return '已接球，弹回中';
   if (telemetry.landed) return telemetry.autoMode ? '等待下一次随机发球' : '已到达落点';
   return telemetry.autoMode ? '自动接球中' : '提前移动中';

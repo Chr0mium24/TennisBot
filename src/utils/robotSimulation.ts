@@ -11,7 +11,7 @@ import {
 import { getRobotStart } from './tracking.js';
 import type { LaunchParams, ProjectileState, SimState } from '../types.js';
 
-const CATCH_RADIUS = 0.85;
+export const CATCH_RADIUS = 0.85;
 
 export function createRunState(params: LaunchParams, phaseStartedAt: number): SimState {
   const robot = getRobotStart();
@@ -33,6 +33,13 @@ export function createRunState(params: LaunchParams, phaseStartedAt: number): Si
     lastEstimateAt: null,
     observedVelocity: null,
     predictedLanding: predictLandingFromState(ballStart, ballVelocity),
+    catchAttempt: {
+      status: 'tracking',
+      arrivedAt: null,
+      ballEventAt: null,
+      leadTime: null,
+      distance: null,
+    },
     lastTelemetryAt: 0,
     done: false,
     nextAutoAt: Number.POSITIVE_INFINITY,

@@ -75,10 +75,21 @@ export interface SimState {
   lastEstimateAt: number | null;
   observedVelocity: THREE.Vector3 | null;
   predictedLanding: THREE.Vector3;
+  catchAttempt: CatchAttempt;
   lastTelemetryAt: number;
   done: boolean;
   nextAutoAt: number;
   autoRequested: boolean;
+}
+
+export type CatchAttemptStatus = 'tracking' | 'caught' | 'missed';
+
+export interface CatchAttempt {
+  status: CatchAttemptStatus;
+  arrivedAt: number | null;
+  ballEventAt: number | null;
+  leadTime: number | null;
+  distance: number | null;
 }
 
 export interface GazeboPose {
@@ -106,6 +117,7 @@ export interface TelemetryData {
   autoMode: boolean;
   landed: boolean;
   caughtCount: number;
+  catchAttempt: CatchAttempt;
   ball: PlainVector | null;
   estimate: PlainVector | null;
   predicted: PlainVector | null;

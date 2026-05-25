@@ -7,6 +7,7 @@ import {
 } from '../../utils/physics.js';
 import { createRandomServe } from '../../utils/randomServe.js';
 import {
+  CATCH_RADIUS,
   createRunState,
   getPredictedLanding,
   shouldReturnBall,
@@ -154,6 +155,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     const remainingTime = Math.max(0.05, sim.flightDuration - phaseTime);
 
     sim.robotSpeed = 0;
+    markRobotArrival(sim, predicted, phaseTime);
 
     if (trackingEnabled && predicted && gzPose) {
       const gzTarget = threeToGazebo({ x: predicted.x, z: predicted.z });
@@ -168,9 +170,13 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     }
 
     if (shouldReturnBall(sim, state)) {
+      markCatchResult(sim, 'caught', phaseTime, horizontalDistance(state.position, sim.robotPosition));
       startReturn(sim, state, clock.elapsedTime);
       syncTrajectory(trajectoryRef.current, sim);
     } else if (state.landed && !sim.done) {
+      if (sim.phase === 'serve') {
+        markCatchResult(sim, 'missed', phaseTime, horizontalDistance(state.position, sim.robotPosition));
+      }
       sim.done = true;
       sim.nextAutoAt = clock.elapsedTime + AUTO_DELAY;
     }
@@ -276,6 +282,46 @@ function updateRay(
   line.geometry = new THREE.BufferGeometry().setFromPoints([origin, target]);
 }
 
+function markRobotArrival(sim: SimState, predicted: THREE.Vector3, phaseTime: number): void {
+  if (sim.phase !== 'serve' || sim.catchAttempt.arrivedAt !== null) return;
+
+  const distance = horizontalDistance(predicted, sim.robotPosition);
+  if (distance <= CATCH_RADIUS) {
+    sim.catchAttempt.arrivedAt = phaseTime;
+    sim.catchAttempt.distance = Number(distance.toFixed(2));
+  }
+}
+
+function markCatchResult(
+  sim: SimState,
+  status: 'caught' | 'missed',
+  phaseTime: number,
+  distance: number,
+): void {
+  if (sim.catchAttempt.status !== 'tracking') return;
+
+  if (sim.catchAttempt.arrivedAt === null && status === 'caught') {
+    sim.catchAttempt.arrivedAt = phaseTime;
+  }
+
+  const leadTime =
+    sim.catchAttempt.arrivedAt === null
+      ? null
+      : Math.max(0, phaseTime - sim.catchAttempt.arrivedAt);
+
+  sim.catchAttempt = {
+    status,
+    arrivedAt: sim.catchAttempt.arrivedAt,
+    ballEventAt: phaseTime,
+    leadTime: leadTime === null ? null : Number(leadTime.toFixed(2)),
+    distance: Number(distance.toFixed(2)),
+  };
+}
+
+function horizontalDistance(a: THREE.Vector3, b: THREE.Vector3): number {
+  return Math.hypot(a.x - b.x, a.z - b.z);
+}
+
 function createTelemetry(
   sim: SimState,
   state: { position: THREE.Vector3; velocity: THREE.Vector3; landed: boolean },
@@ -291,6 +337,7 @@ function createTelemetry(
     autoMode,
     landed: state.landed,
     caughtCount: sim.caughtCount,
+    catchAttempt: { ...sim.catchAttempt },
     ball: vectorToPlain(state.position),
     estimate: vectorToPlain(estimate),
     predicted: vectorToPlain(predicted),
