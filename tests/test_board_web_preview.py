@@ -1,9 +1,9 @@
 from pathlib import Path
 from io import BytesIO
 
-from tennisbotcv.board_web.config import BoardConfig, CameraConfig, PipelineConfig
-from tennisbotcv.board_web.models import Mode
-from tennisbotcv.board_web.pipeline import (
+from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
+from boardweb.models import Mode
+from boardweb.pipeline import (
     PREVIEW_BOUNDARY,
     ProcessManager,
     build_preview_pipeline,

@@ -13,8 +13,8 @@ from pathlib import Path
 from typing import BinaryIO
 
 try:
-    from tennisbotcv.board_web.config import BoardConfig, CameraConfig, PipelineConfig
-    from tennisbotcv.board_web.models import CameraStatus, Mode
+    from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
+    from boardweb.models import CameraStatus, Mode
 except ModuleNotFoundError:
     from config import BoardConfig, CameraConfig, PipelineConfig
     from models import CameraStatus, Mode

@@ -106,7 +106,7 @@ bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 
 ## Board Web Control
 
-The RK board web control service has been restored under `src/tennisbotcv/board_web/`.
+The RK board web control service has been restored under `src/boardweb/`.
 It provides low-bandwidth live preview, start/stop recording, snapshots, recording
 download, MP4 conversion, and batch ZIP download. The board-side service helper is:
 

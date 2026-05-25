@@ -14,8 +14,8 @@ from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from tennisbotcv.board_web.config import BOARD_CONFIG
-from tennisbotcv.board_web.models import (
+from boardweb.config import BOARD_CONFIG
+from boardweb.models import (
     CommandResponse,
     FileBatchRequest,
     Mode,
@@ -23,7 +23,7 @@ from tennisbotcv.board_web.models import (
     RecordingInfo,
     StatusResponse,
 )
-from tennisbotcv.board_web.pipeline import PREVIEW_BOUNDARY, ProcessManager
+from boardweb.pipeline import PREVIEW_BOUNDARY, ProcessManager
 
 logger = logging.getLogger(__name__)
 
@@ -346,7 +346,7 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     uvicorn.run(
-        "tennisbotcv.board_web.app:app",
+        "boardweb.app:app",
         host=BOARD_CONFIG.host,
         port=BOARD_CONFIG.port,
         log_level="info",
