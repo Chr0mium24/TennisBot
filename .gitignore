@@ -3,6 +3,9 @@ bags/
 __pycache__/
 *.pyc
 .codex
+data/*.zip
+data/calibration/
+ref/
 references/TennisProject/
 *.mp4
 *.pt
@@ -24,6 +27,10 @@ scripts/hardware/test_camera_views.py
 *.egg-info/
 recordings/
 recordings_mp4/
+yolo_aug/
+yolo/images/
+yolo/frame_manifest.csv
+yolo/splits/
 models/da3/
 data/samples/record/
 data/test_court_frames/results/
