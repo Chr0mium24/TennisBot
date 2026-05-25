@@ -9,7 +9,7 @@ export function CameraRigReadout() {
           <div key={mount.id} className="grid grid-cols-[54px_1fr] gap-3">
             <dt className="text-stone-500">{mount.label}</dt>
             <dd className="text-right text-stone-900">
-              [{mount.position.map((value) => value.toFixed(2)).join(', ')}] / {mount.fov}°
+              [{mount.position.map((value: number) => value.toFixed(2)).join(', ')}] / {mount.fov}°
             </dd>
           </div>
         ))}

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
+import type { PlainVector } from '../types.js';
 
-export function vectorToPlain(vector) {
+export function vectorToPlain(vector: THREE.Vector3 | null | undefined): PlainVector | null {
   if (!vector) return null;
   return {
     x: Number(vector.x.toFixed(2)),
@@ -9,6 +10,6 @@ export function vectorToPlain(vector) {
   };
 }
 
-export function plainToVector(value) {
+export function plainToVector(value: PlainVector): THREE.Vector3 {
   return new THREE.Vector3(value.x, value.y, value.z);
 }

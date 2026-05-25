@@ -1,7 +1,21 @@
 import { useState } from 'react';
-import { Pause, Play, SlidersHorizontal, Activity } from 'lucide-react';
+import { Pause, Play, RotateCcw, SlidersHorizontal, Activity } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
 import { Field } from './Field.jsx';
+import type { LaunchParams, TelemetryData } from '../../types';
+import type { ChangeEvent } from 'react';
+
+interface ControlPanelProps {
+  params: LaunchParams;
+  telemetry: TelemetryData | null;
+  autoMode: boolean;
+  paused: boolean;
+  onAutoModeChange: (value: boolean) => void;
+  onPauseChange: (value: boolean) => void;
+  onParamChange: (key: string, value: number) => void;
+  onLaunch: () => void;
+  onReset: () => void;
+}
 
 export function ControlPanel({
   params,
@@ -12,7 +26,8 @@ export function ControlPanel({
   onPauseChange,
   onParamChange,
   onLaunch,
-}) {
+  onReset,
+}: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
     { id: 'tracking', label: '追踪', icon: Activity },
@@ -39,7 +54,7 @@ export function ControlPanel({
                 <div className="flex items-center justify-between gap-3">
                   <div>
                     <div className="text-sm font-semibold text-stone-900">发球来源</div>
-                    <p className="mt-1 text-sm text-stone-500">固定为小车对侧底线</p>
+                    <p className="mt-1 text-sm text-stone-500">底线后发出，落入对角发球区</p>
                   </div>
                   <span className="rounded bg-emerald-50 px-2.5 py-1 text-sm font-medium text-emerald-800">
                     对侧
@@ -55,7 +70,7 @@ export function ControlPanel({
                 <input
                   type="checkbox"
                   checked={autoMode}
-                  onChange={(event) => onAutoModeChange(event.target.checked)}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onAutoModeChange(event.target.checked)}
                   className="h-5 w-5 accent-emerald-700"
                 />
               </label>
@@ -66,18 +81,19 @@ export function ControlPanel({
                   min="0"
                   max="100"
                   value={params.edgePosition}
-                  onChange={(event) => onParamChange('edgePosition', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('edgePosition', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
 
-              <Field label="速度" value={`${params.speed} m/s`}>
+              <Field label="水平速度" value={`${params.speed} m/s`}>
                 <input
                   type="range"
                   min="8"
-                  max="55"
+                  max="160"
+                  step="0.1"
                   value={params.speed}
-                  onChange={(event) => onParamChange('speed', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('speed', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
@@ -88,18 +104,19 @@ export function ControlPanel({
                   min="-45"
                   max="45"
                   value={params.direction}
-                  onChange={(event) => onParamChange('direction', Number(event.target.value))}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('direction', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
 
-              <Field label="抛射角" value={`${params.launchAngle}°`}>
+              <Field label="发球高度" value={`${params.launchHeight.toFixed(1)} m`}>
                 <input
                   type="range"
-                  min="0"
-                  max="35"
-                  value={params.launchAngle}
-                  onChange={(event) => onParamChange('launchAngle', Number(event.target.value))}
+                  min="2"
+                  max="8"
+                  step="0.1"
+                  value={params.launchHeight}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) => onParamChange('launchHeight', Number(event.target.value))}
                   className="accent-emerald-700"
                 />
               </Field>
@@ -138,7 +155,7 @@ export function ControlPanel({
 
       <div
         className="grid shrink-0 gap-2 border-t border-stone-200 px-3 py-4 sm:gap-3 sm:px-6"
-        style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+        style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}
       >
           <button
             type="button"
@@ -159,6 +176,14 @@ export function ControlPanel({
           >
             <Pause size={16} />
             <span className="truncate">{paused ? '继续' : '暂停'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onReset}
+            className="inline-flex h-10 min-w-0 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-2 text-sm font-semibold text-stone-800 transition hover:bg-stone-100 sm:px-3"
+          >
+            <RotateCcw size={16} />
+            <span className="truncate">重置</span>
           </button>
       </div>
     </aside>

@@ -1,8 +1,9 @@
 import { CAMERA_MOUNTS } from '../constants/simulation.js';
 import { getCameraPose, getRobotStart } from './tracking.js';
 import { vectorToPlain } from './vector.js';
+import type { FallbackFeed } from '../types.js';
 
-export function getFallbackFeeds() {
+export function getFallbackFeeds(): FallbackFeed[] {
   const robot = getRobotStart();
 
   return CAMERA_MOUNTS.map((mount) => {
@@ -20,5 +21,5 @@ export function getFallbackFeeds() {
         up: vectorToPlain(pose.up),
       },
     };
-  });
+  }) as FallbackFeed[];
 }
