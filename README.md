@@ -1,60 +1,117 @@
 # TennisBotCV
 
-TennisBotCV is focused on one practical path:
+TennisBotCV 目前聚焦一条实用路径：
 
 ```text
-YOLO tennis-ball detection -> stereo pairing -> triangulation -> 3D trajectory prediction
+YOLO 网球检测 -> 双目匹配 -> 三角化 -> 3D 轨迹预测
 ```
 
-DA3-related models and reports have been removed. Historical run outputs and local capture data live outside the tracked source tree under ignored folders.
+DA3 相关模型和报告已经从项目中移除。采集数据、训练输出、模型权重和历史运行结果默认放在 Git 忽略目录中，避免把大文件和本地实验产物提交进仓库。
 
-## Layout
+## 快速开始
+
+项目使用 `uv` 管理 Python 环境，要求 Python 3.12 或更新版本。
+
+```bash
+uv sync
+uv run pytest
+```
+
+常用检查：
+
+```bash
+uv run python -m py_compile $(rg --files -g '*.py')
+uv run pytest
+```
+
+## 目录结构
 
 ```text
-src/                         core Python package
-scripts/                     stereo, calibration, data, eval, and hardware CLIs
-configs/                     experiment configs
-docs/                        workflow notes
-data/raw/                    local recordings and packages, ignored by Git
-models/                      local model weights, ignored by Git
-runs/                        local pipeline/eval outputs, ignored by Git
-hardware/                    board and camera helper files
-third_party/                 external project checkouts, ignored by Git
-yolo/                        self-contained YOLO dataset and training workspace
+src/                         核心 Python 包
+  tennisbotcv/               双目、检测、三维轨迹相关代码
+  boardweb/                  板端 Web 控制服务
+scripts/                     标定、采集、评估、硬件和流水线脚本
+configs/                     实验配置
+docs/                        工作流说明
+hardware/                    板端和相机辅助文件
+models/                      本地模型权重，Git 忽略
+data/raw/                    本地采集数据和打包数据，Git 忽略
+runs/                        本地运行输出，Git 忽略
+third_party/                 外部项目 checkout，Git 忽略
+yolo/                        YOLO 数据集、标注、训练和打包工作区
 ```
 
-## YOLO Dataset Tools
+## YOLO 标注
 
-The `yolo/` folder keeps the labeling, packaging, training, and brightness/contrast augmentation workflow together.
+推荐使用本地后端模式，保存更可靠：
 
-Package the first 700 labeled `cam1` samples:
+```bash
+uv run python yolo/scripts/serve_annotator.py
+```
+
+然后打开：
+
+```text
+http://127.0.0.1:8765
+```
+
+后端会从 `yolo/dataset/images` 读取图片，并把标签原子写入 `yolo/dataset/labels`。标注页面左侧会按视频段分组，显示每段视频的 `cam1` / `cam2` 总帧数和已标注数量；选择某个相机会自动加载该视频段该相机的第一张。
+
+标注行为：
+
+- 画新框后自动保存并跳到下一张。
+- 拖动已有框角点后自动保存。
+- 按 `D` 保存空 label 并进入下一张，适合无球负样本。
+- `Delete`、`Backspace` 或 `Clear` 会清空当前框并保存空 label。
+
+也可以静态打开 `yolo/annotator/index.html`，用 Chrome 或 Edge 选择图片目录和标签目录；这个模式作为备用，但优先使用后端模式。
+
+更多 YOLO 流程见 [yolo/README.md](yolo/README.md)。
+
+## YOLO 数据集和训练
+
+抽取视频帧：
+
+```bash
+uv run python yolo/scripts/extract_frames.py
+```
+
+缩放图片：
+
+```bash
+uv run python yolo/scripts/resize_images.py
+```
+
+打包前 700 个 `cam1` 已标注样本：
 
 ```bash
 uv run python yolo/scripts/make_yolo_zip.py --camera cam1 --limit 700
 ```
 
-Generate brightness/contrast augmented data without modifying the original dataset:
+生成亮度 / 对比度增强数据：
 
 ```bash
 uv run python yolo/scripts/augment_brightness_contrast.py
 ```
 
-Train on a CUDA machine:
+在 CUDA 机器上训练：
 
 ```bash
 ./yolo/scripts/train_cu128.sh --allow-fewer
 ```
 
-## Stereo Calibration
+训练输出默认写入 `yolo/runs/`。
 
-Generate a ChArUco board:
+## 双目标定
+
+生成 ChArUco 标定板：
 
 ```bash
 uv run python scripts/calibration/generate_charuco_board.py \
   --output data/calibration/charuco_board.png
 ```
 
-Extract paired calibration frames:
+从左右视频抽取同步标定帧：
 
 ```bash
 uv run python scripts/calibration/extract_stereo_pairs.py \
@@ -65,14 +122,14 @@ uv run python scripts/calibration/extract_stereo_pairs.py \
   --max-pairs 40
 ```
 
-Review pairs when needed:
+人工复核帧对：
 
 ```bash
 uv run python scripts/calibration/review_charuco_pairs.py \
   --pairs-dir data/calibration/session_001_charuco_pairs
 ```
 
-Calibrate:
+执行双目标定：
 
 ```bash
 uv run python scripts/calibration/calibrate_stereo_charuco.py \
@@ -81,11 +138,11 @@ uv run python scripts/calibration/calibrate_stereo_charuco.py \
   --output data/calibration/stereo_session_001.json
 ```
 
-More detail is in [docs/stereo_calibration_workflow.md](/home/cr/Codes/TennisBotCV/docs/stereo_calibration_workflow.md).
+详细说明见 [docs/stereo_calibration_workflow.md](docs/stereo_calibration_workflow.md)。
 
-## Recording Tools
+## 视频采集
 
-Record from two local devices:
+在本机从两个设备采集：
 
 ```bash
 uv run python scripts/data/record_stereo_video.py \
@@ -98,41 +155,44 @@ uv run python scripts/data/record_stereo_video.py \
   --output-dir data/raw/stereo_sessions/session_001
 ```
 
-On the RK board, use the board-side capture script:
+在 RK 板端采集：
 
 ```bash
 bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 ```
 
-## Board Web Control
+## 板端 Web 控制
 
-The RK board web control service has been restored under `src/boardweb/`.
-It provides low-bandwidth live preview, start/stop recording, snapshots, recording
-download, MP4 conversion, and batch ZIP download. The board-side service helper is:
+板端 Web 服务位于 `src/boardweb/`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。
+
+服务脚本：
 
 ```bash
 sh scripts/hardware/board_web_svc.sh status
 sh scripts/hardware/board_web_svc.sh start
+sh scripts/hardware/board_web_svc.sh stop
 ```
 
-## Run Stereo YOLO Pipeline
+## 双目 YOLO 流水线
 
-Edit [configs/experiments/stereo_video_pair.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/stereo_video_pair.yaml) with the left/right video paths, calibration path, and YOLO model path.
+先编辑 [configs/experiments/stereo_video_pair.yaml](configs/experiments/stereo_video_pair.yaml)，设置左右视频、标定文件和 YOLO 模型路径。
+
+运行：
 
 ```bash
 uv run python scripts/pipeline/run_stereo_pipeline.py \
   --config configs/experiments/stereo_video_pair.yaml
 ```
 
-Outputs are written under `runs/<run_id>/`:
+输出写入 `runs/<run_id>/`，常见文件包括：
 
 - `events.jsonl`
 - `metrics.csv`
-- `debug_video.mp4` when enabled
+- `debug_video.mp4`
 
-## YOLO Label Trajectory Evaluation
+## YOLO Label 轨迹评估
 
-For manually checked YOLO label folders, triangulate label centers and fit the current ballistic trajectory model:
+对于已经人工确认的 YOLO 标签，可以用左右相机的 label 中心做三角化，并拟合当前的弹道模型：
 
 ```bash
 uv run python scripts/eval/stereo_yolo_labels_trajectory.py \
@@ -144,7 +204,7 @@ uv run python scripts/eval/stereo_yolo_labels_trajectory.py \
   --output-dir runs/stereo_094552_yolo_labels_trajectory
 ```
 
-Generate an interactive HTML view:
+生成交互式 HTML 轨迹视图：
 
 ```bash
 uv run python scripts/eval/generate_trajectory_html.py \
@@ -152,3 +212,19 @@ uv run python scripts/eval/generate_trajectory_html.py \
   --fit runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
   --output runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
 ```
+
+## 数据和提交约定
+
+建议提交：
+
+- 源码、配置、脚本、文档。
+- `yolo/dataset/labels` 下的人工标注结果。
+- 小型、必要的示例配置或说明文件。
+
+不要提交：
+
+- 原始视频、抽帧图片、训练输出、运行结果。
+- `.pt`、`.safetensors` 等模型权重。
+- 本地第三方 checkout 或临时实验目录。
+
+这些内容已经通过 `.gitignore` 归入 `data/raw/`、`runs/`、`models/`、`yolo/dataset/images/`、`yolo/runs/` 等忽略路径。
