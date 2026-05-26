@@ -6,6 +6,10 @@ RIGHT_DEVICE="${RIGHT_DEVICE:-/dev/video31}"
 WIDTH="${WIDTH:-3840}"
 HEIGHT="${HEIGHT:-2160}"
 FPS="${FPS:-30}"
+BPS="${BPS:-80000000}"
+BPS_MIN="${BPS_MIN:-75000000}"
+BPS_MAX="${BPS_MAX:-85000000}"
+GOP="${GOP:-30}"
 DURATION="${DURATION:-10}"
 OUTPUT_DIR="${1:-}"
 
@@ -58,6 +62,8 @@ echo "  left device : $LEFT_DEVICE"
 echo "  right device: $RIGHT_DEVICE"
 echo "  resolution  : ${WIDTH}x${HEIGHT}"
 echo "  fps         : $FPS"
+echo "  h264 bps    : $BPS [$BPS_MIN:$BPS_MAX]"
+echo "  gop         : $GOP"
 echo "  duration    : ${DURATION}s"
 echo "  output dir  : $OUTPUT_DIR"
 
@@ -65,7 +71,7 @@ gst-launch-1.0 -e \
   v4l2src device="$LEFT_DEVICE" io-mode=4 ! \
   video/x-raw,format=NV12,width="$WIDTH",height="$HEIGHT",framerate="$FPS"/1 ! \
   queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 ! \
-  mpph264enc ! h264parse ! mp4mux ! filesink location="$LEFT_PATH" \
+  mpph264enc bps="$BPS" bps-min="$BPS_MIN" bps-max="$BPS_MAX" gop="$GOP" ! h264parse ! mp4mux ! filesink location="$LEFT_PATH" \
   >"$LEFT_LOG" 2>&1 &
 LEFT_PID=$!
 
@@ -73,7 +79,7 @@ gst-launch-1.0 -e \
   v4l2src device="$RIGHT_DEVICE" io-mode=4 ! \
   video/x-raw,format=NV12,width="$WIDTH",height="$HEIGHT",framerate="$FPS"/1 ! \
   queue max-size-buffers=4 max-size-bytes=0 max-size-time=0 ! \
-  mpph264enc ! h264parse ! mp4mux ! filesink location="$RIGHT_PATH" \
+  mpph264enc bps="$BPS" bps-min="$BPS_MIN" bps-max="$BPS_MAX" gop="$GOP" ! h264parse ! mp4mux ! filesink location="$RIGHT_PATH" \
   >"$RIGHT_LOG" 2>&1 &
 RIGHT_PID=$!
 
@@ -124,6 +130,10 @@ printf '  "right_device": "%s",\n' "$RIGHT_DEVICE" >>"$META_PATH"
 printf '  "width": %s,\n' "$WIDTH" >>"$META_PATH"
 printf '  "height": %s,\n' "$HEIGHT" >>"$META_PATH"
 printf '  "fps": %s,\n' "$FPS" >>"$META_PATH"
+printf '  "h264_bps": %s,\n' "$BPS" >>"$META_PATH"
+printf '  "h264_bps_min": %s,\n' "$BPS_MIN" >>"$META_PATH"
+printf '  "h264_bps_max": %s,\n' "$BPS_MAX" >>"$META_PATH"
+printf '  "gop": %s,\n' "$GOP" >>"$META_PATH"
 printf '  "duration_s": %s,\n' "$DURATION" >>"$META_PATH"
 printf '  "left_path": "%s",\n' "$LEFT_PATH" >>"$META_PATH"
 printf '  "right_path": "%s",\n' "$RIGHT_PATH" >>"$META_PATH"

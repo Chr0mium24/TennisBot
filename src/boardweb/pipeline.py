@@ -44,6 +44,8 @@ def build_record_pipeline(
         "!",
         "mpph264enc",
         f"bps={cfg.record_bps}",
+        f"bps-min={cfg.record_bps_min}",
+        f"bps-max={cfg.record_bps_max}",
         f"gop={cfg.record_gop}",
         "!",
         "video/x-h264,stream-format=byte-stream",

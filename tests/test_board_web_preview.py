@@ -6,9 +6,24 @@ from boardweb.models import Mode
 from boardweb.pipeline import (
     PREVIEW_BOUNDARY,
     ProcessManager,
+    build_record_pipeline,
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
+
+
+def test_build_record_pipeline_records_dual_4k_high_bitrate_defaults(tmp_path: Path) -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = PipelineConfig()
+
+    cmd = build_record_pipeline(cam, cfg, tmp_path / "out.h264")
+
+    assert "device=/dev/main" in cmd
+    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
+    assert "bps=80000000" in cmd
+    assert "bps-min=75000000" in cmd
+    assert "bps-max=85000000" in cmd
+    assert "gop=30" in cmd
 
 
 def test_build_preview_pipeline_uses_low_bandwidth_mainpath_stream() -> None:

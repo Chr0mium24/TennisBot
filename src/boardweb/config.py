@@ -16,7 +16,9 @@ class PipelineConfig:
     width: int = 3840
     height: int = 2160
     fps: int = 30
-    record_bps: int = 8_000_000
+    record_bps: int = 80_000_000
+    record_bps_min: int = 75_000_000
+    record_bps_max: int = 85_000_000
     record_gop: int = 30
 
     snapshot_jpeg_quality: int = 85
