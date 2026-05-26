@@ -30,6 +30,7 @@ models/**/*.safetensors
 *.pt
 *.safetensors
 yolo/dataset/images/
+yolo/dataset/images*_backup*/
 yolo/dataset/frame_manifest.csv
 yolo/dataset/splits/
 yolo/exports/
