@@ -59,23 +59,33 @@ def test_build_video_summaries_counts_camera_progress(tmp_path: Path) -> None:
         path = images_root / image_path
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(b"image")
-    for label_path in (
-        "cam1/session_a_cam1_frame_000000.txt",
-        "cam2/session_a_cam2_frame_000000.txt",
-    ):
+    label_texts = {
+        "cam1/session_a_cam1_frame_000000.txt": "",
+        "cam2/session_a_cam2_frame_000000.txt": "0 0.5 0.5 0.1 0.1\n",
+    }
+    for label_path, label_text in label_texts.items():
         path = labels_root / label_path
         path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text("", encoding="utf-8")
+        path.write_text(label_text, encoding="utf-8")
 
     summaries = backend.build_video_summaries(images_root, labels_root)
 
     session_a = next(video for video in summaries if video["id"] == "session_a")
     assert session_a["total"] == 3
     assert session_a["labeled"] == 2
+    assert session_a["unlabeled"] == 1
+    assert session_a["empty"] == 1
+    assert session_a["ball"] == 1
     assert session_a["cameras"]["cam1"]["total"] == 2
     assert session_a["cameras"]["cam1"]["labeled"] == 1
+    assert session_a["cameras"]["cam1"]["unlabeled"] == 1
+    assert session_a["cameras"]["cam1"]["empty"] == 1
+    assert session_a["cameras"]["cam1"]["ball"] == 0
     assert session_a["cameras"]["cam2"]["total"] == 1
     assert session_a["cameras"]["cam2"]["labeled"] == 1
+    assert session_a["cameras"]["cam2"]["unlabeled"] == 0
+    assert session_a["cameras"]["cam2"]["empty"] == 0
+    assert session_a["cameras"]["cam2"]["ball"] == 1
 
 
 def test_atomic_write_text_replaces_existing_file(tmp_path: Path) -> None:

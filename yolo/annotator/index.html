@@ -4,320 +4,246 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Tennis Ball YOLO Annotator</title>
-  <style>
-    :root {
-      color-scheme: dark;
-      --bg: #0f1214;
-      --panel: #171c20;
-      --panel-2: #20262b;
-      --line: #343d45;
-      --text: #f2f4f1;
-      --muted: #aab4bb;
-      --accent: #ffd34d;
-      --accent-2: #57d6a3;
-      --danger: #ff6f61;
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          boxShadow: {
+            soft: "0 10px 30px rgba(15, 23, 42, 0.08)",
+          },
+        },
+      },
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        @apply h-full;
+      }
+
+      body {
+        @apply m-0 flex flex-col overflow-hidden bg-white text-slate-900 antialiased;
+        font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      input::-webkit-outer-spin-button,
+      input::-webkit-inner-spin-button {
+        appearance: none;
+        margin: 0;
+      }
     }
 
-    * {
-      box-sizing: border-box;
-    }
+    @layer components {
+      .toolbar {
+        @apply flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm;
+        min-height: 64px;
+      }
 
-    html,
-    body {
-      height: 100%;
-    }
+      .tool-button {
+        @apply inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
+      }
 
-    body {
-      margin: 0;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      background: var(--bg);
-      color: var(--text);
-      font: 14px/1.4 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    }
+      .tool-button-primary {
+        @apply border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100;
+      }
 
-    .toolbar {
-      display: flex;
-      min-height: 58px;
-      align-items: center;
-      gap: 8px;
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--line);
-      background: var(--panel);
-      flex-wrap: wrap;
-    }
+      .tool-button-danger {
+        @apply border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
+      }
 
-    button {
-      appearance: none;
-      min-width: 42px;
-      height: 38px;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 0 12px;
-      background: var(--panel-2);
-      color: var(--text);
-      font: inherit;
-      font-weight: 650;
-      letter-spacing: 0;
-      cursor: pointer;
-    }
+      .annotator-input {
+        @apply h-9 w-20 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-40;
+        appearance: textfield;
+        font-variant-numeric: tabular-nums;
+      }
 
-    .zoom-button {
-      min-width: 56px;
-      font-variant-numeric: tabular-nums;
-    }
+      .zoom-button {
+        @apply min-w-14 tabular-nums;
+      }
 
-    button:hover:not(:disabled) {
-      border-color: var(--muted);
-      background: #293138;
-    }
+      .spacer {
+        @apply min-w-3 flex-1;
+      }
 
-    button:active:not(:disabled) {
-      transform: translateY(1px);
-    }
+      .meta {
+        @apply flex min-w-0 items-center gap-3 whitespace-nowrap text-slate-500;
+      }
 
-    button:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+      .count {
+        @apply min-w-20 text-right font-medium text-slate-900 tabular-nums;
+      }
 
-    input {
-      appearance: textfield;
-      width: 78px;
-      height: 38px;
-      border: 1px solid var(--line);
-      border-radius: 6px;
-      padding: 0 10px;
-      background: #11161a;
-      color: var(--text);
-      font: inherit;
-      font-variant-numeric: tabular-nums;
-      outline: none;
-    }
+      .filename {
+        @apply overflow-hidden text-ellipsis text-slate-900;
+        max-width: min(48vw, 720px);
+      }
 
-    input::-webkit-outer-spin-button,
-    input::-webkit-inner-spin-button {
-      appearance: none;
-      margin: 0;
-    }
+      .status {
+        @apply overflow-hidden text-ellipsis;
+        max-width: min(34vw, 520px);
+      }
 
-    input:focus {
-      border-color: var(--accent);
-    }
+      .workspace {
+        @apply flex min-h-0 flex-1 bg-white;
+      }
 
-    input:disabled {
-      opacity: 0.45;
-      cursor: not-allowed;
-    }
+      .video-panel {
+        @apply hidden min-h-0 flex-none border-r border-slate-200 bg-slate-50;
+        width: 380px;
+      }
 
-    .primary {
-      border-color: #5d7f71;
-      background: #20463a;
-    }
+      .video-panel.visible {
+        @apply flex flex-col;
+      }
 
-    .danger {
-      border-color: #874d49;
-      color: #ffd8d5;
-    }
+      .panel-title {
+        @apply flex min-h-12 items-center justify-between border-b border-slate-200 px-4 py-3 text-xs font-bold uppercase tracking-normal text-slate-500;
+      }
 
-    .spacer {
-      flex: 1 1 auto;
-      min-width: 12px;
-    }
+      .video-list {
+        @apply min-h-0 flex-1 space-y-2 overflow-auto p-2;
+      }
 
-    .meta {
-      display: flex;
-      min-width: 0;
-      align-items: center;
-      gap: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-    }
+      .video-row {
+        @apply rounded-md border border-transparent bg-transparent p-2.5 transition;
+      }
 
-    .count {
-      min-width: 84px;
-      color: var(--text);
-      font-variant-numeric: tabular-nums;
-      text-align: right;
-    }
+      .video-row.active {
+        @apply border-emerald-200 bg-white shadow-soft;
+      }
 
-    .filename {
-      max-width: min(48vw, 720px);
-      overflow: hidden;
-      color: var(--text);
-      text-overflow: ellipsis;
-    }
+      .video-title {
+        @apply truncate text-sm font-bold text-slate-900;
+      }
 
-    .status {
-      max-width: min(34vw, 520px);
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
+      .video-total {
+        @apply mt-1 text-xs text-slate-500 tabular-nums;
+      }
 
-    .workspace {
-      display: flex;
-      flex: 1 1 auto;
-      min-height: 0;
-    }
+      .camera-buttons {
+        @apply mt-2 grid grid-cols-2 gap-2;
+      }
 
-    .video-panel {
-      display: none;
-      flex: 0 0 360px;
-      width: 360px;
-      min-height: 0;
-      border-right: 1px solid var(--line);
-      background: #11161a;
-    }
+      .camera-choice {
+        @apply flex min-h-10 min-w-0 flex-col items-stretch rounded-md border border-slate-200 bg-white px-2.5 py-2 text-left text-slate-700 shadow-sm transition hover:border-slate-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50;
+      }
 
-    .video-panel.visible {
-      display: flex;
-      flex-direction: column;
-    }
+      .camera-choice.active {
+        @apply border-emerald-300 bg-emerald-50 text-emerald-900 ring-1 ring-emerald-200;
+      }
 
-    .panel-title {
-      min-height: 42px;
-      padding: 12px 12px 8px;
-      border-bottom: 1px solid var(--line);
-      color: var(--muted);
-      font-size: 12px;
-      font-weight: 750;
-      letter-spacing: 0;
-      text-transform: uppercase;
-    }
+      .camera-choice-header {
+        @apply flex min-w-0 items-center justify-between gap-2;
+      }
 
-    .video-list {
-      flex: 1 1 auto;
-      min-height: 0;
-      overflow: auto;
-    }
+      .camera-name,
+      .camera-count {
+        @apply truncate;
+      }
 
-    .video-row {
-      padding: 10px 10px 11px;
-      border-bottom: 1px solid #242b31;
-    }
+      .camera-name {
+        @apply text-sm font-semibold;
+      }
 
-    .video-row.active {
-      background: #192024;
-    }
+      .camera-count {
+        @apply shrink-0 text-xs text-slate-500 tabular-nums;
+      }
 
-    .video-title {
-      overflow: hidden;
-      color: var(--text);
-      font-size: 13px;
-      font-weight: 700;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+      .camera-choice.active .camera-count {
+        @apply text-emerald-700;
+      }
 
-    .video-total {
-      margin-top: 2px;
-      color: var(--muted);
-      font-size: 12px;
-      font-variant-numeric: tabular-nums;
-    }
+      .progress-track {
+        @apply relative mt-2 h-3 w-full cursor-ew-resize overflow-hidden rounded-full bg-slate-200 ring-1 ring-slate-200;
+      }
 
-    .camera-buttons {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 6px;
-      margin-top: 8px;
-    }
+      .progress-labels {
+        @apply mt-1.5 grid grid-cols-3 gap-1 text-[11px] font-medium text-slate-600 tabular-nums;
+      }
 
-    .camera-choice {
-      display: flex;
-      min-width: 0;
-      height: 34px;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 0 9px;
-      font-size: 12px;
-    }
+      .progress-label-item {
+        @apply inline-flex min-w-0 items-center gap-1 truncate;
+      }
 
-    .camera-choice.active {
-      border-color: #8b7b35;
-      background: #332d15;
-      color: #fff3bf;
-    }
+      .progress-dot {
+        @apply inline-block h-2 w-2 shrink-0 rounded-full;
+      }
 
-    .camera-name,
-    .camera-count {
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
-    }
+      .progress-cursor {
+        @apply absolute top-1/2 h-5 w-1 -translate-x-1/2 -translate-y-1/2 rounded-full bg-slate-950 shadow;
+      }
 
-    .camera-count {
-      color: var(--muted);
-      font-variant-numeric: tabular-nums;
-    }
+      .progress-unlabeled {
+        @apply bg-slate-300;
+      }
 
-    .camera-choice.active .camera-count {
-      color: #fff3bf;
-    }
+      .progress-empty {
+        @apply bg-amber-400;
+      }
 
-    .empty-list {
-      padding: 14px 12px;
-      color: var(--muted);
-    }
+      .progress-ball {
+        @apply bg-emerald-500;
+      }
 
-    .stage {
-      position: relative;
-      flex: 1 1 auto;
-      min-height: 0;
-      background: #090b0c;
-    }
+      .empty-list {
+        @apply rounded-md border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500;
+      }
 
-    canvas {
-      display: block;
-      width: 100%;
-      height: 100%;
-      touch-action: none;
-      cursor: crosshair;
+      .stage {
+        @apply relative min-h-0 flex-1 bg-slate-100;
+      }
+
+      canvas {
+        @apply block h-full w-full;
+        touch-action: none;
+        cursor: crosshair;
+      }
     }
 
     @media (max-width: 760px) {
       .toolbar {
-        align-content: center;
+        @apply content-center;
       }
 
       .workspace {
-        flex-direction: column;
+        @apply flex-col;
       }
 
       .video-panel.visible {
-        flex: 0 0 auto;
-        width: 100%;
+        @apply w-full flex-none border-b border-r-0 border-slate-200;
         max-height: 34vh;
-        border-right: 0;
-        border-bottom: 1px solid var(--line);
       }
 
       .meta {
-        width: 100%;
+        @apply w-full;
       }
 
       .filename,
       .status {
-        max-width: none;
+        @apply max-w-none;
       }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
-    <button id="pickImages" class="primary" type="button" title="Open image directory">Images</button>
-    <button id="pickLabels" class="primary" type="button" title="Open label directory">Labels</button>
-    <button id="prev" type="button" title="Previous image (A)">A</button>
-    <button id="next" type="button" title="Save current label and go next (D)">D</button>
-    <input id="jumpIndex" type="number" min="1" step="1" inputmode="numeric" placeholder="#" title="Image number">
-    <button id="jump" type="button" title="Jump to image number">Go</button>
-    <button id="save" type="button" title="Save current label">Save</button>
-    <button id="clear" class="danger" type="button" title="Clear current label">Clear</button>
-    <button id="zoomOut" type="button" title="Zoom out (-)">-</button>
-    <button id="zoomReset" class="zoom-button" type="button" title="Fit view (0)">100%</button>
-    <button id="zoomIn" type="button" title="Zoom in (+)">+</button>
+    <button id="pickImages" class="tool-button tool-button-primary" type="button" title="Open image directory">Images</button>
+    <button id="pickLabels" class="tool-button tool-button-primary" type="button" title="Open label directory">Labels</button>
+    <button id="prev" class="tool-button" type="button" title="Previous image (A)">A</button>
+    <button id="next" class="tool-button" type="button" title="Save current label and go next (D)">D</button>
+    <input id="jumpIndex" class="annotator-input" type="number" min="1" step="1" inputmode="numeric" placeholder="#" title="Image number">
+    <button id="jump" class="tool-button" type="button" title="Jump to image number">Go</button>
+    <button id="save" class="tool-button" type="button" title="Save current label">Save</button>
+    <button id="clear" class="tool-button tool-button-danger" type="button" title="Clear current label">Clear</button>
+    <button id="zoomOut" class="tool-button" type="button" title="Zoom out (-)">-</button>
+    <button id="zoomReset" class="tool-button zoom-button" type="button" title="Fit view (0)">100%</button>
+    <button id="zoomIn" class="tool-button" type="button" title="Zoom in (+)">+</button>
     <div class="spacer"></div>
     <div class="meta">
       <span id="count" class="count">0 / 0</span>
@@ -345,6 +271,8 @@
       const MIN_ZOOM = 1;
       const MAX_ZOOM = 24;
       const ZOOM_STEP = 1.25;
+      const RECT_STRETCH_RATIO = 2.25;
+      const RECT_STRETCH_MIN_SCREEN = 18;
       const buttons = {
         pickImages: document.getElementById("pickImages"),
         pickLabels: document.getElementById("pickLabels"),
@@ -448,6 +376,7 @@
               camera: String(entry.camera || ""),
               frame: Number.isFinite(frame) ? frame : null,
               labelExists: Boolean(entry.label_exists),
+              labelStatus: normalizeLabelStatus(entry.label_status),
             };
           })
           .filter((entry) => entry.path && isImageName(entry.path));
@@ -466,8 +395,224 @@
         return videos.find((video) => video.id === videoId) || null;
       }
 
+      function normalizeLabelStatus(status) {
+        if (status === "empty" || status === "ball") {
+          return status;
+        }
+        return "unlabeled";
+      }
+
+      function countValue(value) {
+        const number = Number(value);
+        return Number.isFinite(number) ? Math.max(0, number) : 0;
+      }
+
+      function progressCounts(stats) {
+        const total = countValue(stats && stats.total);
+        const empty = countValue(stats && stats.empty);
+        const ball = countValue(stats && stats.ball);
+        const rawUnlabeled = countValue(stats && stats.unlabeled);
+        const unlabeled = stats && stats.unlabeled !== undefined
+          ? rawUnlabeled
+          : Math.max(0, total - empty - ball);
+        const labeled = stats && stats.labeled !== undefined ? countValue(stats.labeled) : empty + ball;
+        return { total, labeled, unlabeled, empty, ball };
+      }
+
+      function activeTimelineEntries(video, camera) {
+        if (video.id !== selectedVideoId || camera !== selectedCamera) {
+          return [];
+        }
+        return images.filter((entry) => entry.video === video.id && entry.camera === camera);
+      }
+
+      function statusColor(status) {
+        if (status === "empty") {
+          return "#f59e0b";
+        }
+        if (status === "ball") {
+          return "#10b981";
+        }
+        return "#cbd5e1";
+      }
+
+      function timelineGradient(entries) {
+        if (!entries.length) {
+          return "";
+        }
+        const runs = [];
+        let runStart = 0;
+        let runStatus = normalizeLabelStatus(entries[0].labelStatus);
+        for (let i = 1; i <= entries.length; i += 1) {
+          const status = i < entries.length ? normalizeLabelStatus(entries[i].labelStatus) : null;
+          if (status === runStatus) {
+            continue;
+          }
+          runs.push({
+            status: runStatus,
+            start: (runStart / entries.length) * 100,
+            end: (i / entries.length) * 100,
+          });
+          runStart = i;
+          runStatus = status;
+        }
+        const stops = runs.map((run) => {
+          const color = statusColor(run.status);
+          return `${color} ${run.start.toFixed(3)}% ${run.end.toFixed(3)}%`;
+        });
+        return `linear-gradient(to right, ${stops.join(", ")})`;
+      }
+
+      function timelineCursorLeft(index, total) {
+        if (!total) {
+          return "0%";
+        }
+        return `${((Math.min(Math.max(index, 0), total - 1) + 0.5) / total) * 100}%`;
+      }
+
+      function timelineIndexFromEvent(track, entries, event) {
+        const rect = track.getBoundingClientRect();
+        const ratio = rect.width ? clamp((event.clientX - rect.left) / rect.width, 0, 0.999999) : 0;
+        return Math.min(entries.length - 1, Math.floor(ratio * entries.length));
+      }
+
+      function bindTimelineSeek(track, marker, entries) {
+        if (!entries.length) {
+          return;
+        }
+        let pointerId = null;
+        let lastIndex = -1;
+        const seek = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const index = timelineIndexFromEvent(track, entries, event);
+          marker.style.left = timelineCursorLeft(index, entries.length);
+          if (index === lastIndex || index === currentIndex) {
+            lastIndex = index;
+            return;
+          }
+          lastIndex = index;
+          loadIndex(index, { updateTimeline: false }).catch((error) => {
+            console.error(error);
+            setStatus(error.message || "Could not load image");
+          });
+        };
+
+        track.addEventListener("pointerdown", (event) => {
+          if (event.button !== 0) {
+            return;
+          }
+          pointerId = event.pointerId;
+          track.setPointerCapture(pointerId);
+          seek(event);
+        });
+        track.addEventListener("pointermove", (event) => {
+          if (event.pointerId === pointerId) {
+            seek(event);
+          }
+        });
+        const finish = (event) => {
+          if (event.pointerId !== pointerId) {
+            return;
+          }
+          pointerId = null;
+          event.preventDefault();
+          event.stopPropagation();
+          renderVideoList();
+        };
+        track.addEventListener("pointerup", finish);
+        track.addEventListener("pointercancel", finish);
+        track.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+        });
+      }
+
+      function appendProgressBar(parent, stats, entries) {
+        const counts = progressCounts(stats);
+        const track = document.createElement("div");
+        track.className = "progress-track";
+        track.title = `未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball}`;
+        track.setAttribute("role", "slider");
+        track.setAttribute("aria-label", "Frame timeline");
+        track.setAttribute("aria-valuemin", entries.length ? "1" : "0");
+        track.setAttribute("aria-valuemax", String(entries.length || 0));
+        track.setAttribute("aria-valuenow", String(entries.length ? currentIndex + 1 : 0));
+        if (entries.length) {
+          track.style.background = timelineGradient(entries);
+          const marker = document.createElement("span");
+          marker.className = "progress-cursor";
+          marker.style.left = timelineCursorLeft(currentIndex, entries.length);
+          track.append(marker);
+          bindTimelineSeek(track, marker, entries);
+        }
+
+        const labels = document.createElement("div");
+        labels.className = "progress-labels";
+        for (const [key, label, count] of [
+          ["unlabeled", "未", counts.unlabeled],
+          ["empty", "无球", counts.empty],
+          ["ball", "有球", counts.ball],
+        ]) {
+          const item = document.createElement("span");
+          item.className = "progress-label-item";
+          const dot = document.createElement("span");
+          dot.className = `progress-dot progress-${key}`;
+          const text = document.createElement("span");
+          text.className = "truncate";
+          text.textContent = `${label} ${count}`;
+          item.append(dot, text);
+          labels.append(item);
+        }
+
+        parent.append(track, labels);
+      }
+
+      function createCameraButton(video, camera, stats) {
+        const active = video.id === selectedVideoId && camera === selectedCamera;
+        const counts = progressCounts(stats);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = `camera-choice${active ? " active" : ""}`;
+        button.disabled = !stats || !counts.total;
+        button.title = stats
+          ? `${camera} ${counts.labeled}/${counts.total} | 未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball}`
+          : camera;
+        button.addEventListener("click", () => {
+          selectVideoCamera(video.id, camera).catch((error) => {
+            console.error(error);
+            setStatus(error.message || "Could not load video");
+          });
+        });
+
+        const header = document.createElement("span");
+        header.className = "camera-choice-header";
+        const name = document.createElement("span");
+        name.className = "camera-name";
+        name.textContent = camera;
+        const count = document.createElement("span");
+        count.className = "camera-count";
+        count.textContent = stats ? `${counts.labeled}/${counts.total}` : "0/0";
+        header.append(name, count);
+        button.append(header);
+
+        if (active && stats) {
+          appendProgressBar(button, stats, activeTimelineEntries(video, camera));
+        }
+
+        return button;
+      }
+
+      function setVideoPanelVisible(visible) {
+        if (videoPanel.classList.contains("visible") === visible) {
+          return;
+        }
+        videoPanel.classList.toggle("visible", visible);
+        resizeCanvas();
+      }
+
       function renderVideoList() {
-        videoPanel.classList.toggle("visible", backendMode);
+        setVideoPanelVisible(backendMode);
         videoListEl.replaceChildren();
         if (!backendMode) {
           return;
@@ -497,56 +642,10 @@
 
           const buttonsWrap = document.createElement("div");
           buttonsWrap.className = "camera-buttons";
-          for (const camera of ["cam1", "cam2"]) {
+          const orderedCameras = [...new Set(["cam1", "cam2", ...cameraNames(video)])];
+          for (const camera of orderedCameras) {
             const stats = video.cameras ? video.cameras[camera] : null;
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = `camera-choice${
-              video.id === selectedVideoId && camera === selectedCamera ? " active" : ""
-            }`;
-            button.disabled = !stats || !stats.total;
-            button.title = stats ? `${camera} ${stats.labeled || 0}/${stats.total || 0}` : camera;
-            button.addEventListener("click", () => {
-              selectVideoCamera(video.id, camera).catch((error) => {
-                console.error(error);
-                setStatus(error.message || "Could not load video");
-              });
-            });
-
-            const name = document.createElement("span");
-            name.className = "camera-name";
-            name.textContent = camera;
-            const count = document.createElement("span");
-            count.className = "camera-count";
-            count.textContent = stats ? `${stats.labeled || 0}/${stats.total || 0}` : "0/0";
-            button.append(name, count);
-            buttonsWrap.append(button);
-          }
-
-          const otherCameras = cameraNames(video).filter((camera) => camera !== "cam1" && camera !== "cam2");
-          for (const camera of otherCameras) {
-            const stats = video.cameras[camera];
-            const button = document.createElement("button");
-            button.type = "button";
-            button.className = `camera-choice${
-              video.id === selectedVideoId && camera === selectedCamera ? " active" : ""
-            }`;
-            button.title = `${camera} ${stats.labeled || 0}/${stats.total || 0}`;
-            button.addEventListener("click", () => {
-              selectVideoCamera(video.id, camera).catch((error) => {
-                console.error(error);
-                setStatus(error.message || "Could not load video");
-              });
-            });
-
-            const name = document.createElement("span");
-            name.className = "camera-name";
-            name.textContent = camera;
-            const count = document.createElement("span");
-            count.className = "camera-count";
-            count.textContent = `${stats.labeled || 0}/${stats.total || 0}`;
-            button.append(name, count);
-            buttonsWrap.append(button);
+            buttonsWrap.append(createCameraButton(video, camera, stats));
           }
           row.append(buttonsWrap);
           videoListEl.append(row);
@@ -572,7 +671,7 @@
       }
 
       function updateUi() {
-        videoPanel.classList.toggle("visible", backendMode);
+        setVideoPanelVisible(backendMode);
         countEl.textContent = images.length ? `${currentIndex + 1} / ${images.length}` : "0 / 0";
         filenameEl.textContent = currentIndex >= 0 ? images[currentIndex].path : "";
         buttons.pickImages.disabled = backendMode;
@@ -634,7 +733,66 @@
         const x2 = clamp(Math.max(raw.x1, raw.x2), 0, w);
         const y1 = clamp(Math.min(raw.y1, raw.y2), 0, h);
         const y2 = clamp(Math.max(raw.y1, raw.y2), 0, h);
-        return { x1, y1, x2, y2 };
+        if (raw.mode === "rect") {
+          return { x1, y1, x2, y2, mode: "rect" };
+        }
+        return squareBoxAroundCenter({ x1, y1, x2, y2 });
+      }
+
+      function squareBoxAroundCenter(rect) {
+        const { w, h } = imageSize();
+        const side = Math.min(Math.max(rect.x2 - rect.x1, rect.y2 - rect.y1), w, h);
+        if (side <= 0) {
+          return { x1: rect.x1, y1: rect.y1, x2: rect.x1, y2: rect.y1, mode: "square" };
+        }
+        const cx = (rect.x1 + rect.x2) / 2;
+        const cy = (rect.y1 + rect.y2) / 2;
+        const x1 = clamp(cx - side / 2, 0, w - side);
+        const y1 = clamp(cy - side / 2, 0, h - side);
+        return { x1, y1, x2: x1 + side, y2: y1 + side, mode: "square" };
+      }
+
+      function squareBoxFromAnchor(anchorX, anchorY, targetX, targetY) {
+        const { w, h } = imageSize();
+        const signX = targetX < anchorX ? -1 : 1;
+        const signY = targetY < anchorY ? -1 : 1;
+        const maxX = signX > 0 ? w - anchorX : anchorX;
+        const maxY = signY > 0 ? h - anchorY : anchorY;
+        const side = Math.min(Math.max(Math.abs(targetX - anchorX), Math.abs(targetY - anchorY)), maxX, maxY);
+        return {
+          x1: anchorX,
+          y1: anchorY,
+          x2: anchorX + signX * side,
+          y2: anchorY + signY * side,
+          mode: "square",
+        };
+      }
+
+      function rectangleBoxFromAnchor(anchorX, anchorY, targetX, targetY) {
+        const { w, h } = imageSize();
+        return {
+          x1: anchorX,
+          y1: anchorY,
+          x2: clamp(targetX, 0, w),
+          y2: clamp(targetY, 0, h),
+          mode: "rect",
+        };
+      }
+
+      function shouldStretchToRect(anchorX, anchorY, targetX, targetY) {
+        const dx = Math.abs(targetX - anchorX);
+        const dy = Math.abs(targetY - anchorY);
+        const dominant = Math.max(dx, dy);
+        const minor = Math.min(dx, dy);
+        const minDelta = RECT_STRETCH_MIN_SCREEN / Math.max(view.scale || 1, 0.001);
+        return dominant >= minDelta && dominant / Math.max(minor, 0.001) >= RECT_STRETCH_RATIO;
+      }
+
+      function boxFromAnchor(anchorX, anchorY, targetX, targetY, rectMode) {
+        if (rectMode) {
+          return rectangleBoxFromAnchor(anchorX, anchorY, targetX, targetY);
+        }
+        return squareBoxFromAnchor(anchorX, anchorY, targetX, targetY);
       }
 
       function boxIsUsable(raw) {
@@ -747,9 +905,9 @@
       function drawPlaceholder() {
         const w = canvas.clientWidth;
         const h = canvas.clientHeight;
-        ctx.fillStyle = "#090b0c";
+        ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, w, h);
-        ctx.fillStyle = "#66717a";
+        ctx.fillStyle = "#64748b";
         ctx.font = "600 16px system-ui, sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
@@ -785,7 +943,7 @@
           return;
         }
 
-        ctx.fillStyle = "#090b0c";
+        ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, w, h);
         ctx.drawImage(currentImage, view.x, view.y, view.w, view.h);
 
@@ -801,8 +959,8 @@
 
         ctx.save();
         ctx.lineWidth = 2;
-        ctx.strokeStyle = "#ffd34d";
-        ctx.fillStyle = "rgba(255, 211, 77, 0.12)";
+        ctx.strokeStyle = "#f59e0b";
+        ctx.fillStyle = "rgba(245, 158, 11, 0.16)";
         ctx.fillRect(x, y, bw, bh);
         ctx.strokeRect(x, y, bw, bh);
 
@@ -810,10 +968,10 @@
           const p = screenCorner(corner);
           ctx.beginPath();
           ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-          ctx.fillStyle = "#57d6a3";
+          ctx.fillStyle = "#10b981";
           ctx.fill();
           ctx.lineWidth = 2;
-          ctx.strokeStyle = "#0b1110";
+          ctx.strokeStyle = "#f8fafc";
           ctx.stroke();
         }
         ctx.restore();
@@ -821,9 +979,11 @@
 
       function canvasPoint(event) {
         const rect = canvas.getBoundingClientRect();
+        const scaleX = rect.width ? canvas.clientWidth / rect.width : 1;
+        const scaleY = rect.height ? canvas.clientHeight / rect.height : 1;
         return {
-          x: event.clientX - rect.left,
-          y: event.clientY - rect.top,
+          x: (event.clientX - rect.left) * scaleX,
+          y: (event.clientY - rect.top) * scaleY,
         };
       }
 
@@ -896,24 +1056,25 @@
         return (isSpaceDown && event.button === 0) || event.button === 1 || event.button === 2;
       }
 
-      function updateHandle(handle, point) {
+      function updateHandle(activeDrag, point) {
         if (!box) {
           return;
         }
-        const next = { ...box };
-        if (handle === "nw" || handle === "sw") {
-          next.x1 = point.x;
+        const b = normalizeBox(box);
+        if (!b) {
+          return;
         }
-        if (handle === "ne" || handle === "se") {
-          next.x2 = point.x;
+        const anchors = {
+          nw: { x: b.x2, y: b.y2 },
+          ne: { x: b.x1, y: b.y2 },
+          sw: { x: b.x2, y: b.y1 },
+          se: { x: b.x1, y: b.y1 },
+        };
+        const anchor = anchors[activeDrag.handle];
+        if (anchor) {
+          activeDrag.rectMode = activeDrag.rectMode || shouldStretchToRect(anchor.x, anchor.y, point.x, point.y);
+          box = boxFromAnchor(anchor.x, anchor.y, point.x, point.y, activeDrag.rectMode);
         }
-        if (handle === "nw" || handle === "ne") {
-          next.y1 = point.y;
-        }
-        if (handle === "sw" || handle === "se") {
-          next.y2 = point.y;
-        }
-        box = next;
       }
 
       function labelPathFor(entry) {
@@ -946,11 +1107,13 @@
         const cy = parts[2] * h;
         const bw = parts[3] * w;
         const bh = parts[4] * h;
+        const mode = Math.abs(bw - bh) > Math.max(bw, bh) * 0.05 ? "rect" : "square";
         return normalizeBox({
           x1: cx - bw / 2,
           y1: cy - bh / 2,
           x2: cx + bw / 2,
           y2: cy + bh / 2,
+          mode,
         });
       }
 
@@ -1000,11 +1163,34 @@
         return `0 ${format(cx)} ${format(cy)} ${format(bw)} ${format(bh)}\n`;
       }
 
-      function markBackendLabelSaved(entry, created) {
-        if (!backendMode || !created || entry.labelExists) {
+      function labelStatusFromYoloText(text) {
+        return text.trim() ? "ball" : "empty";
+      }
+
+      function applyStatusDelta(target, status, delta) {
+        if (!target) {
           return;
         }
-        entry.labelExists = true;
+        const normalized = normalizeLabelStatus(status);
+        target[normalized] = Math.max(0, countValue(target[normalized]) + delta);
+        if (normalized !== "unlabeled") {
+          target.labeled = Math.max(0, countValue(target.labeled) + delta);
+        }
+      }
+
+      function updateBackendLabelStatus(entry, previousStatus, nextStatus) {
+        if (!backendMode) {
+          return;
+        }
+        const previous = normalizeLabelStatus(
+          previousStatus || entry.labelStatus || (entry.labelExists ? "ball" : "unlabeled")
+        );
+        const next = normalizeLabelStatus(nextStatus);
+        entry.labelStatus = next;
+        entry.labelExists = next !== "unlabeled";
+        if (previous === next) {
+          return;
+        }
         const video = findVideo(entry.video || selectedVideoId);
         if (!video || !video.cameras) {
           return;
@@ -1013,8 +1199,10 @@
         if (!stats) {
           return;
         }
-        stats.labeled = Math.min((stats.labeled || 0) + 1, stats.total || 0);
-        video.labeled = Math.min((video.labeled || 0) + 1, video.total || 0);
+        applyStatusDelta(stats, previous, -1);
+        applyStatusDelta(stats, next, 1);
+        applyStatusDelta(video, previous, -1);
+        applyStatusDelta(video, next, 1);
         renderVideoList();
       }
 
@@ -1025,12 +1213,17 @@
         const entry = images[currentIndex];
         try {
           if (backendMode) {
+            const text = yoloText();
             const result = await apiJson(apiUrl("/api/labels", labelPathFor(entry)), {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ text: yoloText() }),
+              body: JSON.stringify({ text }),
             });
-            markBackendLabelSaved(entry, Boolean(result.created));
+            updateBackendLabelStatus(
+              entry,
+              result.previous_status,
+              result.label_status || labelStatusFromYoloText(text)
+            );
             setStatus(`Saved ${labelPathFor(entry)}`);
             return true;
           }
@@ -1051,29 +1244,51 @@
         }
       }
 
-      async function loadIndex(index) {
+      async function loadIndex(index, options = {}) {
         if (index < 0 || index >= images.length) {
           return;
         }
+        const updateTimeline = options.updateTimeline !== false;
+        const previousIndex = currentIndex;
+        const previousImage = currentImage;
+        const previousBox = box;
         const token = ++loadToken;
         currentIndex = index;
-        currentImage = null;
         box = null;
+        if (updateTimeline) {
+          renderVideoList();
+        }
         updateUi();
         render();
 
         const entry = images[index];
         let url = apiUrl("/api/images", entry.path);
-        if (!backendMode) {
-          const file = await entry.handle.getFile();
-          url = URL.createObjectURL(file);
+        let img = null;
+        try {
+          if (!backendMode) {
+            const file = await entry.handle.getFile();
+            url = URL.createObjectURL(file);
+          }
+          img = new Image();
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+            img.src = url;
+          });
+        } catch (error) {
+          console.error(error);
+          releaseUrl(url);
+          if (token === loadToken) {
+            currentIndex = previousIndex;
+            currentImage = previousImage;
+            box = previousBox;
+            computeView();
+            updateUi();
+            render();
+            setStatus(error.message || "Could not load image");
+          }
+          return;
         }
-        const img = new Image();
-        await new Promise((resolve, reject) => {
-          img.onload = resolve;
-          img.onerror = reject;
-          img.src = url;
-        });
         if (token !== loadToken) {
           releaseUrl(url);
           return;
@@ -1150,6 +1365,7 @@
         const data = await apiJson(apiQuery("/api/images", { video: videoId, camera }));
         images = normalizeBackendImages(data.images || []);
         currentIndex = images.length ? 0 : -1;
+        renderVideoList();
         updateUi();
         if (images.length) {
           await loadIndex(0);
@@ -1267,10 +1483,21 @@
         canvas.setPointerCapture(event.pointerId);
         const handle = hitHandle(event);
         if (handle) {
-          drag = { type: "handle", handle, pointerId: event.pointerId };
+          drag = {
+            type: "handle",
+            handle,
+            pointerId: event.pointerId,
+            rectMode: event.shiftKey || normalizeBox(box)?.mode === "rect",
+          };
         } else {
           box = { x1: point.x, y1: point.y, x2: point.x, y2: point.y };
-          drag = { type: "draw", pointerId: event.pointerId };
+          drag = {
+            type: "draw",
+            pointerId: event.pointerId,
+            anchorX: point.x,
+            anchorY: point.y,
+            rectMode: event.shiftKey,
+          };
         }
         render();
       });
@@ -1297,10 +1524,11 @@
         }
         const point = imagePoint(event);
         if (drag.type === "handle") {
-          updateHandle(drag.handle, point);
+          drag.rectMode = drag.rectMode || event.shiftKey;
+          updateHandle(drag, point);
         } else if (box) {
-          box.x2 = point.x;
-          box.y2 = point.y;
+          drag.rectMode = drag.rectMode || event.shiftKey || shouldStretchToRect(drag.anchorX, drag.anchorY, point.x, point.y);
+          box = boxFromAnchor(drag.anchorX, drag.anchorY, point.x, point.y, drag.rectMode);
         }
         render();
       });
@@ -1419,6 +1647,9 @@
       });
 
       window.addEventListener("resize", resizeCanvas);
+      if ("ResizeObserver" in window) {
+        new ResizeObserver(resizeCanvas).observe(canvas);
+      }
       updateUi();
       resizeCanvas();
       initBackend();

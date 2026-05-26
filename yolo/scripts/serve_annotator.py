@@ -37,6 +37,9 @@ class ImageRecord:
     frame: int | None
 
 
+LabelStatus = str
+
+
 def iter_image_paths(root: Path) -> list[str]:
     if not root.exists():
         return []
@@ -70,6 +73,16 @@ def label_path_for_image(labels_root: Path, image_path: str) -> Path:
     return labels_root / Path(*label_rel.parts)
 
 
+def label_status_from_text(text: str) -> LabelStatus:
+    return "ball" if text.strip() else "empty"
+
+
+def label_status_for_path(path: Path) -> LabelStatus:
+    if not path.is_file():
+        return "unlabeled"
+    return label_status_from_text(path.read_text(encoding="utf-8"))
+
+
 def image_record_sort_key(record: ImageRecord) -> tuple[str, str, int, str]:
     frame = record.frame if record.frame is not None else 10**12
     return (record.video, record.camera, frame, record.path)
@@ -79,13 +92,15 @@ def image_entries(images_root: Path, labels_root: Path) -> list[dict[str, str | 
     records = [parse_image_path(path) for path in iter_image_paths(images_root)]
     entries = []
     for record in sorted(records, key=image_record_sort_key):
+        label_status = label_status_for_path(label_path_for_image(labels_root, record.path))
         entries.append(
             {
                 "path": record.path,
                 "video": record.video,
                 "camera": record.camera,
                 "frame": record.frame,
-                "label_exists": label_path_for_image(labels_root, record.path).is_file(),
+                "label_exists": label_status != "unlabeled",
+                "label_status": label_status,
             }
         )
     return entries
@@ -98,17 +113,30 @@ def build_video_summaries(images_root: Path, labels_root: Path) -> list[dict[str
         camera = str(entry["camera"])
         video = videos.setdefault(
             video_id,
-            {"id": video_id, "total": 0, "labeled": 0, "cameras": {}},
+            {"id": video_id, "total": 0, "labeled": 0, "unlabeled": 0, "empty": 0, "ball": 0, "cameras": {}},
         )
         cameras = video["cameras"]
         assert isinstance(cameras, dict)
-        stats = cameras.setdefault(camera, {"total": 0, "labeled": 0, "first_image": entry["path"]})
+        stats = cameras.setdefault(
+            camera,
+            {"total": 0, "labeled": 0, "unlabeled": 0, "empty": 0, "ball": 0, "first_image": entry["path"]},
+        )
         assert isinstance(stats, dict)
+        label_status = str(entry["label_status"])
         stats["total"] = int(stats["total"]) + 1
         video["total"] = int(video["total"]) + 1
-        if entry["label_exists"]:
+        if label_status == "unlabeled":
+            stats["unlabeled"] = int(stats["unlabeled"]) + 1
+            video["unlabeled"] = int(video["unlabeled"]) + 1
+        else:
             stats["labeled"] = int(stats["labeled"]) + 1
             video["labeled"] = int(video["labeled"]) + 1
+            if label_status == "empty":
+                stats["empty"] = int(stats["empty"]) + 1
+                video["empty"] = int(video["empty"]) + 1
+            elif label_status == "ball":
+                stats["ball"] = int(stats["ball"]) + 1
+                video["ball"] = int(video["ball"]) + 1
     return [videos[key] for key in sorted(videos)]
 
 
@@ -225,9 +253,17 @@ def create_app(
             path = safe_relative_path(labels_root, label_path, {".txt"})
         except ValueError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        created = not path.is_file()
+        previous_status = label_status_for_path(path)
+        created = previous_status == "unlabeled"
         byte_count = atomic_write_text(path, payload.text)
-        return {"ok": True, "path": label_path, "bytes": byte_count, "created": created}
+        return {
+            "ok": True,
+            "path": label_path,
+            "bytes": byte_count,
+            "created": created,
+            "previous_status": previous_status,
+            "label_status": label_status_from_text(payload.text),
+        }
 
     return app
 
