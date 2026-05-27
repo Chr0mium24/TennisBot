@@ -57,6 +57,10 @@
         @apply border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
       }
 
+      .tool-button-active {
+        @apply border-sky-300 bg-sky-50 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100;
+      }
+
       .annotator-input {
         @apply h-9 w-20 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-40;
         appearance: textfield;
@@ -241,6 +245,7 @@
     <button id="jump" class="tool-button" type="button" title="Jump to image number">Go</button>
     <button id="save" class="tool-button" type="button" title="Save current label">Save</button>
     <button id="clear" class="tool-button tool-button-danger" type="button" title="Clear current label">Clear</button>
+    <button id="autoDetect" class="tool-button" type="button" title="Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)">Auto</button>
     <button id="zoomOut" class="tool-button" type="button" title="Zoom out (-)">-</button>
     <button id="zoomReset" class="tool-button zoom-button" type="button" title="Fit view (0)">100%</button>
     <button id="zoomIn" class="tool-button" type="button" title="Zoom in (+)">+</button>
@@ -273,6 +278,14 @@
       const ZOOM_STEP = 1.25;
       const RECT_STRETCH_RATIO = 2.25;
       const RECT_STRETCH_MIN_SCREEN = 18;
+      const SELECTION_STORAGE_KEY = "tennis-yolo-selection";
+      const AUTO_STORAGE_KEY = "tennis-yolo-auto-annotate";
+      const AUTO_MAX_DIM = 1280;
+      const AUTO_MOTION_RADIUS = 2;
+      const AUTO_BOX_PADDING = 0.08;
+      const AUTO_BOX_MIN_PAD = 2;
+      const AUTO_BOX_MAX_IMAGE_RATIO = 0.025;
+      const AUTO_EQUIVALENT_DIAMETER_SCALE = 1.18;
       const buttons = {
         pickImages: document.getElementById("pickImages"),
         pickLabels: document.getElementById("pickLabels"),
@@ -281,6 +294,7 @@
         jump: document.getElementById("jump"),
         save: document.getElementById("save"),
         clear: document.getElementById("clear"),
+        autoDetect: document.getElementById("autoDetect"),
         zoomOut: document.getElementById("zoomOut"),
         zoomReset: document.getElementById("zoomReset"),
         zoomIn: document.getElementById("zoomIn"),
@@ -302,9 +316,11 @@
       let currentIndex = -1;
       let currentImage = null;
       let currentUrl = "";
+      let autoReferenceImage = null;
       let box = null;
       let drag = null;
       let isSpaceDown = false;
+      let autoAnnotateEnabled = readAutoAnnotateEnabled();
       let viewport = { zoom: 1, panX: 0, panY: 0 };
       let baseView = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
       let view = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
@@ -312,6 +328,106 @@
 
       function setStatus(message) {
         statusEl.textContent = message || "";
+      }
+
+      function readStoredSelection() {
+        try {
+          const raw = window.localStorage.getItem(SELECTION_STORAGE_KEY);
+          if (!raw) {
+            return null;
+          }
+          const parsed = JSON.parse(raw);
+          return parsed && typeof parsed === "object" ? parsed : null;
+        } catch (error) {
+          return null;
+        }
+      }
+
+      function writeStoredSelection() {
+        if (currentIndex < 0 || !images[currentIndex]) {
+          return;
+        }
+        const entry = images[currentIndex];
+        const payload = {
+          videoId: entry.video || selectedVideoId || "",
+          camera: entry.camera || selectedCamera || "",
+          path: entry.path || "",
+          index: currentIndex,
+          updatedAt: Date.now(),
+        };
+        try {
+          window.localStorage.setItem(SELECTION_STORAGE_KEY, JSON.stringify(payload));
+        } catch (error) {
+          // Selection persistence is a convenience; annotation still works without it.
+        }
+      }
+
+      function restoredImageIndex(selection) {
+        if (!images.length) {
+          return -1;
+        }
+        if (selection && typeof selection.path === "string" && selection.path) {
+          const pathIndex = images.findIndex((entry) => entry.path === selection.path);
+          if (pathIndex >= 0) {
+            return pathIndex;
+          }
+        }
+        const rawIndex = selection ? Number(selection.index) : NaN;
+        if (Number.isInteger(rawIndex) && rawIndex >= 0 && rawIndex < images.length) {
+          return rawIndex;
+        }
+        return 0;
+      }
+
+      function restoredVideoCamera(selection) {
+        if (!selection) {
+          return null;
+        }
+        const video = findVideo(String(selection.videoId || ""));
+        if (!video) {
+          return null;
+        }
+        const camera = String(selection.camera || "");
+        if (!cameraNames(video).includes(camera)) {
+          return null;
+        }
+        return { video, camera };
+      }
+
+      function readAutoAnnotateEnabled() {
+        try {
+          return window.localStorage.getItem(AUTO_STORAGE_KEY) === "1";
+        } catch (error) {
+          return false;
+        }
+      }
+
+      function writeAutoAnnotateEnabled(enabled) {
+        try {
+          window.localStorage.setItem(AUTO_STORAGE_KEY, enabled ? "1" : "0");
+        } catch (error) {
+          // Local storage can be unavailable in restrictive browser modes.
+        }
+      }
+
+      function updateAutoAnnotateButton() {
+        buttons.autoDetect.classList.toggle("tool-button-active", autoAnnotateEnabled);
+        buttons.autoDetect.textContent = autoAnnotateEnabled ? "Auto On" : "Auto";
+        buttons.autoDetect.title = autoAnnotateEnabled
+          ? "Auto annotation is on: motion difference + HSV on new images (T); center current box or candidate (C)"
+          : "Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)";
+      }
+
+      async function toggleAutoAnnotate() {
+        autoAnnotateEnabled = !autoAnnotateEnabled;
+        writeAutoAnnotateEnabled(autoAnnotateEnabled);
+        updateUi();
+        if (!autoAnnotateEnabled) {
+          setStatus("Auto annotation off");
+          return;
+        }
+        setStatus("Auto annotation on");
+        await autoAnnotateCurrent("toggle");
       }
 
       function isFileSystemAccessReady() {
@@ -687,6 +803,8 @@
         jumpIndexInput.placeholder = images.length && currentIndex >= 0 ? String(currentIndex + 1) : "#";
         buttons.save.disabled = currentIndex < 0 || !labelsAreWritable();
         buttons.clear.disabled = currentIndex < 0 || !labelsAreWritable();
+        buttons.autoDetect.disabled = !currentImage;
+        updateAutoAnnotateButton();
         buttons.zoomOut.disabled = !currentImage || viewport.zoom <= MIN_ZOOM;
         buttons.zoomIn.disabled = !currentImage || viewport.zoom >= MAX_ZOOM;
         buttons.zoomReset.disabled = !currentImage || (
@@ -798,6 +916,370 @@
       function boxIsUsable(raw) {
         const b = normalizeBox(raw);
         return Boolean(b && b.x2 - b.x1 >= 3 && b.y2 - b.y1 >= 3);
+      }
+
+      function autoAnalysisSize(image) {
+        const maxSide = Math.max(image.naturalWidth, image.naturalHeight);
+        const scale = Math.min(1, AUTO_MAX_DIM / Math.max(maxSide, 1));
+        return {
+          w: Math.max(1, Math.round(image.naturalWidth * scale)),
+          h: Math.max(1, Math.round(image.naturalHeight * scale)),
+        };
+      }
+
+      function scaledImageData(image, width, height) {
+        const offscreen = document.createElement("canvas");
+        offscreen.width = width;
+        offscreen.height = height;
+        const offscreenCtx = offscreen.getContext("2d", { willReadFrequently: true });
+        offscreenCtx.drawImage(image, 0, 0, width, height);
+        return offscreenCtx.getImageData(0, 0, width, height).data;
+      }
+
+      function hueDegrees(r, g, b, max, delta) {
+        if (delta <= 0) {
+          return 0;
+        }
+        let hue = 0;
+        if (max === r) {
+          hue = ((g - b) / delta) % 6;
+        } else if (max === g) {
+          hue = (b - r) / delta + 2;
+        } else {
+          hue = (r - g) / delta + 4;
+        }
+        hue *= 60;
+        return hue < 0 ? hue + 360 : hue;
+      }
+
+      function isTennisBallColor(r, g, b) {
+        const max = Math.max(r, g, b);
+        const min = Math.min(r, g, b);
+        const delta = max - min;
+        const value = max / 255;
+        const saturation = max > 0 ? delta / max : 0;
+        const hue = hueDegrees(r, g, b, max, delta);
+        const hsvYellowGreen = hue >= 38 && hue <= 95 && saturation >= 0.22 && value >= 0.35;
+        const brightYellowish =
+          max >= 145 &&
+          r + g > b * 2.35 + 55 &&
+          g >= b * 1.05 &&
+          r >= b * 0.95 &&
+          Math.abs(r - g) <= 90;
+        return hsvYellowGreen || brightYellowish;
+      }
+
+      function buildMotionIntegral(motion, width, height) {
+        const stride = width + 1;
+        const integral = new Uint32Array(stride * (height + 1));
+        for (let y = 0; y < height; y += 1) {
+          let rowSum = 0;
+          for (let x = 0; x < width; x += 1) {
+            rowSum += motion[y * width + x];
+            integral[(y + 1) * stride + x + 1] = integral[y * stride + x + 1] + rowSum;
+          }
+        }
+        return integral;
+      }
+
+      function integralSum(integral, width, x1, y1, x2, y2) {
+        const stride = width + 1;
+        return (
+          integral[y2 * stride + x2] -
+          integral[y1 * stride + x2] -
+          integral[y2 * stride + x1] +
+          integral[y1 * stride + x1]
+        );
+      }
+
+      function hasNearbyMotion(integral, width, height, x, y) {
+        const x1 = Math.max(0, x - AUTO_MOTION_RADIUS);
+        const y1 = Math.max(0, y - AUTO_MOTION_RADIUS);
+        const x2 = Math.min(width, x + AUTO_MOTION_RADIUS + 1);
+        const y2 = Math.min(height, y + AUTO_MOTION_RADIUS + 1);
+        return integralSum(integral, width, x1, y1, x2, y2) > 0;
+      }
+
+      function componentCandidate(mask, motion, start, width, height, stack) {
+        let stackSize = 0;
+        stack[stackSize] = start;
+        stackSize += 1;
+        mask[start] = 0;
+
+        let area = 0;
+        let motionCount = 0;
+        let xSum = 0;
+        let ySum = 0;
+        let minX = width;
+        let minY = height;
+        let maxX = 0;
+        let maxY = 0;
+
+        while (stackSize > 0) {
+          stackSize -= 1;
+          const index = stack[stackSize];
+          const x = index % width;
+          const y = Math.floor(index / width);
+          area += 1;
+          motionCount += motion[index];
+          xSum += x;
+          ySum += y;
+          minX = Math.min(minX, x);
+          minY = Math.min(minY, y);
+          maxX = Math.max(maxX, x);
+          maxY = Math.max(maxY, y);
+
+          for (let dy = -1; dy <= 1; dy += 1) {
+            const ny = y + dy;
+            if (ny < 0 || ny >= height) {
+              continue;
+            }
+            for (let dx = -1; dx <= 1; dx += 1) {
+              if (dx === 0 && dy === 0) {
+                continue;
+              }
+              const nx = x + dx;
+              if (nx < 0 || nx >= width) {
+                continue;
+              }
+              const next = ny * width + nx;
+              if (!mask[next]) {
+                continue;
+              }
+              mask[next] = 0;
+              stack[stackSize] = next;
+              stackSize += 1;
+            }
+          }
+        }
+
+        return { area, motionCount, xSum, ySum, minX, minY, maxX, maxY };
+      }
+
+      function candidateScore(candidate) {
+        const bw = candidate.maxX - candidate.minX + 1;
+        const bh = candidate.maxY - candidate.minY + 1;
+        const side = Math.max(bw, bh);
+        const minor = Math.max(1, Math.min(bw, bh));
+        const aspect = side / minor;
+        const fill = candidate.area / Math.max(1, bw * bh);
+        if (candidate.area < 2 || side < 2 || aspect > 5 || fill < 0.04) {
+          return -Infinity;
+        }
+        if (side > 220) {
+          return -Infinity;
+        }
+        const sizePenalty = side > 120 ? 0.15 : side > 80 ? 0.35 : side > 50 ? 0.7 : 1;
+        return (candidate.area + candidate.motionCount * 2) * (0.35 + fill) * sizePenalty;
+      }
+
+      function boxFromAutoCandidate(candidate, analysisWidth, analysisHeight) {
+        const scaleX = currentImage.naturalWidth / analysisWidth;
+        const scaleY = currentImage.naturalHeight / analysisHeight;
+        const bboxW = (candidate.maxX - candidate.minX + 1) * scaleX;
+        const bboxH = (candidate.maxY - candidate.minY + 1) * scaleY;
+        const bboxSide = Math.max(bboxW, bboxH);
+        const averageScale = (scaleX + scaleY) / 2;
+        const equivalentSide = Math.sqrt(candidate.area / Math.PI) * 2 * averageScale * AUTO_EQUIVALENT_DIAMETER_SCALE;
+        const side = clamp(equivalentSide, 6, Math.max(6, bboxSide * 1.04));
+        const cx = ((candidate.xSum / candidate.area) + 0.5) * scaleX;
+        const cy = ((candidate.ySum / candidate.area) + 0.5) * scaleY;
+        const maxAutoSide = Math.max(currentImage.naturalWidth, currentImage.naturalHeight) * AUTO_BOX_MAX_IMAGE_RATIO;
+        const paddedSide = Math.min(maxAutoSide, side + Math.max(AUTO_BOX_MIN_PAD * 2, side * AUTO_BOX_PADDING));
+        return normalizeBox({
+          x1: cx - paddedSide / 2,
+          y1: cy - paddedSide / 2,
+          x2: cx + paddedSide / 2,
+          y2: cy + paddedSide / 2,
+          mode: "square",
+        });
+      }
+
+      function focusBoxInView(raw, targetRatio = 0.4) {
+        const b = normalizeBox(raw);
+        if (!b || !currentImage) {
+          return false;
+        }
+        const cw = Math.max(1, canvas.clientWidth);
+        const ch = Math.max(1, canvas.clientHeight);
+        const boxSide = Math.max(b.x2 - b.x1, b.y2 - b.y1);
+        if (boxSide <= 0) {
+          return false;
+        }
+        baseView = computeBaseView();
+        const targetScreenSide = Math.min(cw, ch) * targetRatio;
+        const nextZoom = clamp(targetScreenSide / Math.max(boxSide * baseView.scale, 0.001), MIN_ZOOM, MAX_ZOOM);
+        const cx = (b.x1 + b.x2) / 2;
+        const cy = (b.y1 + b.y2) / 2;
+        viewport.zoom = nextZoom;
+        viewport.panX = cw / 2 - baseView.x - cx * baseView.scale * viewport.zoom;
+        viewport.panY = ch / 2 - baseView.y - cy * baseView.scale * viewport.zoom;
+        computeView();
+        return true;
+      }
+
+      function detectAutoBox(referenceImage, targetImage) {
+        if (!referenceImage || !targetImage) {
+          return null;
+        }
+        if (
+          referenceImage.naturalWidth !== targetImage.naturalWidth ||
+          referenceImage.naturalHeight !== targetImage.naturalHeight
+        ) {
+          return null;
+        }
+
+        const { w, h } = autoAnalysisSize(targetImage);
+        const total = w * h;
+        const previousData = scaledImageData(referenceImage, w, h);
+        const currentData = scaledImageData(targetImage, w, h);
+        const motion = new Uint8Array(total);
+        const color = new Uint8Array(total);
+
+        for (let i = 0; i < total; i += 1) {
+          const offset = i * 4;
+          const r = currentData[offset];
+          const g = currentData[offset + 1];
+          const b = currentData[offset + 2];
+          const pr = previousData[offset];
+          const pg = previousData[offset + 1];
+          const pb = previousData[offset + 2];
+          const diff = Math.abs(r - pr) + Math.abs(g - pg) + Math.abs(b - pb);
+          const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+          const prevLum = 0.299 * pr + 0.587 * pg + 0.114 * pb;
+          motion[i] = diff >= 52 || Math.abs(lum - prevLum) >= 20 ? 1 : 0;
+          color[i] = isTennisBallColor(r, g, b) ? 1 : 0;
+        }
+
+        const motionIntegral = buildMotionIntegral(motion, w, h);
+        const mask = new Uint8Array(total);
+        for (let y = 0; y < h; y += 1) {
+          for (let x = 0; x < w; x += 1) {
+            const index = y * w + x;
+            if (color[index] && hasNearbyMotion(motionIntegral, w, h, x, y)) {
+              mask[index] = 1;
+            }
+          }
+        }
+
+        const stack = new Int32Array(total);
+        let best = null;
+        let bestScore = -Infinity;
+        for (let index = 0; index < total; index += 1) {
+          if (!mask[index]) {
+            continue;
+          }
+          const candidate = componentCandidate(mask, motion, index, w, h, stack);
+          const score = candidateScore(candidate);
+          if (score > bestScore) {
+            best = candidate;
+            bestScore = score;
+          }
+        }
+
+        return best && bestScore > 0 ? boxFromAutoCandidate(best, w, h) : null;
+      }
+
+      function canAutoAnnotate(entry) {
+        if (!currentImage || !autoReferenceImage || box) {
+          return false;
+        }
+        if (backendMode && normalizeLabelStatus(entry && entry.labelStatus) !== "unlabeled") {
+          return false;
+        }
+        return true;
+      }
+
+      function canDetectCurrentCandidate() {
+        return Boolean(currentImage && autoReferenceImage);
+      }
+
+      async function autoAnnotateCurrent(reason = "auto", expectedToken = loadToken) {
+        const entry = images[currentIndex];
+        if (!entry || !currentImage) {
+          return false;
+        }
+        if (!autoReferenceImage) {
+          if (reason === "toggle") {
+            setStatus("Auto on; go to next frame to detect");
+          }
+          return false;
+        }
+        if (!canAutoAnnotate(entry)) {
+          return false;
+        }
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (expectedToken !== loadToken || !canAutoAnnotate(entry)) {
+          return false;
+        }
+
+        let detected = null;
+        try {
+          detected = detectAutoBox(autoReferenceImage, currentImage);
+        } catch (error) {
+          console.warn("Auto annotation failed", error);
+          if (reason === "toggle") {
+            setStatus(error.message || "Auto annotation failed");
+          }
+          return false;
+        }
+        if (expectedToken !== loadToken || !canAutoAnnotate(entry)) {
+          return false;
+        }
+        if (!detected || !boxIsUsable(detected)) {
+          if (reason !== "load") {
+            setStatus("Auto: no motion/HSV candidate");
+          }
+          return false;
+        }
+        focusBoxInView(detected, 0.4);
+        render();
+        setStatus("Auto centered on candidate; draw the ball box");
+        return true;
+      }
+
+      async function centerCurrentBoxOrAuto() {
+        if (!currentImage) {
+          return false;
+        }
+        if (boxIsUsable(box)) {
+          focusBoxInView(box, 0.4);
+          updateUi();
+          render();
+          setStatus("Centered on current box");
+          return true;
+        }
+        if (!canDetectCurrentCandidate()) {
+          setStatus("No box; go to next frame before auto center");
+          return false;
+        }
+
+        const expectedToken = loadToken;
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        if (expectedToken !== loadToken || !canDetectCurrentCandidate() || boxIsUsable(box)) {
+          return false;
+        }
+
+        let detected = null;
+        try {
+          detected = detectAutoBox(autoReferenceImage, currentImage);
+        } catch (error) {
+          console.warn("Auto center failed", error);
+          setStatus(error.message || "Auto center failed");
+          return false;
+        }
+        if (expectedToken !== loadToken || boxIsUsable(box)) {
+          return false;
+        }
+        if (!detected || !boxIsUsable(detected)) {
+          setStatus("Auto center: no motion/HSV candidate");
+          return false;
+        }
+        focusBoxInView(detected, 0.4);
+        updateUi();
+        render();
+        setStatus("Auto centered on candidate; draw the ball box");
+        return true;
       }
 
       function computeBaseView() {
@@ -1252,6 +1734,7 @@
         const previousIndex = currentIndex;
         const previousImage = currentImage;
         const previousBox = box;
+        const previousAutoReference = autoReferenceImage;
         const token = ++loadToken;
         currentIndex = index;
         box = null;
@@ -1282,6 +1765,7 @@
             currentIndex = previousIndex;
             currentImage = previousImage;
             box = previousBox;
+            autoReferenceImage = previousAutoReference;
             computeView();
             updateUi();
             render();
@@ -1298,6 +1782,14 @@
         }
         currentUrl = url;
         currentImage = img;
+        autoReferenceImage =
+          previousIndex >= 0 &&
+          previousIndex !== index &&
+          previousImage &&
+          previousImage.naturalWidth === img.naturalWidth &&
+          previousImage.naturalHeight === img.naturalHeight
+            ? previousImage
+            : null;
         computeView();
         try {
           box = await loadLabel(entry);
@@ -1307,6 +1799,10 @@
           box = null;
           setStatus(error.message || "Could not load label");
         }
+        if (autoAnnotateEnabled) {
+          await autoAnnotateCurrent("load", token);
+        }
+        writeStoredSelection();
         updateUi();
         render();
       }
@@ -1357,20 +1853,22 @@
         await go(1);
       }
 
-      async function selectVideoCamera(videoId, camera) {
+      async function selectVideoCamera(videoId, camera, options = {}) {
         selectedVideoId = videoId;
         selectedCamera = camera;
         renderVideoList();
         setStatus("Loading images");
         const data = await apiJson(apiQuery("/api/images", { video: videoId, camera }));
         images = normalizeBackendImages(data.images || []);
-        currentIndex = images.length ? 0 : -1;
+        const targetIndex = restoredImageIndex(options.selection || null);
+        currentIndex = targetIndex;
         renderVideoList();
         updateUi();
         if (images.length) {
-          await loadIndex(0);
+          await loadIndex(targetIndex);
         } else {
           currentImage = null;
+          autoReferenceImage = null;
           box = null;
           setStatus("No images found");
           render();
@@ -1397,6 +1895,7 @@
           await loadIndex(0);
         } else {
           currentImage = null;
+          autoReferenceImage = null;
           box = null;
           setStatus("No images found");
           render();
@@ -1434,16 +1933,19 @@
           imageRoot = null;
           labelRoot = null;
           videos = data.videos;
-          const firstVideo = videos[0] || null;
-          const firstCamera = firstVideo ? cameraNames(firstVideo)[0] : "";
+          const storedSelection = readStoredSelection();
+          const restored = restoredVideoCamera(storedSelection);
+          const firstVideo = restored ? restored.video : videos[0] || null;
+          const firstCamera = restored ? restored.camera : firstVideo ? cameraNames(firstVideo)[0] : "";
           updateUi();
           renderVideoList();
           if (firstVideo && firstCamera) {
-            await selectVideoCamera(firstVideo.id, firstCamera);
+            await selectVideoCamera(firstVideo.id, firstCamera, { selection: restored ? storedSelection : null });
           } else {
             images = [];
             currentIndex = -1;
             currentImage = null;
+            autoReferenceImage = null;
             box = null;
             setStatus("Backend ready, no images found");
             render();
@@ -1593,6 +2095,12 @@
         }
       });
       buttons.save.addEventListener("click", () => saveCurrent());
+      buttons.autoDetect.addEventListener("click", () => {
+        toggleAutoAnnotate().catch((error) => {
+          console.error(error);
+          setStatus(error.message || "Auto annotation failed");
+        });
+      });
       buttons.zoomOut.addEventListener("click", () => zoomAt(centerPoint(), 1 / ZOOM_STEP));
       buttons.zoomIn.addEventListener("click", () => zoomAt(centerPoint(), ZOOM_STEP));
       buttons.zoomReset.addEventListener("click", resetZoom);
@@ -1622,6 +2130,12 @@
         } else if (key === "d") {
           event.preventDefault();
           await saveAndGoNext();
+        } else if (key === "t") {
+          event.preventDefault();
+          await toggleAutoAnnotate();
+        } else if (key === "c") {
+          event.preventDefault();
+          await centerCurrentBoxOrAuto();
         } else if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
           box = null;
