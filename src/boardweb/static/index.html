@@ -19,11 +19,13 @@ h1{font-size:1.28rem;font-weight:700;color:#111827;letter-spacing:0}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .status-text{font-size:.82rem;font-weight:700;color:#374151}
 .panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
-.toolbar{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:14px}
-button{min-height:38px;padding:8px 14px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:.86rem;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
-button:hover{background:#f9fafb;border-color:#9ca3af}
-button:disabled{opacity:.45;cursor:not-allowed}
-.btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
+	.toolbar{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:14px}
+	button{min-height:38px;padding:8px 14px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:.86rem;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
+	button:hover{background:#f9fafb;border-color:#9ca3af}
+	button:disabled{opacity:.45;cursor:not-allowed}
+	.toggle-label{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 10px;border:1px solid #d1d5db;border-radius:7px;background:#f9fafb;color:#374151;font-size:.82rem;font-weight:650;white-space:nowrap}
+	.toggle-label input{width:16px;height:16px;accent-color:#2563eb}
+	.btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
 .btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8}
 .btn-record{background:#dc2626;border-color:#dc2626;color:#fff}
 .btn-record:hover{background:#b91c1c;border-color:#b91c1c}
@@ -93,11 +95,15 @@ tr:hover td{background:#fbfdff}
     </div>
   </div>
 
-  <div class="toolbar panel">
-    <button class="btn-record" id="btnRecord" onclick="toggleRecord()">Start Record</button>
-    <button class="btn-primary" id="btnPreview" onclick="togglePreview()">Live Preview</button>
-    <button class="btn-light" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
-  </div>
+	  <div class="toolbar panel">
+	    <button class="btn-record" id="btnRecord" onclick="toggleRecord()">Start Record</button>
+	    <button class="btn-primary" id="btnPreview" onclick="togglePreview()">Live Preview</button>
+	    <button class="btn-light" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
+	    <label class="toggle-label" title="Start live preview automatically after recording starts">
+	      <input id="autoPreviewToggle" type="checkbox" onchange="setAutoPreview(this.checked)">
+	      Auto Preview
+	    </label>
+	  </div>
 
   <div class="cameras">
     <div class="cam-panel panel">
@@ -161,6 +167,8 @@ let sessions = {};
 let visibleSessionKeys = [];
 let selectedSessions = {};
 let pendingDownloadKeys = [];
+const AUTO_PREVIEW_KEY = 'tennisbot-board-auto-preview';
+let autoPreview = localStorage.getItem(AUTO_PREVIEW_KEY) !== 'false';
 
 function $(id) { return document.getElementById(id); }
 
@@ -198,6 +206,15 @@ function updateUI(mode) {
 
 function updatePreviewButton() {
   $('btnPreview').textContent = previewLive ? 'Stop Preview' : 'Live Preview';
+}
+
+function setAutoPreview(enabled) {
+  autoPreview = enabled;
+  localStorage.setItem(AUTO_PREVIEW_KEY, enabled ? 'true' : 'false');
+}
+
+function initAutoPreviewToggle() {
+  $('autoPreviewToggle').checked = autoPreview;
 }
 
 function updateBatchButtons() {
@@ -299,7 +316,7 @@ async function startRecord() {
   var session = now.getFullYear() + pad(now.getMonth() + 1) + pad(now.getDate()) + '_' +
     pad(now.getHours()) + pad(now.getMinutes()) + pad(now.getSeconds());
   var data = await apiPost('/api/record/start?session=' + session);
-  if (data.ok && !previewLive) await startPreview();
+  if (data.ok && autoPreview && !previewLive) await startPreview();
 }
 
 async function stopRecord() {
@@ -470,6 +487,7 @@ async function fetchRecordings() {
   } catch(e) {}
 }
 
+initAutoPreviewToggle();
 fetchStatus();
 fetchRecordings();
 setInterval(fetchStatus, 3000);
