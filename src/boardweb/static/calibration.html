@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Calibration</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f7fb;color:#1f2937;min-height:100vh}
+.container{max-width:1180px;margin:0 auto;padding:18px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
+.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+h1{font-size:1.28rem;font-weight:700;color:#111827;letter-spacing:0}
+.nav{display:flex;align-items:center;gap:8px}
+.nav a{min-height:34px;display:inline-flex;align-items:center;padding:7px 11px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;text-decoration:none;font-size:.82rem;font-weight:700}
+.nav a.active{background:#111827;border-color:#111827;color:#fff}
+.status-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
+.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block;background:#9ca3af}
+.status-dot.live{background:#2563eb}
+.status-dot.ready{background:#22c55e}
+.status-dot.waiting{background:#f59e0b}
+.status-text{font-size:.82rem;font-weight:700;color:#374151}
+.panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
+.toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;margin-bottom:14px;flex-wrap:wrap}
+.controls{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+button{min-height:38px;padding:8px 14px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:.86rem;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
+button:hover{background:#f9fafb;border-color:#9ca3af}
+button:disabled{opacity:.45;cursor:not-allowed}
+.btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
+.btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8}
+.btn-save{background:#15803d;border-color:#15803d;color:#fff}
+.btn-save:hover{background:#166534;border-color:#166534}
+.btn-light{background:#f9fafb}
+.message{font-size:.86rem;font-weight:700;color:#6b7280;min-height:22px}
+.message.ready{color:#15803d}
+.message.waiting{color:#b45309}
+.cameras{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cam-panel{overflow:hidden}
+.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-bottom:1px solid #e5e7eb}
+.panel-title h2{font-size:.9rem;color:#111827;font-weight:700}
+.pill{display:inline-flex;align-items:center;min-height:26px;padding:4px 9px;border:1px solid #dbe4f0;border-radius:999px;background:#f8fafc;color:#475569;font-size:.76rem;font-weight:750;white-space:nowrap}
+.pill.good{border-color:#bbf7d0;background:#f0fdf4;color:#15803d}
+.pill.warn{border-color:#fde68a;background:#fffbeb;color:#b45309}
+.cam-view{background:#0b0f17;overflow:hidden;aspect-ratio:16/9;display:flex;align-items:center;justify-content:center}
+.cam-panel img{display:block;width:100%;height:100%;object-fit:contain}
+.cam-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:10px 13px;border-top:1px solid #e5e7eb;background:#fbfdff}
+.stat{display:grid;gap:3px}
+.stat span{font-size:.72rem;color:#6b7280;font-weight:650}
+.stat strong{font-size:.92rem;color:#111827}
+.last-save{margin-top:14px;padding:12px 13px;font-size:.84rem;color:#4b5563;display:none}
+.last-save.visible{display:block}
+.last-save strong{display:block;color:#111827;margin-bottom:6px}
+.last-save code{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;background:#f8fafc;border:1px solid #e5e7eb;border-radius:6px;padding:7px;margin-top:5px;color:#374151}
+@media(max-width:760px){
+  .container{padding:12px}
+  .topbar{align-items:flex-start;flex-direction:column}
+  .toolbar{align-items:stretch;flex-direction:column}
+  .controls{width:100%}
+  .controls button{flex:1 1 140px}
+  .cameras{grid-template-columns:1fr}
+  .cam-stats{grid-template-columns:1fr 1fr}
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <h1>TennisBot 标定模式</h1>
+      <nav class="nav" aria-label="mode navigation">
+        <a href="/">录制模式</a>
+        <a class="active" href="/calibration">标定模式</a>
+      </nav>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">未启动</span>
+    </div>
+  </div>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-primary" id="btnStart" onclick="startCalibration(true)">开始预览</button>
+      <button class="btn-light" id="btnStop" onclick="stopCalibration()">停止预览</button>
+      <button class="btn-save" id="btnSave" onclick="savePair()" disabled>保存双图</button>
+    </div>
+    <div class="message waiting" id="stableMessage">等待画面和标定点稳定</div>
+  </div>
+
+  <div class="cameras">
+    <div class="cam-panel panel">
+      <div class="panel-title">
+        <h2>Camera 1</h2>
+        <span class="pill warn" id="cam1Stable">等待稳定</span>
+      </div>
+      <div class="cam-view"><img id="cam1img" alt="Camera 1 calibration preview" src=""></div>
+      <div class="cam-stats">
+        <div class="stat"><span>点数</span><strong id="cam1Points">0</strong></div>
+        <div class="stat"><span>稳定帧</span><strong id="cam1Frames">0</strong></div>
+        <div class="stat"><span>画面</span><strong id="cam1Size">-</strong></div>
+      </div>
+    </div>
+
+    <div class="cam-panel panel">
+      <div class="panel-title">
+        <h2>Camera 2</h2>
+        <span class="pill warn" id="cam2Stable">等待稳定</span>
+      </div>
+      <div class="cam-view"><img id="cam2img" alt="Camera 2 calibration preview" src=""></div>
+      <div class="cam-stats">
+        <div class="stat"><span>点数</span><strong id="cam2Points">0</strong></div>
+        <div class="stat"><span>稳定帧</span><strong id="cam2Frames">0</strong></div>
+        <div class="stat"><span>画面</span><strong id="cam2Size">-</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="last-save panel" id="lastSave"></div>
+</div>
+
+<script>
+let calibrationLive = false;
+let saveReady = false;
+let saving = false;
+let statusTimer = null;
+
+function $(id) { return document.getElementById(id); }
+
+async function apiPost(url) {
+  try {
+    var res = await fetch(url, {method: 'POST'});
+    var data = await res.json();
+    if (!data.ok && data.message) setMessage(data.message, false);
+    return data;
+  } catch(e) {
+    setMessage('请求失败: ' + e.message, false);
+    return {ok: false, message: e.message};
+  }
+}
+
+function streamUrl(cam) {
+  return '/api/calibration/' + cam + '/stream?t=' + Date.now();
+}
+
+function attachStreams() {
+  $('cam1img').src = streamUrl('cam1');
+  $('cam2img').src = streamUrl('cam2');
+}
+
+function clearStreams() {
+  $('cam1img').removeAttribute('src');
+  $('cam2img').removeAttribute('src');
+}
+
+function setMessage(text, ready) {
+  $('stableMessage').textContent = text;
+  $('stableMessage').className = 'message ' + (ready ? 'ready' : 'waiting');
+}
+
+function updateButtons() {
+  $('btnStart').disabled = calibrationLive;
+  $('btnStop').disabled = !calibrationLive;
+  $('btnSave').disabled = !saveReady || saving;
+}
+
+async function startCalibration(manual) {
+  var data = await apiPost('/api/calibration/start');
+  if (!data.ok) {
+    updateButtons();
+    return;
+  }
+  calibrationLive = true;
+  attachStreams();
+  updateButtons();
+  await fetchCalibrationStatus();
+  if (manual) setMessage('等待画面和标定点稳定', false);
+}
+
+async function stopCalibration() {
+  calibrationLive = false;
+  saveReady = false;
+  clearStreams();
+  updateButtons();
+  await apiPost('/api/calibration/stop');
+  await fetchCalibrationStatus();
+}
+
+function cameraByName(data, name) {
+  return (data.cameras || []).find(function(camera) { return camera.name === name; }) || {};
+}
+
+function renderCamera(name, data) {
+  var prefix = name;
+  var points = data.points || 0;
+  $(prefix + 'Points').textContent = points;
+  $(prefix + 'Frames').textContent = data.stable_frames || 0;
+  $(prefix + 'Size').textContent = data.image_size ? data.image_size[0] + 'x' + data.image_size[1] : '-';
+  var stableEl = $(prefix + 'Stable');
+  stableEl.textContent = data.stable ? '识别稳定' : '等待稳定';
+  stableEl.className = data.stable ? 'pill good' : 'pill warn';
+}
+
+function renderStatus(data) {
+  calibrationLive = !!data.active;
+  saveReady = !!data.ready_to_save;
+  renderCamera('cam1', cameraByName(data, 'cam1'));
+  renderCamera('cam2', cameraByName(data, 'cam2'));
+
+  var dotClass = data.ready_to_save ? 'ready' : (data.active ? 'waiting' : '');
+  $('statusDot').className = 'status-dot ' + dotClass;
+  $('statusText').textContent = data.ready_to_save ? '可保存' : (data.active ? '标定中' : '未启动');
+  setMessage(data.message || '等待画面和标定点稳定', !!data.ready_to_save);
+  updateButtons();
+}
+
+async function fetchCalibrationStatus() {
+  try {
+    var res = await fetch('/api/calibration/status');
+    var data = await res.json();
+    renderStatus(data);
+  } catch(e) {}
+}
+
+async function savePair() {
+  if (!saveReady || saving) return;
+  saving = true;
+  updateButtons();
+  var data = await apiPost('/api/calibration/save');
+  saving = false;
+  updateButtons();
+  if (!data.ok) return;
+  var files = (data.files || []).map(function(file) { return '<code>' + file + '</code>'; }).join('');
+  $('lastSave').className = 'last-save panel visible';
+  $('lastSave').innerHTML = '<strong>' + (data.message || '已保存') + '</strong>' + files;
+  setMessage('已保存，继续保持稳定可再次保存', true);
+}
+
+window.addEventListener('beforeunload', function() {
+  if (calibrationLive) navigator.sendBeacon('/api/calibration/stop');
+});
+
+statusTimer = setInterval(fetchCalibrationStatus, 1000);
+fetchCalibrationStatus().then(function() {
+  startCalibration(false);
+});
+</script>
+</body>
+</html>

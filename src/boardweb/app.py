@@ -16,6 +16,8 @@ from starlette.background import BackgroundTask
 
 from boardweb.config import BOARD_CONFIG
 from boardweb.models import (
+    CalibrationSaveResponse,
+    CalibrationStatusResponse,
     CommandResponse,
     FileBatchRequest,
     Mode,
@@ -36,6 +38,7 @@ manager = ProcessManager(BOARD_CONFIG)
 async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     BOARD_CONFIG.recording_dir.mkdir(parents=True, exist_ok=True)
     BOARD_CONFIG.snapshot_dir.mkdir(parents=True, exist_ok=True)
+    BOARD_CONFIG.calibration_dir.mkdir(parents=True, exist_ok=True)
     yield
     manager.stop_all()
 
@@ -52,6 +55,14 @@ async def index() -> HTMLResponse:
     if index_path.exists():
         return HTMLResponse(content=index_path.read_text(encoding="utf-8"))
     return HTMLResponse(content="<h1>TennisBot Board Control</h1><p>No index.html found</p>")
+
+
+@app.get("/calibration", response_class=HTMLResponse)
+async def calibration() -> HTMLResponse:
+    calibration_path = STATIC_DIR / "calibration.html"
+    if calibration_path.exists():
+        return HTMLResponse(content=calibration_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>TennisBot Calibration</h1><p>No calibration.html found</p>")
 
 
 @app.get("/api/status", response_model=StatusResponse)
@@ -120,6 +131,62 @@ async def preview_stream(cam_name: str) -> StreamingResponse:
         )
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/calibration/start", response_model=CommandResponse)
+async def calibration_start() -> CommandResponse:
+    try:
+        manager.start_calibration()
+        return CommandResponse(ok=True, message="Calibration mode started")
+    except Exception as exc:
+        logger.exception("Failed to start calibration mode")
+        return CommandResponse(ok=False, message=str(exc))
+
+
+@app.post("/api/calibration/stop", response_model=CommandResponse)
+async def calibration_stop() -> CommandResponse:
+    try:
+        manager.stop_calibration()
+        return CommandResponse(ok=True, message="Calibration mode stopped")
+    except Exception as exc:
+        logger.exception("Failed to stop calibration mode")
+        return CommandResponse(ok=False, message=str(exc))
+
+
+@app.get("/api/calibration/status", response_model=CalibrationStatusResponse)
+async def calibration_status() -> CalibrationStatusResponse:
+    return manager.calibration_status()
+
+
+@app.get("/api/calibration/{cam_name}/stream")
+async def calibration_stream(cam_name: str) -> StreamingResponse:
+    cam = _camera_by_name(cam_name)
+    try:
+        return StreamingResponse(
+            manager.stream_calibration(cam),
+            media_type=f"multipart/x-mixed-replace; boundary={PREVIEW_BOUNDARY}",
+            headers={
+                "Cache-Control": "no-cache",
+                "Pragma": "no-cache",
+                "X-Accel-Buffering": "no",
+            },
+        )
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc))
+
+
+@app.post("/api/calibration/save", response_model=CalibrationSaveResponse)
+async def calibration_save() -> CalibrationSaveResponse:
+    try:
+        files = manager.capture_calibration_pair()
+        return CalibrationSaveResponse(
+            ok=True,
+            message=f"Saved calibration pair: {len(files)} file(s)",
+            files=[str(path) for path in files],
+        )
+    except Exception as exc:
+        logger.exception("Failed to save calibration pair")
+        return CalibrationSaveResponse(ok=False, message=str(exc), files=[])
 
 
 @app.get("/api/snapshot/{cam_name}")

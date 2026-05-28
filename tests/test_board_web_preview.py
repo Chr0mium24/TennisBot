@@ -1,9 +1,13 @@
 from pathlib import Path
 from io import BytesIO
 
+import cv2
+
 from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
+from boardweb.config import CharucoConfig
 from boardweb.models import Mode
 from boardweb.pipeline import (
+    CalibrationFrameAnalyzer,
     PREVIEW_BOUNDARY,
     ProcessManager,
     build_record_pipeline,
@@ -70,6 +74,52 @@ def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path
 
     manager.stop_preview()
     assert manager.mode == Mode.IDLE
+
+
+def test_calibration_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = BoardConfig(
+        cameras=(cam,),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        calibration_dir=tmp_path / "calibration",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+
+    manager.start_calibration()
+    assert manager.mode == Mode.CALIBRATION
+    assert manager.calibration_status().active
+
+    manager.stop_calibration()
+    assert manager.mode == Mode.IDLE
+
+
+def test_calibration_analyzer_counts_points_and_reports_stable() -> None:
+    cfg = CharucoConfig(stable_frames=2)
+    analyzer = CalibrationFrameAnalyzer(("cam1", "cam2"), cfg)
+    dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, cfg.dictionary))
+    board = cv2.aruco.CharucoBoard(
+        (cfg.squares_x, cfg.squares_y),
+        cfg.square_length,
+        cfg.marker_length,
+        dictionary,
+    )
+    image = board.generateImage((700, 500), marginSize=30)
+    ok, jpeg = cv2.imencode(".jpg", image)
+    assert ok
+
+    for _ in range(2):
+        left = analyzer.process_jpeg("cam1", jpeg.tobytes())
+        right = analyzer.process_jpeg("cam2", jpeg.tobytes())
+
+    status = analyzer.status(active=True)
+
+    assert left.startswith(b"\xff\xd8") and left.endswith(b"\xff\xd9")
+    assert right.startswith(b"\xff\xd8") and right.endswith(b"\xff\xd9")
+    assert [camera.points for camera in status.cameras] == [24, 24]
+    assert [camera.stable for camera in status.cameras] == [True, True]
+    assert status.ready_to_save
 
 
 def test_iter_mjpeg_parts_wraps_multiple_jpeg_frames() -> None:

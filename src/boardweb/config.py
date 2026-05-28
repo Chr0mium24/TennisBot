@@ -29,6 +29,19 @@ class PipelineConfig:
 
 
 @dataclass(frozen=True)
+class CharucoConfig:
+    squares_x: int = 7
+    squares_y: int = 5
+    square_length: float = 0.04
+    marker_length: float = 0.03
+    dictionary: str = "DICT_4X4_50"
+    min_points: int = 6
+    stable_frames: int = 5
+    stable_rms_px: float = 2.5
+    status_max_age_sec: float = 3.0
+
+
+@dataclass(frozen=True)
 class BoardConfig:
     cameras: tuple[CameraConfig, ...] = field(default_factory=lambda: (
         CameraConfig(
@@ -44,7 +57,9 @@ class BoardConfig:
     ))
     recording_dir: Path = Path("/userdata/recordings")
     snapshot_dir: Path = Path("/tmp/board_web_snapshots")
+    calibration_dir: Path = Path("/userdata/calibration/charuco_pairs")
     pipeline: PipelineConfig = field(default_factory=PipelineConfig)
+    charuco: CharucoConfig = field(default_factory=CharucoConfig)
     host: str = "0.0.0.0"
     port: int = 80
 
