@@ -10,17 +10,19 @@
 
 - 两个 IMX415 都新增了 `1920x1080 @ 60fps` sensor mode。
 - 两路 sensor 经过 MIPI CSI-2 到 RKCIF raw capture 可以同时跑到约 60fps。
-- 两路经过 RKISP 输出 `/dev/video22`、`/dev/video31` 的 `1920x1080 @ 60fps NV12` 主路径已经验证通过。
 - 网页录制程序已改成默认 `1920x1080 @ 60fps`，源格式固定为 `NV12`，并在启动预览/录制/截图前自动配置两路 media graph。
+- media graph 配置脚本和网页程序都会同时配置 DPHY sink/source 两个 pad，避免只改 sensor pad 后 RKISP 仍残留旧尺寸。
+- 新增了 RKISP V39 sparse virtual ISP index 修复尝试：当前两路相机实际走 `rkisp_vir0` 和 `rkisp_vir3`，补丁把它们映射成稠密的硬件 index `0/1`，避免双路 frame-buffer 模式下第二路继续使用稀疏 index `3`。
 - 原始 4K30 mode 仍保留为默认 mode，板子重启后默认仍是 `3864x2192 @ 30fps`。
-- 当前板子已经刷入测试内核 `Linux 6.1.118 #5 SMP Fri May 29 02:01:17 CST 2026`。
+- 当前已编译通过新的测试内核和 boot FIT，但因为 RKISP fault 后板子 USB/adb 没有重新枚举，新的 sparse-index 内核还没有刷板实测。
 
 注意事项：
 
 - `NV21` 在当前 1080p60 RKISP 主路径上会触发 `rk_iommu` page fault；网页和测试脚本应使用 `NV12`。
+- 最新一次复测中，旧内核加完整 userspace graph 配置后，双路 `NV12` 仍可触发 RKISP/IOMMU fault，随后板子 USB gadget 掉线。不要把旧内核的 RKISP/NV12 当成稳定结论。
 - 板子重启后默认仍是 4K30，需要先配置 media graph 才能稳定进入 1080p60。仓库中已加入 `scripts/hardware/configure_rk3576_imx415_1080p60.sh`，网页程序内部也会执行同等配置。
 
-换句话说：`sensor + CIF raw` 和 `sensor + CIF + RKISP + NV12` 的 60fps 已经跑通；编码链路需要坚持 `NV12`，不要再请求 `NV21`。
+换句话说：`sensor + CIF raw` 的 60fps 已经跑通；`sensor + CIF + RKISP + NV12` 的 60fps 仍处在内核修复/复测阶段。
 
 ## 板端状态
 
@@ -63,6 +65,7 @@ kernel_work/
 
 ```text
 patches/rk3576/imx415-1080p60-crop-mode.patch
+patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
 ```
 
 该 patch 为零上下文导出，便于通过仓库 whitespace check。应用时需要加 `--unidiff-zero`：
@@ -78,6 +81,7 @@ kernel_work/rockchip-kernel/
 kernel_work/build-rk3576/
 kernel_work/backups/boot_20260529_011315.img
 kernel_work/repack-imx415-1080p60-crop2/boot_imx415_1080p60_crop2_padded_64m.img
+kernel_work/repack-imx415-1080p60-v39-sparse-index/boot_imx415_1080p60_v39_sparse_index_padded_64m.img
 ```
 
 原 boot 分区已经备份：
@@ -141,13 +145,19 @@ Image 2: resource
 
 为了降低风险，这次没有替换设备树，也没有替换 resource，只保留原 boot 里的 `fdt` 和 `resource`，只替换了 `kernel`。
 
-当前刷入的测试镜像：
+已刷入过的上一版测试镜像：
 
 ```text
 kernel_work/repack-imx415-1080p60-crop2/boot_imx415_1080p60_crop2_padded_64m.img
 ```
 
 该镜像补齐到 64 MiB 后写入 `/dev/block/by-name/boot`。
+
+最新已编译但尚未刷板复测的镜像：
+
+```text
+kernel_work/repack-imx415-1080p60-v39-sparse-index/boot_imx415_1080p60_v39_sparse_index_padded_64m.img
+```
 
 ## 视频数据流
 
@@ -175,7 +185,7 @@ IMX415 1920x1080 @ 60fps
   -> /dev/video0 和 /dev/video11
 ```
 
-已经验证通过的 RKISP/NV12 路径：
+正在修复和复测的 RKISP/NV12 路径：
 
 ```text
 IMX415 1920x1080 @ 60fps
@@ -194,7 +204,7 @@ IMX415 1920x1080 @ 60fps
 - 默认仍然是原来的 `3864x2192 @ 30fps`。
 - 两个 IMX415 都可以手动切换到 `1920x1080 @ 60fps`。
 - 双路 raw CIF 同时采集可以跑到约 60fps。
-- 双路 RKISP mainpath `NV12 1920x1080 @ 60fps` 同时采集已经跑通。
+- 双路 RKISP mainpath `NV12 1920x1080 @ 60fps` 在上一版测试中曾经跑通，但最新复测在旧内核上仍出现 IOMMU fault；结论改为“需要 sparse-index 内核补丁刷板复测”。
 - 原 4K30 ISP/NV12 路径仍然可以工作，说明 v4l2-ctl 测试方式本身没有问题。
 
 代表性结果：
@@ -203,9 +213,9 @@ IMX415 1920x1080 @ 60fps
 /dev/video0  raw 1920x1080 GB10: 约 60.02 fps
 /dev/video11 raw 1920x1080 GB10: 约 60.02 fps
 双路 raw 同时采集：两路都完成
-/dev/video22 NV12 1920x1080: 360 frames, 约 60.02 fps
-/dev/video31 NV12 1920x1080: 360 frames, 约 60.02 fps
-双路 NV12 同时采集：两路各 360 frames, 约 60.02 fps
+/dev/video22 NV12 1920x1080: 上一版测试曾完成 360 frames, 约 60.02 fps
+/dev/video31 NV12 1920x1080: 上一版测试曾完成 360 frames, 约 60.02 fps
+双路 NV12 同时采集：上一版测试曾完成；最新旧内核复测仍 fault
 ```
 
 此前 RKISP 失败现象：
@@ -225,7 +235,8 @@ rk_iommu 27c07f00.iommu: Page fault at 0x00000000feffcb80
 复测后确认，失败主要来自两个条件：
 
 - media graph 没有完整切到 `1920x1080 @ 60fps`，或者网页 live preview/旧进程占住了相机。
-- 录制链路请求了 `NV21`。当前 `NV21` 会在 1080p60 下触发固定地址附近的 RKISP/IOMMU write fault；`NV12` 不触发。
+- 录制链路请求了 `NV21`。当前 `NV21` 会在 1080p60 下触发固定地址附近的 RKISP/IOMMU write fault。
+- 旧内核即使切到 `NV12`，在最新复测中仍可能触发 fault。新假设是 RK3576 V39 多路 frame-buffer 模式遇到 `rkisp_vir0/rkisp_vir3` 这种稀疏 virtual ISP 编号时，第二路 `multi_index` 不应继续使用 `3`，而应映射为双路硬件 index `1`。
 
 工作前建议先停止板端网页进程，再配置 graph：
 
@@ -252,12 +263,24 @@ adb shell chmod +x /userdata/board_web/configure_rk3576_imx415_1080p60.sh
 - 增大 vertical blanking，把 `1920x1080` sensor mode 临时降到接近 30fps 再走 ISP。
 - 用同一套 v4l2-ctl 方法验证原始 4K30 ISP/NV12 路径。
 - 重新启动板子，停止网页进程，完整配置两条 media graph，再测试 `/dev/video22` 和 `/dev/video31` 的 `NV12`。
-- 对比 `NV12` 与 `NV21`：`NV12` 稳定，`NV21` 会 fault。
+- 对比 `NV12` 与 `NV21`：`NV21` 必现/高概率 fault；`NV12` 曾经跑通过，但最新旧内核复测仍 fault。
+- 给 RKISP V39 增加 sparse virtual ISP index 映射补丁：
+
+  ```text
+  patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
+  ```
+
+- 使用 Arm GNU Toolchain 10.3 重新编译 kernel `Image`，并重新打包 boot FIT：
+
+  ```text
+  kernel_work/repack-imx415-1080p60-v39-sparse-index/boot_imx415_1080p60_v39_sparse_index_padded_64m.img
+  ```
 
 当前判断：
 
-- `1920x1080 @ 60fps NV12` 的 ISP mainpath 已经可用。
-- `NV21` 的 fault 像是 RKISP mainpath 对该格式的 buffer/plane 编程问题；项目现阶段不需要使用 `NV21`，直接固定为 `NV12` 更稳。
+- `1920x1080 @ 60fps` 的 sensor/CIF raw 链路可用。
+- `1920x1080 @ 60fps NV12` 的 RKISP mainpath 尚未最终闭环，必须刷入 sparse-index 内核后复测。
+- `NV21` 暂时不再作为目标格式，项目录制链路继续固定为 `NV12`。
 
 ## 为什么需要编译内核
 
@@ -283,15 +306,32 @@ CONFIG_VIDEO_IMX415=y
 
 ## 后续还要做什么
 
-1. 继续验证网页录制实战。
+1. 先让板子重新枚举。
 
-   裸 v4l2 双路 `NV12` 已经稳定；网页录制已经改为 `NV12` 源格式。下一步应在板端服务里长时间录制，确认 `mpph264enc` 和文件写入在目标时长内稳定。
+   最新一次 fault 后，Rockchip USB/adb 没有自动回来。需要物理复位或重新上电，确认 `lsusb` 能看到 `2207:0006`，`adb devices` 为 `device`。
 
-2. 保留 `NV21` 问题记录。
+2. 刷入 sparse-index 内核并复测。
+
+   目标镜像：
+
+   ```text
+   kernel_work/repack-imx415-1080p60-v39-sparse-index/boot_imx415_1080p60_v39_sparse_index_padded_64m.img
+   ```
+
+   复测顺序：
+
+   ```text
+   单路 /dev/video22 NV12 1080p60
+   单路 /dev/video31 NV12 1080p60
+   双路 /dev/video22 + /dev/video31 NV12 1080p60
+   网页 H264 80Mbps 录制
+   ```
+
+3. 保留 `NV21` 问题记录。
 
    如果以后必须用 `NV21`，再回到 RKISP capture format / plane offset / IOMMU map 方向排查。当前项目直接使用 `NV12`。
 
-3. 网页端可以继续暴露明确模式。
+4. 网页端可以继续暴露明确模式。
 
    网页端可以暴露明确模式：
 
@@ -301,10 +341,10 @@ CONFIG_VIDEO_IMX415=y
    1080p60 raw/CIF
    ```
 
-4. 保留原 boot 恢复路径。
+5. 保留原 boot 恢复路径。
 
    当前测试内核默认仍是 4K30，相对安全；如果出现启动或摄像头异常，可以用上面的 `dd` 命令恢复原 boot。
 
 ## 当前安全状态
 
-当前板子启动的是新测试内核，但默认仍然走原始 4K30 模式。高帧率 mode 需要手动选择。原 boot 镜像已经在主机和板子上各保留一份，必要时可以直接恢复。
+当前最新 sparse-index 内核已经在主机编译并打包完成，但还没有刷入板子。上一版测试内核默认仍然走原始 4K30 模式，高帧率 mode 需要手动选择。原 boot 镜像已经在主机和板子上各保留一份，必要时可以直接恢复。

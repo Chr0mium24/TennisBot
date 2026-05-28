@@ -73,6 +73,7 @@ def test_build_media_graph_commands_configures_rk3576_camera() -> None:
     commands = build_media_graph_commands(cam, PipelineConfig())
 
     assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=1920,height=1080,code=0x300e"] in commands
+    assert ["v4l2-ctl", "-d", "/dev/dphy", "--set-subdev-fmt", "pad=1,width=1920,height=1080,code=0x300e"] in commands
     assert [
         "media-ctl",
         "-d",

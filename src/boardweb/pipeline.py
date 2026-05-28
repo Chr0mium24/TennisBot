@@ -141,6 +141,13 @@ def build_media_graph_commands(cam: CameraConfig, cfg: PipelineConfig) -> list[l
         commands.append(["v4l2-ctl", "-d", cam.sensor_subdev, "--set-subdev-fmt", fmt])
     if cam.dphy_subdev:
         commands.append(["v4l2-ctl", "-d", cam.dphy_subdev, "--set-subdev-fmt", fmt])
+        commands.append([
+            "v4l2-ctl",
+            "-d",
+            cam.dphy_subdev,
+            "--set-subdev-fmt",
+            f"pad=1,width={cfg.width},height={cfg.height},code=0x300e",
+        ])
     if cam.csi_subdev:
         commands.append(["v4l2-ctl", "-d", cam.csi_subdev, "--set-subdev-fmt", fmt])
     if cam.cif_subdev:

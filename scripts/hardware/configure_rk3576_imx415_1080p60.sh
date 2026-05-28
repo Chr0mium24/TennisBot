@@ -7,8 +7,9 @@ CODE="${CODE:-0x300e}"
 
 set_subdev_fmt() {
   dev="$1"
+  pad="${2:-0}"
   if [ -e "$dev" ]; then
-    v4l2-ctl -d "$dev" --set-subdev-fmt "pad=0,width=${WIDTH},height=${HEIGHT},code=${CODE}" >/dev/null || true
+    v4l2-ctl -d "$dev" --set-subdev-fmt "pad=${pad},width=${WIDTH},height=${HEIGHT},code=${CODE}" >/dev/null || true
   fi
 }
 
@@ -21,13 +22,15 @@ set_isp_fmt() {
 }
 
 set_subdev_fmt /dev/v4l-subdev4
-set_subdev_fmt /dev/v4l-subdev3
+set_subdev_fmt /dev/v4l-subdev3 0
+set_subdev_fmt /dev/v4l-subdev3 1
 set_subdev_fmt /dev/v4l-subdev2
 set_subdev_fmt /dev/v4l-subdev6
 set_isp_fmt /dev/media2
 
 set_subdev_fmt /dev/v4l-subdev9
-set_subdev_fmt /dev/v4l-subdev8
+set_subdev_fmt /dev/v4l-subdev8 0
+set_subdev_fmt /dev/v4l-subdev8 1
 set_subdev_fmt /dev/v4l-subdev7
 set_subdev_fmt /dev/v4l-subdev11
 set_isp_fmt /dev/media3
