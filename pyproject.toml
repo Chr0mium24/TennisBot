@@ -15,6 +15,7 @@ dependencies = [
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+norecursedirs = ["kernel_work"]
 
 [dependency-groups]
 dev = [

@@ -33,7 +33,7 @@ def build_record_pipeline(
     cfg: PipelineConfig,
     output_path: Path,
 ) -> list[str]:
-    src_caps = f"video/x-raw,format=NV21,width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
+    src_caps = _source_caps(cfg)
     return [
         "gst-launch-1.0",
         "v4l2src",
@@ -41,10 +41,6 @@ def build_record_pipeline(
         "io-mode=mmap",
         "!",
         src_caps,
-        "!",
-        "videoconvert",
-        "!",
-        "video/x-raw,format=NV12",
         "!",
         "mpph264enc",
         f"bps={cfg.record_bps}",
@@ -64,7 +60,7 @@ def build_snapshot_pipeline(
     cfg: PipelineConfig,
     output_path: Path,
 ) -> list[str]:
-    src_caps = f"video/x-raw,format=NV21,width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
+    src_caps = _source_caps(cfg)
     return [
         "gst-launch-1.0",
         "v4l2src",
@@ -93,16 +89,11 @@ def build_preview_pipeline(
 ) -> list[str]:
     if use_selfpath:
         device = cam.selfpath_device
-        src_caps = f"video/x-raw,format=NV21,width=1920,height=2160,framerate={cfg.fps}/1"
-        path_fix = [
-            "videocrop",
-            "top=540",
-            "bottom=540",
-            "!",
-        ]
+        src_caps = _source_caps(cfg)
+        path_fix = []
     else:
         device = cam.mainpath_device
-        src_caps = f"video/x-raw,format=NV21,width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
+        src_caps = _source_caps(cfg)
         path_fix = []
     preview_rate_caps = f"video/x-raw,framerate={cfg.preview_fps}/1"
     preview_size_caps = (
@@ -141,6 +132,69 @@ def build_preview_pipeline(
         "fd=1",
         "sync=false",
     ]
+
+
+def build_media_graph_commands(cam: CameraConfig, cfg: PipelineConfig) -> list[list[str]]:
+    commands: list[list[str]] = []
+    fmt = f"pad=0,width={cfg.width},height={cfg.height},code=0x300e"
+    if cam.sensor_subdev:
+        commands.append(["v4l2-ctl", "-d", cam.sensor_subdev, "--set-subdev-fmt", fmt])
+    if cam.dphy_subdev:
+        commands.append(["v4l2-ctl", "-d", cam.dphy_subdev, "--set-subdev-fmt", fmt])
+    if cam.csi_subdev:
+        commands.append(["v4l2-ctl", "-d", cam.csi_subdev, "--set-subdev-fmt", fmt])
+    if cam.cif_subdev:
+        commands.append(["v4l2-ctl", "-d", cam.cif_subdev, "--set-subdev-fmt", fmt])
+    if cam.isp_media_device:
+        commands.append([
+            "media-ctl",
+            "-d",
+            cam.isp_media_device,
+            "-V",
+            f'"rkisp-isp-subdev":0 [fmt:SGBRG10_1X10/{cfg.width}x{cfg.height} crop:(0,0)/{cfg.width}x{cfg.height}]',
+        ])
+        commands.append([
+            "media-ctl",
+            "-d",
+            cam.isp_media_device,
+            "-V",
+            f'"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/{cfg.width}x{cfg.height} crop:(0,0)/{cfg.width}x{cfg.height} colorspace:smpte170m quantization:full-range]',
+        ])
+    return commands
+
+
+def configure_media_graph(cameras: tuple[CameraConfig, ...], cfg: PipelineConfig) -> None:
+    for cam in cameras:
+        for cmd in build_media_graph_commands(cam, cfg):
+            try:
+                result = subprocess.run(
+                    cmd,
+                    stdout=subprocess.PIPE,
+                    stderr=subprocess.PIPE,
+                    text=True,
+                    timeout=2,
+                    check=False,
+                )
+            except FileNotFoundError:
+                logger.warning("Media graph setup tool not found: %s", cmd[0])
+                return
+            except subprocess.TimeoutExpired:
+                logger.warning("Media graph setup timed out: %s", " ".join(cmd))
+                continue
+            if result.returncode != 0:
+                logger.warning(
+                    "Media graph setup failed (%s): %s",
+                    result.returncode,
+                    (result.stderr or result.stdout).strip(),
+                )
+
+
+def _source_caps(cfg: PipelineConfig) -> str:
+    return (
+        "video/x-raw,"
+        f"format={cfg.source_format},"
+        f"width={cfg.width},height={cfg.height},framerate={cfg.fps}/1"
+    )
 
 
 @dataclass
@@ -355,6 +409,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.CALIBRATION:
                 raise RuntimeError("Stop calibration mode before starting preview")
+            if self._mode != Mode.RECORD:
+                self._configure_media_graph()
             cmd = build_preview_pipeline(
                 cam,
                 self._config.pipeline,
@@ -409,6 +465,7 @@ class ProcessManager:
             if self._mode == Mode.IDLE:
                 self._calibration.reset()
                 self._mode = Mode.CALIBRATION
+            self._configure_media_graph()
             cmd = build_preview_pipeline(
                 cam,
                 self._config.pipeline,
@@ -446,6 +503,7 @@ class ProcessManager:
             else:
                 session = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             self._config.recording_dir.mkdir(parents=True, exist_ok=True)
+            self._configure_media_graph()
             for cam in self._config.cameras:
                 output_path = self._config.recording_dir / f"session_{session}_{cam.name}.h264"
                 cmd = build_record_pipeline(cam, self._config.pipeline, output_path)
@@ -486,6 +544,7 @@ class ProcessManager:
             output_path = snapshot_dir / f"snapshot_{cam.name}.jpg"
         else:
             output_path.parent.mkdir(parents=True, exist_ok=True)
+        self._configure_media_graph()
         cmd = build_snapshot_pipeline(cam, self._config.pipeline, output_path)
         logger.info("Capturing snapshot %s: %s", cam.name, " ".join(cmd))
         proc = subprocess.Popen(
@@ -519,6 +578,9 @@ class ProcessManager:
 
     def _kill_all(self) -> None:
         self._kill_matching(lambda name: True)
+
+    def _configure_media_graph(self) -> None:
+        configure_media_graph(self._config.cameras, self._config.pipeline)
 
     def _kill_matching(self, predicate: Callable[[str], bool]) -> None:
         targets = [(name, proc) for name, proc in self._processes.items() if predicate(name)]

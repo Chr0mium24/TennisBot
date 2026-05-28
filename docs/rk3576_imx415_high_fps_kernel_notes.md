@@ -10,15 +10,17 @@
 
 - 两个 IMX415 都新增了 `1920x1080 @ 60fps` sensor mode。
 - 两路 sensor 经过 MIPI CSI-2 到 RKCIF raw capture 可以同时跑到约 60fps。
+- 两路经过 RKISP 输出 `/dev/video22`、`/dev/video31` 的 `1920x1080 @ 60fps NV12` 主路径已经验证通过。
+- 网页录制程序已改成默认 `1920x1080 @ 60fps`，源格式固定为 `NV12`，并在启动预览/录制/截图前自动配置两路 media graph。
 - 原始 4K30 mode 仍保留为默认 mode，板子重启后默认仍是 `3864x2192 @ 30fps`。
 - 当前板子已经刷入测试内核 `Linux 6.1.118 #5 SMP Fri May 29 02:01:17 CST 2026`。
 
-没有完成的是：
+注意事项：
 
-- RKISP/NV12 主路径还没有修好。`1920x1080 @ 60fps` mode 进入 RKISP 后仍会触发 `rk_iommu` page fault 和 stream stop timeout。
-- 因此现在还不能把网页录制链路直接切到 `1080p60 ISP -> H264/H265`。
+- `NV21` 在当前 1080p60 RKISP 主路径上会触发 `rk_iommu` page fault；网页和测试脚本应使用 `NV12`。
+- 板子重启后默认仍是 4K30，需要先配置 media graph 才能稳定进入 1080p60。仓库中已加入 `scripts/hardware/configure_rk3576_imx415_1080p60.sh`，网页程序内部也会执行同等配置。
 
-换句话说：`sensor + CIF raw` 的 60fps 已经跑通；`sensor + CIF + RKISP + encoder` 的 60fps 还没有跑通。
+换句话说：`sensor + CIF raw` 和 `sensor + CIF + RKISP + NV12` 的 60fps 已经跑通；编码链路需要坚持 `NV12`，不要再请求 `NV21`。
 
 ## 板端状态
 
@@ -173,7 +175,7 @@ IMX415 1920x1080 @ 60fps
   -> /dev/video0 和 /dev/video11
 ```
 
-仍然失败的路径：
+已经验证通过的 RKISP/NV12 路径：
 
 ```text
 IMX415 1920x1080 @ 60fps
@@ -181,8 +183,7 @@ IMX415 1920x1080 @ 60fps
   -> RKCIF
   -> RKISP
   -> /dev/video22 和 /dev/video31
-  -> NV12/YUV
-  -> H264/H265 编码
+  -> NV12
 ```
 
 ## 验证结果
@@ -193,6 +194,7 @@ IMX415 1920x1080 @ 60fps
 - 默认仍然是原来的 `3864x2192 @ 30fps`。
 - 两个 IMX415 都可以手动切换到 `1920x1080 @ 60fps`。
 - 双路 raw CIF 同时采集可以跑到约 60fps。
+- 双路 RKISP mainpath `NV12 1920x1080 @ 60fps` 同时采集已经跑通。
 - 原 4K30 ISP/NV12 路径仍然可以工作，说明 v4l2-ctl 测试方式本身没有问题。
 
 代表性结果：
@@ -201,9 +203,12 @@ IMX415 1920x1080 @ 60fps
 /dev/video0  raw 1920x1080 GB10: 约 60.02 fps
 /dev/video11 raw 1920x1080 GB10: 约 60.02 fps
 双路 raw 同时采集：两路都完成
+/dev/video22 NV12 1920x1080: 360 frames, 约 60.02 fps
+/dev/video31 NV12 1920x1080: 360 frames, 约 60.02 fps
+双路 NV12 同时采集：两路各 360 frames, 约 60.02 fps
 ```
 
-RKISP 失败现象：
+此前 RKISP 失败现象：
 
 ```text
 rkisp rkisp-vir0: virtual isp0 1920x1080 using frm buf
@@ -217,9 +222,28 @@ rkisp_hw_dev: stream[0] stopping timeout
 rk_iommu 27c07f00.iommu: Page fault at 0x00000000feffcb80
 ```
 
+复测后确认，失败主要来自两个条件：
+
+- media graph 没有完整切到 `1920x1080 @ 60fps`，或者网页 live preview/旧进程占住了相机。
+- 录制链路请求了 `NV21`。当前 `NV21` 会在 1080p60 下触发固定地址附近的 RKISP/IOMMU write fault；`NV12` 不触发。
+
+工作前建议先停止板端网页进程，再配置 graph：
+
+```bash
+adb shell 'kill -9 $(pidof python3) 2>/dev/null || true'
+adb shell /userdata/board_web/configure_rk3576_imx415_1080p60.sh
+```
+
+如果脚本不在板端，也可以从仓库推送：
+
+```bash
+adb push scripts/hardware/configure_rk3576_imx415_1080p60.sh /userdata/board_web/
+adb shell chmod +x /userdata/board_web/configure_rk3576_imx415_1080p60.sh
+```
+
 ## ISP 修复尝试
 
-已经试过但没有解决：
+已经试过：
 
 - 从 `1944x1097` binning mode 改成精确 `1920x1080` crop mode。
 - 把 timing 从最初的约 84fps 重新调成真实 60fps。
@@ -227,12 +251,13 @@ rk_iommu 27c07f00.iommu: Page fault at 0x00000000feffcb80
 - 关闭部分无关 media graph link，例如 selfpath、iqtool、stats、pdaf。
 - 增大 vertical blanking，把 `1920x1080` sensor mode 临时降到接近 30fps 再走 ISP。
 - 用同一套 v4l2-ctl 方法验证原始 4K30 ISP/NV12 路径。
+- 重新启动板子，停止网页进程，完整配置两条 media graph，再测试 `/dev/video22` 和 `/dev/video31` 的 `NV12`。
+- 对比 `NV12` 与 `NV21`：`NV12` 稳定，`NV21` 会 fault。
 
 当前判断：
 
-- 问题不像是单纯的 60fps 带宽问题，因为把 1080 mode 降到约 30fps 仍然 fault。
-- 问题也不像是 v4l2-ctl 命令本身，因为 4K30 ISP 路径能正常采集。
-- 更可能是 RKISP virtual ISP / frame buffer / IOMMU 映射对新 sensor mode 的配置没有跟上，仍有某处沿用或假设了原 4K mode 的 buffer、crop、stride 或 internal path。
+- `1920x1080 @ 60fps NV12` 的 ISP mainpath 已经可用。
+- `NV21` 的 fault 像是 RKISP mainpath 对该格式的 buffer/plane 编程问题；项目现阶段不需要使用 `NV21`，直接固定为 `NV12` 更稳。
 
 ## 为什么需要编译内核
 
@@ -258,15 +283,15 @@ CONFIG_VIDEO_IMX415=y
 
 ## 后续还要做什么
 
-1. 继续修 RKISP。
+1. 继续验证网页录制实战。
 
-   下一步应重点看 Rockchip ISP 内核代码里的 virtual ISP、frame buffer、IOMMU map、mainpath stride/crop 配置。重点比较工作正常的 `3864x2192 -> 3840x2160 NV12` 和失败的 `1920x1080 -> 1920x1080 NV12` 在 RKISP 内部 buffer 编程上的差异。
+   裸 v4l2 双路 `NV12` 已经稳定；网页录制已经改为 `NV12` 源格式。下一步应在板端服务里长时间录制，确认 `mpph264enc` 和文件写入在目标时长内稳定。
 
-2. 如果短期内 ISP 不能修通，考虑绕过 RKISP。
+2. 保留 `NV21` 问题记录。
 
-   当前 raw CIF 60fps 已经可用，可以先做一条 raw/gray/debayer 的实时检测链路。代价是要自己处理 raw GB10 到模型输入的转换，不能直接复用现在网页录制的 H264/H265 ISP 路径。
+   如果以后必须用 `NV21`，再回到 RKISP capture format / plane offset / IOMMU map 方向排查。当前项目直接使用 `NV12`。
 
-3. ISP 修通后再改网页录制程序。
+3. 网页端可以继续暴露明确模式。
 
    网页端可以暴露明确模式：
 

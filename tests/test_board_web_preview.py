@@ -10,24 +10,25 @@ from boardweb.pipeline import (
     CalibrationFrameAnalyzer,
     PREVIEW_BOUNDARY,
     ProcessManager,
+    build_media_graph_commands,
     build_record_pipeline,
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
 
 
-def test_build_record_pipeline_records_dual_4k_high_bitrate_defaults(tmp_path: Path) -> None:
+def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:
     cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
     cfg = PipelineConfig()
 
     cmd = build_record_pipeline(cam, cfg, tmp_path / "out.h264")
 
     assert "device=/dev/main" in cmd
-    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
+    assert "video/x-raw,format=NV12,width=1920,height=1080,framerate=60/1" in cmd
     assert "bps=80000000" in cmd
     assert "bps-min=75000000" in cmd
     assert "bps-max=85000000" in cmd
-    assert "gop=30" in cmd
+    assert "gop=60" in cmd
 
 
 def test_build_preview_pipeline_uses_low_bandwidth_mainpath_stream() -> None:
@@ -45,18 +46,40 @@ def test_build_preview_pipeline_uses_low_bandwidth_mainpath_stream() -> None:
     assert "multipartmux" not in cmd
 
 
-def test_build_preview_pipeline_can_use_cropped_selfpath_stream() -> None:
+def test_build_preview_pipeline_can_use_selfpath_stream() -> None:
     cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
     cfg = PipelineConfig(preview_width=320, preview_height=180)
 
     cmd = build_preview_pipeline(cam, cfg, use_selfpath=True)
 
     assert "device=/dev/self" in cmd
-    assert "video/x-raw,format=NV21,width=1920,height=2160,framerate=30/1" in cmd
-    assert "videocrop" in cmd
-    assert "top=540" in cmd
-    assert "bottom=540" in cmd
+    assert "video/x-raw,format=NV12,width=1920,height=1080,framerate=60/1" in cmd
+    assert "videocrop" not in cmd
     assert "video/x-raw,format=RGB,width=320,height=180" in cmd
+
+
+def test_build_media_graph_commands_configures_rk3576_camera() -> None:
+    cam = CameraConfig(
+        name="camx",
+        mainpath_device="/dev/main",
+        selfpath_device="/dev/self",
+        sensor_subdev="/dev/sensor",
+        dphy_subdev="/dev/dphy",
+        csi_subdev="/dev/csi",
+        cif_subdev="/dev/cif",
+        isp_media_device="/dev/media-isp",
+    )
+
+    commands = build_media_graph_commands(cam, PipelineConfig())
+
+    assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=1920,height=1080,code=0x300e"] in commands
+    assert [
+        "media-ctl",
+        "-d",
+        "/dev/media-isp",
+        "-V",
+        '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/1920x1080 crop:(0,0)/1920x1080 colorspace:smpte170m quantization:full-range]',
+    ] in commands
 
 
 def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:

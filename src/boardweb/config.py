@@ -9,17 +9,23 @@ class CameraConfig:
     name: str
     mainpath_device: str
     selfpath_device: str
+    sensor_subdev: str | None = None
+    dphy_subdev: str | None = None
+    csi_subdev: str | None = None
+    cif_subdev: str | None = None
+    isp_media_device: str | None = None
 
 
 @dataclass(frozen=True)
 class PipelineConfig:
-    width: int = 3840
-    height: int = 2160
-    fps: int = 30
+    width: int = 1920
+    height: int = 1080
+    fps: int = 60
+    source_format: str = "NV12"
     record_bps: int = 80_000_000
     record_bps_min: int = 75_000_000
     record_bps_max: int = 85_000_000
-    record_gop: int = 30
+    record_gop: int = 60
 
     snapshot_jpeg_quality: int = 85
     preview_width: int = 320
@@ -48,11 +54,21 @@ class BoardConfig:
             name="cam1",
             mainpath_device="/dev/video22",
             selfpath_device="/dev/video23",
+            sensor_subdev="/dev/v4l-subdev4",
+            dphy_subdev="/dev/v4l-subdev3",
+            csi_subdev="/dev/v4l-subdev2",
+            cif_subdev="/dev/v4l-subdev6",
+            isp_media_device="/dev/media2",
         ),
         CameraConfig(
             name="cam2",
             mainpath_device="/dev/video31",
             selfpath_device="/dev/video32",
+            sensor_subdev="/dev/v4l-subdev9",
+            dphy_subdev="/dev/v4l-subdev8",
+            csi_subdev="/dev/v4l-subdev7",
+            cif_subdev="/dev/v4l-subdev11",
+            isp_media_device="/dev/media3",
         ),
     ))
     recording_dir: Path = Path("/userdata/recordings")
