@@ -41,12 +41,12 @@
 
     @layer components {
       .toolbar {
-        @apply flex flex-wrap items-center gap-2 border-b border-slate-200 bg-white px-3 py-2 shadow-sm;
+        @apply sticky top-0 z-30 flex flex-none flex-wrap items-center gap-2 overflow-visible border-b border-slate-200 bg-white px-3 py-2 shadow-sm;
         min-height: 64px;
       }
 
       .tool-button {
-        @apply inline-flex h-9 min-w-9 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
+        @apply inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-md border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-slate-400 hover:bg-slate-50 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-40;
       }
 
       .tool-button-primary {
@@ -57,12 +57,16 @@
         @apply border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100;
       }
 
+      .tool-button-muted {
+        @apply border-slate-400 bg-slate-900 text-white hover:bg-slate-800;
+      }
+
       .tool-button-active {
         @apply border-sky-300 bg-sky-50 text-sky-800 ring-1 ring-sky-200 hover:bg-sky-100;
       }
 
       .annotator-input {
-        @apply h-9 w-20 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-40;
+        @apply h-9 w-20 shrink-0 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-900 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-400 focus:ring-2 focus:ring-emerald-100 disabled:cursor-not-allowed disabled:opacity-40;
         appearance: textfield;
         font-variant-numeric: tabular-nums;
       }
@@ -76,7 +80,7 @@
       }
 
       .meta {
-        @apply flex min-w-0 items-center gap-3 whitespace-nowrap text-slate-500;
+        @apply flex min-w-0 shrink items-center gap-3 whitespace-nowrap text-slate-500;
       }
 
       .count {
@@ -94,12 +98,13 @@
       }
 
       .workspace {
-        @apply flex min-h-0 flex-1 bg-white;
+        @apply relative flex min-h-0 flex-1 bg-white;
       }
 
       .video-panel {
         @apply hidden min-h-0 flex-none border-r border-slate-200 bg-slate-50;
         width: 380px;
+        max-width: min(86vw, 380px);
       }
 
       .video-panel.visible {
@@ -168,7 +173,7 @@
       }
 
       .progress-labels {
-        @apply mt-1.5 grid grid-cols-3 gap-1 text-[11px] font-medium text-slate-600 tabular-nums;
+        @apply mt-1.5 grid grid-cols-4 gap-1 text-[11px] font-medium text-slate-600 tabular-nums;
       }
 
       .progress-label-item {
@@ -195,6 +200,10 @@
         @apply bg-emerald-500;
       }
 
+      .progress-excluded {
+        @apply bg-slate-950;
+      }
+
       .empty-list {
         @apply rounded-md border border-dashed border-slate-300 bg-white p-4 text-sm text-slate-500;
       }
@@ -212,31 +221,39 @@
 
     @media (max-width: 760px) {
       .toolbar {
-        @apply content-center;
+        @apply px-2 py-2;
+        min-height: 56px;
       }
 
       .workspace {
-        @apply flex-col;
+        @apply flex-row;
       }
 
       .video-panel.visible {
-        @apply w-full flex-none border-b border-r-0 border-slate-200;
-        max-height: 34vh;
+        @apply absolute inset-y-0 left-0 z-20 flex-none border-b-0 border-r border-slate-200 shadow-2xl;
+        width: min(86vw, 360px);
+        max-height: none;
       }
 
       .meta {
-        @apply w-full;
+        @apply gap-2;
       }
 
       .filename,
       .status {
-        @apply max-w-none;
+        max-width: 36vw;
+      }
+
+      .tool-button,
+      .annotator-input {
+        @apply h-10 min-w-10;
       }
     }
   </style>
 </head>
 <body>
   <div class="toolbar">
+    <button id="toggleSidebar" class="tool-button" type="button" title="Show or hide video list">Videos</button>
     <button id="pickImages" class="tool-button tool-button-primary" type="button" title="Open image directory">Images</button>
     <button id="pickLabels" class="tool-button tool-button-primary" type="button" title="Open label directory">Labels</button>
     <button id="prev" class="tool-button" type="button" title="Previous image (A)">A</button>
@@ -245,7 +262,9 @@
     <button id="jump" class="tool-button" type="button" title="Jump to image number">Go</button>
     <button id="save" class="tool-button" type="button" title="Save current label">Save</button>
     <button id="clear" class="tool-button tool-button-danger" type="button" title="Clear current label">Clear</button>
+    <button id="exclude" class="tool-button" type="button" title="Toggle unusable sample (X)">X</button>
     <button id="autoDetect" class="tool-button" type="button" title="Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)">Auto</button>
+    <button id="panMode" class="tool-button" type="button" title="Toggle one-finger pan mode">Pan</button>
     <button id="zoomOut" class="tool-button" type="button" title="Zoom out (-)">-</button>
     <button id="zoomReset" class="tool-button zoom-button" type="button" title="Fit view (0)">100%</button>
     <button id="zoomIn" class="tool-button" type="button" title="Zoom in (+)">+</button>
@@ -280,6 +299,7 @@
       const RECT_STRETCH_MIN_SCREEN = 18;
       const SELECTION_STORAGE_KEY = "tennis-yolo-selection";
       const AUTO_STORAGE_KEY = "tennis-yolo-auto-annotate";
+      const SIDEBAR_STORAGE_KEY = "tennis-yolo-sidebar-open";
       const AUTO_MAX_DIM = 1280;
       const AUTO_MOTION_RADIUS = 2;
       const AUTO_BOX_PADDING = 0.08;
@@ -287,6 +307,7 @@
       const AUTO_BOX_MAX_IMAGE_RATIO = 0.025;
       const AUTO_EQUIVALENT_DIAMETER_SCALE = 1.18;
       const buttons = {
+        toggleSidebar: document.getElementById("toggleSidebar"),
         pickImages: document.getElementById("pickImages"),
         pickLabels: document.getElementById("pickLabels"),
         prev: document.getElementById("prev"),
@@ -294,7 +315,9 @@
         jump: document.getElementById("jump"),
         save: document.getElementById("save"),
         clear: document.getElementById("clear"),
+        exclude: document.getElementById("exclude"),
         autoDetect: document.getElementById("autoDetect"),
+        panMode: document.getElementById("panMode"),
         zoomOut: document.getElementById("zoomOut"),
         zoomReset: document.getElementById("zoomReset"),
         zoomIn: document.getElementById("zoomIn"),
@@ -321,6 +344,10 @@
       let drag = null;
       let isSpaceDown = false;
       let autoAnnotateEnabled = readAutoAnnotateEnabled();
+      let sidebarOpen = readSidebarOpen();
+      let panModeEnabled = false;
+      const activePointers = new Map();
+      let pinch = null;
       let viewport = { zoom: 1, panX: 0, panY: 0 };
       let baseView = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
       let view = { x: 0, y: 0, w: 0, h: 0, scale: 1 };
@@ -410,12 +437,71 @@
         }
       }
 
+      function defaultSidebarOpen() {
+        return !window.matchMedia("(max-width: 760px)").matches;
+      }
+
+      function readSidebarOpen() {
+        try {
+          const value = window.localStorage.getItem(SIDEBAR_STORAGE_KEY);
+          if (value === "1") {
+            return true;
+          }
+          if (value === "0") {
+            return false;
+          }
+        } catch (error) {
+          // Fall back to the viewport default if local storage is unavailable.
+        }
+        return defaultSidebarOpen();
+      }
+
+      function writeSidebarOpen(open) {
+        try {
+          window.localStorage.setItem(SIDEBAR_STORAGE_KEY, open ? "1" : "0");
+        } catch (error) {
+          // Sidebar persistence is only a convenience.
+        }
+      }
+
       function updateAutoAnnotateButton() {
         buttons.autoDetect.classList.toggle("tool-button-active", autoAnnotateEnabled);
         buttons.autoDetect.textContent = autoAnnotateEnabled ? "Auto On" : "Auto";
         buttons.autoDetect.title = autoAnnotateEnabled
           ? "Auto annotation is on: motion difference + HSV on new images (T); center current box or candidate (C)"
           : "Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)";
+      }
+
+      function updateSidebarButton() {
+        buttons.toggleSidebar.disabled = !backendMode;
+        buttons.toggleSidebar.classList.toggle("tool-button-active", backendMode && sidebarOpen);
+        buttons.toggleSidebar.textContent = backendMode && sidebarOpen ? "Hide" : "Videos";
+        buttons.toggleSidebar.title = backendMode
+          ? (sidebarOpen ? "Hide video list" : "Show video list")
+          : "Video list is available in backend mode";
+      }
+
+      function updatePanModeButton() {
+        buttons.panMode.disabled = !currentImage;
+        buttons.panMode.classList.toggle("tool-button-active", panModeEnabled);
+        buttons.panMode.textContent = panModeEnabled ? "Pan On" : "Pan";
+        buttons.panMode.title = panModeEnabled
+          ? "One-finger pan mode is on"
+          : "Toggle one-finger pan mode";
+      }
+
+      function togglePanMode() {
+        if (!currentImage) {
+          setStatus("Load an image first");
+          return;
+        }
+        panModeEnabled = !panModeEnabled;
+        drag = null;
+        activePointers.clear();
+        pinch = null;
+        updateUi();
+        updateCanvasCursor();
+        setStatus(panModeEnabled ? "Pan mode on" : "Pan mode off");
       }
 
       async function toggleAutoAnnotate() {
@@ -493,6 +579,7 @@
               frame: Number.isFinite(frame) ? frame : null,
               labelExists: Boolean(entry.label_exists),
               labelStatus: normalizeLabelStatus(entry.label_status),
+              excluded: Boolean(entry.excluded),
             };
           })
           .filter((entry) => entry.path && isImageName(entry.path));
@@ -527,12 +614,13 @@
         const total = countValue(stats && stats.total);
         const empty = countValue(stats && stats.empty);
         const ball = countValue(stats && stats.ball);
+        const excluded = countValue(stats && stats.excluded);
         const rawUnlabeled = countValue(stats && stats.unlabeled);
         const unlabeled = stats && stats.unlabeled !== undefined
           ? rawUnlabeled
           : Math.max(0, total - empty - ball);
         const labeled = stats && stats.labeled !== undefined ? countValue(stats.labeled) : empty + ball;
-        return { total, labeled, unlabeled, empty, ball };
+        return { total, labeled, unlabeled, empty, ball, excluded };
       }
 
       function activeTimelineEntries(video, camera) {
@@ -542,7 +630,10 @@
         return images.filter((entry) => entry.video === video.id && entry.camera === camera);
       }
 
-      function statusColor(status) {
+      function statusColor(status, excluded = false) {
+        if (excluded) {
+          return "#0f172a";
+        }
         if (status === "empty") {
           return "#f59e0b";
         }
@@ -559,21 +650,25 @@
         const runs = [];
         let runStart = 0;
         let runStatus = normalizeLabelStatus(entries[0].labelStatus);
+        let runExcluded = Boolean(entries[0].excluded);
         for (let i = 1; i <= entries.length; i += 1) {
           const status = i < entries.length ? normalizeLabelStatus(entries[i].labelStatus) : null;
-          if (status === runStatus) {
+          const excluded = i < entries.length ? Boolean(entries[i].excluded) : null;
+          if (status === runStatus && excluded === runExcluded) {
             continue;
           }
           runs.push({
             status: runStatus,
+            excluded: runExcluded,
             start: (runStart / entries.length) * 100,
             end: (i / entries.length) * 100,
           });
           runStart = i;
           runStatus = status;
+          runExcluded = excluded;
         }
         const stops = runs.map((run) => {
-          const color = statusColor(run.status);
+          const color = statusColor(run.status, run.excluded);
           return `${color} ${run.start.toFixed(3)}% ${run.end.toFixed(3)}%`;
         });
         return `linear-gradient(to right, ${stops.join(", ")})`;
@@ -648,7 +743,7 @@
         const counts = progressCounts(stats);
         const track = document.createElement("div");
         track.className = "progress-track";
-        track.title = `未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball}`;
+        track.title = `未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball} / 禁用 ${counts.excluded}`;
         track.setAttribute("role", "slider");
         track.setAttribute("aria-label", "Frame timeline");
         track.setAttribute("aria-valuemin", entries.length ? "1" : "0");
@@ -669,6 +764,7 @@
           ["unlabeled", "未", counts.unlabeled],
           ["empty", "无球", counts.empty],
           ["ball", "有球", counts.ball],
+          ["excluded", "禁用", counts.excluded],
         ]) {
           const item = document.createElement("span");
           item.className = "progress-label-item";
@@ -692,7 +788,7 @@
         button.className = `camera-choice${active ? " active" : ""}`;
         button.disabled = !stats || !counts.total;
         button.title = stats
-          ? `${camera} ${counts.labeled}/${counts.total} | 未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball}`
+          ? `${camera} ${counts.labeled}/${counts.total} | 未标注 ${counts.unlabeled} / 没有球 ${counts.empty} / 标注了球 ${counts.ball} / 禁用 ${counts.excluded}`
           : camera;
         button.addEventListener("click", () => {
           selectVideoCamera(video.id, camera).catch((error) => {
@@ -720,15 +816,28 @@
       }
 
       function setVideoPanelVisible(visible) {
-        if (videoPanel.classList.contains("visible") === visible) {
+        const nextVisible = Boolean(visible && backendMode);
+        updateSidebarButton();
+        if (videoPanel.classList.contains("visible") === nextVisible) {
           return;
         }
-        videoPanel.classList.toggle("visible", visible);
+        videoPanel.classList.toggle("visible", nextVisible);
         resizeCanvas();
       }
 
+      function toggleSidebar() {
+        if (!backendMode) {
+          setStatus("Video list is available in backend mode");
+          return;
+        }
+        sidebarOpen = !sidebarOpen;
+        writeSidebarOpen(sidebarOpen);
+        renderVideoList();
+        updateUi();
+      }
+
       function renderVideoList() {
-        setVideoPanelVisible(backendMode);
+        setVideoPanelVisible(backendMode && sidebarOpen);
         videoListEl.replaceChildren();
         if (!backendMode) {
           return;
@@ -786,10 +895,25 @@
         return found;
       }
 
+      function currentEntry() {
+        return currentIndex >= 0 ? images[currentIndex] || null : null;
+      }
+
+      function updateExcludeButton() {
+        const entry = currentEntry();
+        const excluded = Boolean(entry && entry.excluded);
+        buttons.exclude.classList.toggle("tool-button-muted", excluded);
+        buttons.exclude.textContent = excluded ? "Use" : "X";
+        buttons.exclude.title = excluded
+          ? "Restore this sample for training (X)"
+          : "Mark this sample unusable for training (X)";
+      }
+
       function updateUi() {
-        setVideoPanelVisible(backendMode);
+        setVideoPanelVisible(backendMode && sidebarOpen);
         countEl.textContent = images.length ? `${currentIndex + 1} / ${images.length}` : "0 / 0";
-        filenameEl.textContent = currentIndex >= 0 ? images[currentIndex].path : "";
+        const entry = currentEntry();
+        filenameEl.textContent = entry ? `${entry.excluded ? "[excluded] " : ""}${entry.path}` : "";
         buttons.pickImages.disabled = backendMode;
         buttons.pickLabels.disabled = backendMode;
         buttons.pickImages.textContent = backendMode ? "Backend" : "Images";
@@ -803,8 +927,12 @@
         jumpIndexInput.placeholder = images.length && currentIndex >= 0 ? String(currentIndex + 1) : "#";
         buttons.save.disabled = currentIndex < 0 || !labelsAreWritable();
         buttons.clear.disabled = currentIndex < 0 || !labelsAreWritable();
+        buttons.exclude.disabled = currentIndex < 0 || !backendMode;
         buttons.autoDetect.disabled = !currentImage;
+        updateSidebarButton();
+        updateExcludeButton();
         updateAutoAnnotateButton();
+        updatePanModeButton();
         buttons.zoomOut.disabled = !currentImage || viewport.zoom <= MIN_ZOOM;
         buttons.zoomIn.disabled = !currentImage || viewport.zoom >= MAX_ZOOM;
         buttons.zoomReset.disabled = !currentImage || (
@@ -840,6 +968,10 @@
           x: canvas.clientWidth / 2,
           y: canvas.clientHeight / 2,
         };
+      }
+
+      function cloneBox(raw) {
+        return raw ? { x1: raw.x1, y1: raw.y1, x2: raw.x2, y2: raw.y2, mode: raw.mode } : null;
       }
 
       function normalizeBox(raw) {
@@ -1427,7 +1559,24 @@
 
         ctx.fillStyle = "#f8fafc";
         ctx.fillRect(0, 0, w, h);
-        ctx.drawImage(currentImage, view.x, view.y, view.w, view.h);
+        const excluded = Boolean(currentEntry()?.excluded);
+        if (excluded) {
+          ctx.save();
+          ctx.filter = "grayscale(1)";
+          ctx.drawImage(currentImage, view.x, view.y, view.w, view.h);
+          ctx.restore();
+          ctx.save();
+          ctx.fillStyle = "rgba(15, 23, 42, 0.18)";
+          ctx.fillRect(view.x, view.y, view.w, view.h);
+          ctx.fillStyle = "rgba(15, 23, 42, 0.86)";
+          ctx.font = "700 16px system-ui, sans-serif";
+          ctx.textAlign = "left";
+          ctx.textBaseline = "top";
+          ctx.fillText("EXCLUDED", Math.max(12, view.x + 16), Math.max(12, view.y + 16));
+          ctx.restore();
+        } else {
+          ctx.drawImage(currentImage, view.x, view.y, view.w, view.h);
+        }
 
         const b = normalizeBox(box);
         if (!b) {
@@ -1469,8 +1618,7 @@
         };
       }
 
-      function imagePoint(event) {
-        const point = canvasPoint(event);
+      function imagePointFromCanvas(point) {
         if (!currentImage) {
           return { x: 0, y: 0, inside: false };
         }
@@ -1485,6 +1633,10 @@
           y: clamp((point.y - view.y) / view.scale, 0, h),
           inside,
         };
+      }
+
+      function imagePoint(event) {
+        return imagePointFromCanvas(canvasPoint(event));
       }
 
       function hitHandle(event) {
@@ -1523,11 +1675,15 @@
           canvas.style.cursor = "crosshair";
           return;
         }
+        if (pinch) {
+          canvas.style.cursor = "grabbing";
+          return;
+        }
         if (drag && drag.type === "pan") {
           canvas.style.cursor = "grabbing";
           return;
         }
-        if (isSpaceDown) {
+        if (panModeEnabled || isSpaceDown) {
           canvas.style.cursor = "grab";
           return;
         }
@@ -1535,7 +1691,71 @@
       }
 
       function isPanPointer(event) {
-        return (isSpaceDown && event.button === 0) || event.button === 1 || event.button === 2;
+        return ((isSpaceDown || panModeEnabled) && event.button === 0) || event.button === 1 || event.button === 2;
+      }
+
+      function activePointerPair() {
+        const points = Array.from(activePointers.values());
+        if (points.length < 2) {
+          return null;
+        }
+        return [points[0], points[1]];
+      }
+
+      function midpoint(a, b) {
+        return {
+          x: (a.x + b.x) / 2,
+          y: (a.y + b.y) / 2,
+        };
+      }
+
+      function pointerDistance(a, b) {
+        return Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+      }
+
+      function cancelDragForGesture() {
+        if (!drag) {
+          return;
+        }
+        if (drag.type !== "pan") {
+          box = cloneBox(drag.originalBox);
+        }
+        drag = null;
+      }
+
+      function startPinchGesture() {
+        const pair = activePointerPair();
+        if (!pair || !currentImage) {
+          pinch = null;
+          return false;
+        }
+        const [a, b] = pair;
+        const center = midpoint(a, b);
+        const anchor = imagePointFromCanvas(center);
+        pinch = {
+          startDistance: pointerDistance(a, b),
+          startZoom: viewport.zoom,
+          anchorX: anchor.x,
+          anchorY: anchor.y,
+        };
+        return true;
+      }
+
+      function updatePinchGesture() {
+        const pair = activePointerPair();
+        if (!pair || !pinch || !currentImage) {
+          return;
+        }
+        const [a, b] = pair;
+        const center = midpoint(a, b);
+        const distance = pointerDistance(a, b);
+        viewport.zoom = clamp(pinch.startZoom * (distance / pinch.startDistance), MIN_ZOOM, MAX_ZOOM);
+        baseView = computeBaseView();
+        viewport.panX = center.x - baseView.x - pinch.anchorX * baseView.scale * viewport.zoom;
+        viewport.panY = center.y - baseView.y - pinch.anchorY * baseView.scale * viewport.zoom;
+        computeView();
+        updateUi();
+        render();
       }
 
       function updateHandle(activeDrag, point) {
@@ -1602,6 +1822,10 @@
       async function loadLabel(entry) {
         if (backendMode) {
           const data = await apiJson(apiUrl("/api/labels", labelPathFor(entry)));
+          if ((data.text || "").trim()) {
+            entry.labelStatus = "ball";
+            entry.labelExists = true;
+          }
           return boxFromYoloText(data.text);
         }
         if (!labelRoot) {
@@ -1610,10 +1834,16 @@
         try {
           const handle = await getLabelFile(entry, false);
           const file = await handle.getFile();
-          return boxFromYoloText(await file.text());
+          const text = await file.text();
+          entry.labelStatus = labelStatusFromYoloText(text);
+          entry.labelExists = true;
+          return boxFromYoloText(text);
         } catch (error) {
           if (error.name !== "NotFoundError") {
             console.warn(error);
+          } else {
+            entry.labelStatus = "unlabeled";
+            entry.labelExists = false;
           }
           return null;
         }
@@ -1688,14 +1918,49 @@
         renderVideoList();
       }
 
-      async function saveCurrent() {
+      function applyExcludedDelta(target, delta) {
+        if (!target) {
+          return;
+        }
+        target.excluded = Math.max(0, countValue(target.excluded) + delta);
+      }
+
+      function updateBackendExcludedStatus(entry, previousExcluded, nextExcluded) {
+        entry.excluded = Boolean(nextExcluded);
+        if (!backendMode || Boolean(previousExcluded) === Boolean(nextExcluded)) {
+          return;
+        }
+        const delta = nextExcluded ? 1 : -1;
+        const video = findVideo(entry.video || selectedVideoId);
+        if (!video || !video.cameras) {
+          return;
+        }
+        const stats = video.cameras[entry.camera || selectedCamera];
+        applyExcludedDelta(stats, delta);
+        applyExcludedDelta(video, delta);
+        renderVideoList();
+      }
+
+      function entryLabelStatus(entry) {
+        return normalizeLabelStatus(entry?.labelStatus || (entry?.labelExists ? "ball" : "unlabeled"));
+      }
+
+      function wouldClearExistingBall(entry, text) {
+        return !text.trim() && entryLabelStatus(entry) === "ball";
+      }
+
+      async function saveCurrent(options = {}) {
         if (currentIndex < 0 || !images[currentIndex]) {
           return false;
         }
         const entry = images[currentIndex];
+        const text = yoloText();
+        if (!options.allowEmptyOverwrite && wouldClearExistingBall(entry, text)) {
+          setStatus("Skipped empty save; use Clear/Delete to remove existing label");
+          return true;
+        }
         try {
           if (backendMode) {
-            const text = yoloText();
             const result = await apiJson(apiUrl("/api/labels", labelPathFor(entry)), {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
@@ -1715,7 +1980,7 @@
           }
           const handle = await getLabelFile(entry, true);
           const writable = await handle.createWritable();
-          await writable.write(yoloText());
+          await writable.write(text);
           await writable.close();
           setStatus(`Saved ${labelPathFor(entry)}`);
           return true;
@@ -1723,6 +1988,32 @@
           console.error(error);
           setStatus(error.message || "Save failed");
           return false;
+        }
+      }
+
+      async function toggleExcluded() {
+        const entry = currentEntry();
+        if (!entry) {
+          return;
+        }
+        if (!backendMode) {
+          setStatus("Sample exclusion needs backend mode");
+          return;
+        }
+        const nextExcluded = !entry.excluded;
+        try {
+          const result = await apiJson(apiUrl("/api/excluded", entry.path), {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ excluded: nextExcluded }),
+          });
+          updateBackendExcludedStatus(entry, result.previous_excluded, result.excluded);
+          updateUi();
+          render();
+          setStatus(result.excluded ? "Sample excluded from training" : "Sample restored for training");
+        } catch (error) {
+          console.error(error);
+          setStatus(error.message || "Could not toggle sample exclusion");
         }
       }
 
@@ -1959,15 +2250,25 @@
         if (!currentImage) {
           return;
         }
+        const canvasPosition = canvasPoint(event);
+        activePointers.set(event.pointerId, canvasPosition);
+        canvas.setPointerCapture(event.pointerId);
+        if (activePointers.size >= 2) {
+          event.preventDefault();
+          cancelDragForGesture();
+          if (startPinchGesture()) {
+            updateCanvasCursor(event);
+            render();
+          }
+          return;
+        }
         if (isPanPointer(event)) {
           event.preventDefault();
-          const point = canvasPoint(event);
-          canvas.setPointerCapture(event.pointerId);
           drag = {
             type: "pan",
             pointerId: event.pointerId,
-            startX: point.x,
-            startY: point.y,
+            startX: canvasPosition.x,
+            startY: canvasPosition.y,
             panX: viewport.panX,
             panY: viewport.panY,
           };
@@ -1977,12 +2278,11 @@
         if (event.button !== 0) {
           return;
         }
-        const point = imagePoint(event);
+        const point = imagePointFromCanvas(canvasPosition);
         if (!point.inside) {
           return;
         }
         event.preventDefault();
-        canvas.setPointerCapture(event.pointerId);
         const handle = hitHandle(event);
         if (handle) {
           drag = {
@@ -1990,8 +2290,10 @@
             handle,
             pointerId: event.pointerId,
             rectMode: event.shiftKey || normalizeBox(box)?.mode === "rect",
+            originalBox: cloneBox(box),
           };
         } else {
+          const originalBox = cloneBox(box);
           box = { x1: point.x, y1: point.y, x2: point.x, y2: point.y };
           drag = {
             type: "draw",
@@ -1999,6 +2301,7 @@
             anchorX: point.x,
             anchorY: point.y,
             rectMode: event.shiftKey,
+            originalBox,
           };
         }
         render();
@@ -2006,6 +2309,19 @@
 
       canvas.addEventListener("pointermove", (event) => {
         if (!currentImage) {
+          return;
+        }
+        if (activePointers.has(event.pointerId)) {
+          activePointers.set(event.pointerId, canvasPoint(event));
+        }
+        if (pinch || activePointers.size >= 2) {
+          event.preventDefault();
+          cancelDragForGesture();
+          if (!pinch) {
+            startPinchGesture();
+          }
+          updatePinchGesture();
+          updateCanvasCursor(event);
           return;
         }
         if (!drag) {
@@ -2036,6 +2352,18 @@
       });
 
       async function finishPointer(event) {
+        activePointers.delete(event.pointerId);
+        if (pinch) {
+          event.preventDefault();
+          if (activePointers.size >= 2) {
+            startPinchGesture();
+            updatePinchGesture();
+          } else {
+            pinch = null;
+          }
+          updateCanvasCursor(event);
+          return;
+        }
         if (!drag || event.pointerId !== drag.pointerId) {
           return;
         }
@@ -2073,6 +2401,7 @@
         zoomAt(canvasPoint(event), event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP);
       }, { passive: false });
 
+      buttons.toggleSidebar.addEventListener("click", toggleSidebar);
       buttons.pickImages.addEventListener("click", () => {
         pickImages().catch((error) => {
           console.error(error);
@@ -2101,13 +2430,17 @@
           setStatus(error.message || "Auto annotation failed");
         });
       });
+      buttons.panMode.addEventListener("click", togglePanMode);
       buttons.zoomOut.addEventListener("click", () => zoomAt(centerPoint(), 1 / ZOOM_STEP));
       buttons.zoomIn.addEventListener("click", () => zoomAt(centerPoint(), ZOOM_STEP));
       buttons.zoomReset.addEventListener("click", resetZoom);
       buttons.clear.addEventListener("click", async () => {
         box = null;
         render();
-        await saveCurrent();
+        await saveCurrent({ allowEmptyOverwrite: true });
+      });
+      buttons.exclude.addEventListener("click", () => {
+        toggleExcluded();
       });
 
       document.addEventListener("keydown", async (event) => {
@@ -2136,11 +2469,17 @@
         } else if (key === "c") {
           event.preventDefault();
           await centerCurrentBoxOrAuto();
-        } else if (event.key === "Delete" || event.key === "Backspace") {
+        } else if (key === "p") {
+          event.preventDefault();
+          togglePanMode();
+        } else if (key === "x") {
+          event.preventDefault();
+          await toggleExcluded();
+        } else if (key === "q" || event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
           box = null;
           render();
-          await saveCurrent();
+          await saveCurrent({ allowEmptyOverwrite: true });
         } else if (key === "-" || key === "_") {
           event.preventDefault();
           zoomAt(centerPoint(), 1 / ZOOM_STEP);

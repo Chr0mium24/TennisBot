@@ -88,6 +88,41 @@ def test_build_video_summaries_counts_camera_progress(tmp_path: Path) -> None:
     assert session_a["cameras"]["cam2"]["ball"] == 1
 
 
+def test_build_video_summaries_counts_excluded_samples(tmp_path: Path) -> None:
+    backend = load_backend_module()
+    images_root = tmp_path / "images"
+    labels_root = tmp_path / "labels"
+    excluded_file = tmp_path / "excluded_images.txt"
+    for image_path in [
+        "cam1/session_a_cam1_frame_000000.jpg",
+        "cam1/session_a_cam1_frame_000001.jpg",
+    ]:
+        path = images_root / image_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(b"image")
+    excluded_file.write_text("cam1/session_a_cam1_frame_000001.jpg\n", encoding="utf-8")
+
+    summaries = backend.build_video_summaries(images_root, labels_root, excluded_file)
+
+    session_a = next(video for video in summaries if video["id"] == "session_a")
+    assert session_a["excluded"] == 1
+    assert session_a["cameras"]["cam1"]["excluded"] == 1
+
+
+def test_excluded_file_roundtrip(tmp_path: Path) -> None:
+    backend = load_backend_module()
+    excluded_file = tmp_path / "excluded_images.txt"
+
+    backend.write_excluded_paths(excluded_file, {"cam1/session_a_cam1_frame_000001.jpg"})
+
+    assert excluded_file.read_text(encoding="utf-8") == "cam1/session_a_cam1_frame_000001.jpg\n"
+    assert backend.read_excluded_paths(excluded_file) == {"cam1/session_a_cam1_frame_000001.jpg"}
+
+    backend.write_excluded_paths(excluded_file, set())
+
+    assert excluded_file.read_text(encoding="utf-8") == ""
+
+
 def test_atomic_write_text_replaces_existing_file(tmp_path: Path) -> None:
     backend = load_backend_module()
     label_path = tmp_path / "labels" / "cam1" / "frame_000001.txt"
