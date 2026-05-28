@@ -19,6 +19,22 @@ IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 SAFE_VARIANT_NAME = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
+def read_excluded_images(yolo_root: Path) -> set[str]:
+    path = yolo_root / "excluded_images.txt"
+    if not path.is_file():
+        return set()
+    excluded: set[str] = set()
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#"):
+            excluded.add(line)
+    return excluded
+
+
+def image_rel_path(yolo_root: Path, image_path: Path) -> str:
+    return image_path.relative_to(yolo_root / "images").as_posix()
+
+
 @dataclass(frozen=True)
 class Sample:
     image: Path
@@ -109,6 +125,8 @@ def collect_samples(
     samples: list[Sample] = []
     missing_images: list[Path] = []
     skipped_empty = 0
+    skipped_excluded = 0
+    excluded_images = read_excluded_images(yolo_root)
     for label_path in sorted(labels_dir.glob("*.txt")):
         if positive_only and not label_path.read_text(encoding="utf-8").strip():
             skipped_empty += 1
@@ -117,6 +135,9 @@ def collect_samples(
         image_path = image_for_label(yolo_root, camera, label_path)
         if image_path is None:
             missing_images.append(label_path)
+            continue
+        if image_rel_path(yolo_root, image_path) in excluded_images:
+            skipped_excluded += 1
             continue
 
         samples.append(Sample(image=image_path, label=label_path))
@@ -129,7 +150,8 @@ def collect_samples(
     if len(samples) < limit and not allow_fewer:
         raise RuntimeError(
             f"Need {limit} usable {camera} labels, found {len(samples)} "
-            f"({skipped_empty} empty skipped). Continue labeling or rerun with --allow-fewer."
+            f"({skipped_empty} empty skipped, {skipped_excluded} excluded skipped). "
+            "Continue labeling or rerun with --allow-fewer."
         )
     return samples
 

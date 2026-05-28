@@ -12,6 +12,22 @@ from pathlib import Path
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 
 
+def read_excluded_images(yolo_root: Path) -> set[str]:
+    path = yolo_root / "excluded_images.txt"
+    if not path.is_file():
+        return set()
+    excluded: set[str] = set()
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#"):
+            excluded.add(line)
+    return excluded
+
+
+def image_rel_path(yolo_root: Path, image_path: Path) -> str:
+    return image_path.relative_to(yolo_root / "images").as_posix()
+
+
 def parse_args() -> argparse.Namespace:
     yolo_root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
@@ -86,6 +102,8 @@ def collect_samples(args: argparse.Namespace) -> list[Path]:
     images: list[Path] = []
     missing_images: list[Path] = []
     skipped_empty = 0
+    skipped_excluded = 0
+    excluded_images = read_excluded_images(args.yolo_root)
     for label_path in sorted(labels_dir.glob("*.txt")):
         keep = validate_label(label_path, include_empty=not args.positive_only)
         if not keep:
@@ -96,6 +114,9 @@ def collect_samples(args: argparse.Namespace) -> list[Path]:
         if image_path is None:
             missing_images.append(label_path)
             continue
+        if image_rel_path(args.yolo_root, image_path) in excluded_images:
+            skipped_excluded += 1
+            continue
         images.append(image_path.resolve())
 
     if missing_images:
@@ -105,7 +126,8 @@ def collect_samples(args: argparse.Namespace) -> list[Path]:
     if len(images) < args.limit and not args.allow_fewer:
         raise RuntimeError(
             f"Need {args.limit} usable {args.camera} labels, found {len(images)} "
-            f"({skipped_empty} empty skipped). Continue labeling or rerun with --allow-fewer."
+            f"({skipped_empty} empty skipped, {skipped_excluded} excluded skipped). "
+            "Continue labeling or rerun with --allow-fewer."
         )
 
     return images[: args.limit]

@@ -23,6 +23,22 @@ EXCLUDED_SUFFIXES = {
 }
 
 
+def read_excluded_images(yolo_root: Path) -> set[str]:
+    path = yolo_root / "dataset" / "excluded_images.txt"
+    if not path.is_file():
+        return set()
+    excluded: set[str] = set()
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if line and not line.startswith("#"):
+            excluded.add(line)
+    return excluded
+
+
+def image_rel_path(yolo_root: Path, image_path: Path) -> str:
+    return image_path.relative_to(yolo_root / "dataset" / "images").as_posix()
+
+
 def parse_args() -> argparse.Namespace:
     yolo_root = Path(__file__).resolve().parents[1]
     default_name = f"tennisbotcv_yolo_{datetime.now():%Y%m%d_%H%M%S}.zip"
@@ -71,24 +87,30 @@ def collect_limited_dataset_files(
         raise FileNotFoundError(labels_dir)
 
     label_paths = sorted(labels_dir.glob("*.txt"))
-    if len(label_paths) < limit and not allow_fewer:
-        raise RuntimeError(
-            f"Need {limit} {camera} labels, found {len(label_paths)}. "
-            "Continue labeling or rerun with --allow-fewer."
-        )
 
     selected: set[Path] = set()
     missing_images: list[Path] = []
-    for label_path in label_paths[:limit]:
-        selected.add(label_path.relative_to(yolo_root))
-        if not include_images:
-            continue
-
+    excluded_images = read_excluded_images(yolo_root)
+    for label_path in label_paths:
         image_path = image_for_label(yolo_root, camera, label_path)
         if image_path is None:
             missing_images.append(label_path)
             continue
-        selected.add(image_path.relative_to(yolo_root))
+        if image_rel_path(yolo_root, image_path) in excluded_images:
+            continue
+
+        selected.add(label_path.relative_to(yolo_root))
+        if include_images:
+            selected.add(image_path.relative_to(yolo_root))
+        if len([path for path in selected if path.parts[:3] == ("dataset", "labels", camera)]) == limit:
+            break
+
+    selected_labels = [path for path in selected if path.parts[:3] == ("dataset", "labels", camera)]
+    if len(selected_labels) < limit and not allow_fewer:
+        raise RuntimeError(
+            f"Need {limit} usable {camera} labels, found {len(selected_labels)} "
+            f"({len(excluded_images)} excluded configured). Continue labeling or rerun with --allow-fewer."
+        )
 
     if missing_images:
         preview = "\n".join(str(path) for path in missing_images[:5])

@@ -22,11 +22,16 @@ FRAME_NAME_RE = re.compile(r"^(?P<video>.+)_(?P<camera>cam\d+)_frame_(?P<frame>\
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_IMAGES_ROOT = REPO_ROOT / "yolo" / "dataset" / "images"
 DEFAULT_LABELS_ROOT = REPO_ROOT / "yolo" / "dataset" / "labels"
+DEFAULT_EXCLUDED_FILE = REPO_ROOT / "yolo" / "dataset" / "excluded_images.txt"
 DEFAULT_INDEX_FILE = REPO_ROOT / "yolo" / "annotator" / "index.html"
 
 
 class LabelPayload(BaseModel):
     text: str = ""
+
+
+class ExcludedPayload(BaseModel):
+    excluded: bool
 
 
 @dataclass(frozen=True)
@@ -83,13 +88,44 @@ def label_status_for_path(path: Path) -> LabelStatus:
     return label_status_from_text(path.read_text(encoding="utf-8"))
 
 
+def normalize_dataset_rel_path(path: str) -> str:
+    if path.startswith(("/", "\\")):
+        raise ValueError("path must be relative")
+    parts = PurePosixPath(path).parts
+    if not parts or any(part in {"", ".", ".."} or "\x00" in part for part in parts):
+        raise ValueError("path contains an unsafe segment")
+    return PurePosixPath(*parts).as_posix()
+
+
+def read_excluded_paths(path: Path | None) -> set[str]:
+    if path is None or not path.is_file():
+        return set()
+    excluded: set[str] = set()
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        excluded.add(normalize_dataset_rel_path(line))
+    return excluded
+
+
+def write_excluded_paths(path: Path, excluded: set[str]) -> None:
+    text = "".join(f"{item}\n" for item in sorted(excluded))
+    atomic_write_text(path, text)
+
+
 def image_record_sort_key(record: ImageRecord) -> tuple[str, str, int, str]:
     frame = record.frame if record.frame is not None else 10**12
     return (record.video, record.camera, frame, record.path)
 
 
-def image_entries(images_root: Path, labels_root: Path) -> list[dict[str, str | int | bool | None]]:
+def image_entries(
+    images_root: Path,
+    labels_root: Path,
+    excluded_file: Path | None = None,
+) -> list[dict[str, str | int | bool | None]]:
     records = [parse_image_path(path) for path in iter_image_paths(images_root)]
+    excluded_paths = read_excluded_paths(excluded_file)
     entries = []
     for record in sorted(records, key=image_record_sort_key):
         label_status = label_status_for_path(label_path_for_image(labels_root, record.path))
@@ -101,30 +137,55 @@ def image_entries(images_root: Path, labels_root: Path) -> list[dict[str, str | 
                 "frame": record.frame,
                 "label_exists": label_status != "unlabeled",
                 "label_status": label_status,
+                "excluded": record.path in excluded_paths,
             }
         )
     return entries
 
 
-def build_video_summaries(images_root: Path, labels_root: Path) -> list[dict[str, object]]:
+def build_video_summaries(
+    images_root: Path,
+    labels_root: Path,
+    excluded_file: Path | None = None,
+) -> list[dict[str, object]]:
     videos: dict[str, dict[str, object]] = {}
-    for entry in image_entries(images_root, labels_root):
+    for entry in image_entries(images_root, labels_root, excluded_file):
         video_id = str(entry["video"])
         camera = str(entry["camera"])
         video = videos.setdefault(
             video_id,
-            {"id": video_id, "total": 0, "labeled": 0, "unlabeled": 0, "empty": 0, "ball": 0, "cameras": {}},
+            {
+                "id": video_id,
+                "total": 0,
+                "labeled": 0,
+                "unlabeled": 0,
+                "empty": 0,
+                "ball": 0,
+                "excluded": 0,
+                "cameras": {},
+            },
         )
         cameras = video["cameras"]
         assert isinstance(cameras, dict)
         stats = cameras.setdefault(
             camera,
-            {"total": 0, "labeled": 0, "unlabeled": 0, "empty": 0, "ball": 0, "first_image": entry["path"]},
+            {
+                "total": 0,
+                "labeled": 0,
+                "unlabeled": 0,
+                "empty": 0,
+                "ball": 0,
+                "excluded": 0,
+                "first_image": entry["path"],
+            },
         )
         assert isinstance(stats, dict)
         label_status = str(entry["label_status"])
         stats["total"] = int(stats["total"]) + 1
         video["total"] = int(video["total"]) + 1
+        if bool(entry.get("excluded")):
+            stats["excluded"] = int(stats["excluded"]) + 1
+            video["excluded"] = int(video["excluded"]) + 1
         if label_status == "unlabeled":
             stats["unlabeled"] = int(stats["unlabeled"]) + 1
             video["unlabeled"] = int(video["unlabeled"]) + 1
@@ -193,10 +254,12 @@ def create_app(
     images_root: Path = DEFAULT_IMAGES_ROOT,
     labels_root: Path = DEFAULT_LABELS_ROOT,
     index_file: Path = DEFAULT_INDEX_FILE,
+    excluded_file: Path = DEFAULT_EXCLUDED_FILE,
 ) -> FastAPI:
     images_root = images_root.resolve()
     labels_root = labels_root.resolve()
     index_file = index_file.resolve()
+    excluded_file = excluded_file.resolve()
     app = FastAPI(title="Tennis Ball YOLO Annotator")
 
     @app.get("/")
@@ -210,15 +273,16 @@ def create_app(
         return {
             "images_root": images_root.as_posix(),
             "labels_root": labels_root.as_posix(),
+            "excluded_file": excluded_file.as_posix(),
         }
 
     @app.get("/api/videos")
     async def list_videos() -> dict[str, list[dict[str, object]]]:
-        return {"videos": build_video_summaries(images_root, labels_root)}
+        return {"videos": build_video_summaries(images_root, labels_root, excluded_file)}
 
     @app.get("/api/images")
     async def list_images(video: str | None = None, camera: str | None = None) -> dict[str, list[dict[str, object]]]:
-        entries = image_entries(images_root, labels_root)
+        entries = image_entries(images_root, labels_root, excluded_file)
         if video:
             entries = [entry for entry in entries if entry["video"] == video]
         if camera:
@@ -265,6 +329,30 @@ def create_app(
             "label_status": label_status_from_text(payload.text),
         }
 
+    @app.put("/api/excluded/{image_path:path}")
+    async def put_excluded(image_path: str, payload: ExcludedPayload) -> dict[str, str | bool]:
+        try:
+            path = safe_relative_path(images_root, image_path, IMAGE_SUFFIXES)
+            normalized = normalize_dataset_rel_path(image_path)
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if not path.is_file():
+            raise HTTPException(status_code=404, detail="image not found")
+
+        excluded = read_excluded_paths(excluded_file)
+        previous = normalized in excluded
+        if payload.excluded:
+            excluded.add(normalized)
+        else:
+            excluded.discard(normalized)
+        write_excluded_paths(excluded_file, excluded)
+        return {
+            "ok": True,
+            "path": normalized,
+            "previous_excluded": previous,
+            "excluded": normalized in excluded,
+        }
+
     return app
 
 
@@ -272,6 +360,7 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Serve the local YOLO annotation backend.")
     parser.add_argument("--images", type=Path, default=DEFAULT_IMAGES_ROOT, help="image root directory")
     parser.add_argument("--labels", type=Path, default=DEFAULT_LABELS_ROOT, help="label root directory")
+    parser.add_argument("--excluded", type=Path, default=DEFAULT_EXCLUDED_FILE, help="excluded image list")
     parser.add_argument("--host", default="127.0.0.1", help="server host")
     parser.add_argument("--port", type=int, default=8765, help="server port")
     return parser.parse_args()
@@ -279,7 +368,7 @@ def parse_args() -> argparse.Namespace:
 
 def main() -> None:
     args = parse_args()
-    app = create_app(args.images, args.labels, DEFAULT_INDEX_FILE)
+    app = create_app(args.images, args.labels, DEFAULT_INDEX_FILE, args.excluded)
     uvicorn.run(app, host=args.host, port=args.port)
 
 
