@@ -44,5 +44,6 @@ third_party/
 references/TennisProject/
 
 # Local hardware experiments.
+kernel_work/
 scripts/hardware/test_camera_ffmpeg.py
 scripts/hardware/test_camera_views.py
