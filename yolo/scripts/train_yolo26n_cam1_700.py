@@ -8,6 +8,8 @@ import math
 import sys
 from pathlib import Path
 
+import yaml
+
 
 IMAGE_SUFFIXES = (".jpg", ".jpeg", ".png", ".webp", ".bmp")
 
@@ -203,9 +205,10 @@ def train(args: argparse.Namespace, data_yaml: Path) -> None:
 
     batch: int | float
     batch = -1 if args.batch == "auto" else int(args.batch)
+    training_data_yaml = resolve_data_yaml_for_training(data_yaml, args.project, args.name)
     model = YOLO(args.model)
     model.train(
-        data=str(data_yaml),
+        data=str(training_data_yaml),
         epochs=args.epochs,
         imgsz=args.imgsz,
         batch=batch,
@@ -217,6 +220,46 @@ def train(args: argparse.Namespace, data_yaml: Path) -> None:
         seed=args.seed,
         exist_ok=True,
     )
+
+
+def resolve_data_yaml_for_training(data_yaml: Path, project: Path, name: str) -> Path:
+    raw = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
+    if not isinstance(raw, dict):
+        raise ValueError(f"{data_yaml} must contain a YAML mapping.")
+
+    output_dir = project / "_resolved_datasets" / name
+    output_dir.mkdir(parents=True, exist_ok=True)
+
+    resolved = dict(raw)
+    for key in ("train", "val", "test", "minival"):
+        value = raw.get(key)
+        if isinstance(value, str):
+            candidate = (data_yaml.parent / value).resolve()
+            if candidate.is_file() and candidate.suffix == ".txt":
+                target = output_dir / f"{key}.txt"
+                target.write_text(resolve_image_list(candidate), encoding="utf-8")
+                resolved[key] = str(target.resolve())
+
+    target_yaml = output_dir / "data.yaml"
+    target_yaml.write_text(yaml.safe_dump(resolved, sort_keys=False), encoding="utf-8")
+    print(f"Resolved data YAML: {target_yaml}")
+    return target_yaml
+
+
+def resolve_image_list(path: Path) -> str:
+    lines: list[str] = []
+    for raw_line in path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line:
+            continue
+        if line.startswith("./"):
+            image_path = path.parent / line[2:]
+        else:
+            image_path = Path(line)
+            if not image_path.is_absolute():
+                image_path = path.parent / image_path
+        lines.append(str(image_path.resolve()))
+    return "\n".join(lines) + "\n"
 
 
 def main() -> int:
