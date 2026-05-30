@@ -1,7 +1,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
+
+
+def _env_path(name: str, default: str) -> Path:
+    return Path(os.environ.get(name, default))
 
 
 @dataclass(frozen=True)
@@ -48,6 +53,39 @@ class CharucoConfig:
 
 
 @dataclass(frozen=True)
+class TrackingConfig:
+    calibration_path: Path = field(
+        default_factory=lambda: _env_path(
+            "TENNISBOT_TRACKING_CALIBRATION",
+            "data/calibration/current_stereo_charuco_20260525_021047_16pairs.json",
+        )
+    )
+    yolo_model_path: Path = field(default_factory=lambda: _env_path("TENNISBOT_TRACKING_MODEL", "models/yolo/best.pt"))
+    confidence_threshold: float = 0.05
+    yolo_imgsz: int | None = 640
+    yolo_device: str | None = None
+    yolo_class_names: tuple[str, ...] = ()
+    yolo_class_ids: tuple[int, ...] = (0,)
+
+    source_path: str = "mainpath"
+    max_fps: float = 10.0
+    capture_width: int = 0
+    capture_height: int = 0
+
+    max_epipolar_error_px: float = 8.0
+    min_disparity_px: float = 1.0
+    max_disparity_px: float = 1800.0
+    temporal_weight: float = 0.05
+
+    process_noise: float = 1.0
+    measurement_noise: float = 0.05
+    prediction_horizon_sec: float = 0.8
+    prediction_samples: int = 28
+    gravity_camera_mps2: tuple[float, float, float] = (0.0, 9.81, 0.0)
+    trail_points: int = 80
+
+
+@dataclass(frozen=True)
 class BoardConfig:
     cameras: tuple[CameraConfig, ...] = field(default_factory=lambda: (
         CameraConfig(
@@ -71,11 +109,14 @@ class BoardConfig:
             isp_media_device="/dev/media3",
         ),
     ))
-    recording_dir: Path = Path("/userdata/recordings")
-    snapshot_dir: Path = Path("/tmp/board_web_snapshots")
-    calibration_dir: Path = Path("/userdata/calibration/charuco_pairs")
+    recording_dir: Path = field(default_factory=lambda: _env_path("TENNISBOT_RECORDING_DIR", "/userdata/recordings"))
+    snapshot_dir: Path = field(default_factory=lambda: _env_path("TENNISBOT_SNAPSHOT_DIR", "/tmp/board_web_snapshots"))
+    calibration_dir: Path = field(
+        default_factory=lambda: _env_path("TENNISBOT_CALIBRATION_DIR", "/userdata/calibration/charuco_pairs")
+    )
     pipeline: PipelineConfig = field(default_factory=PipelineConfig)
     charuco: CharucoConfig = field(default_factory=CharucoConfig)
+    tracking: TrackingConfig = field(default_factory=TrackingConfig)
     host: str = "0.0.0.0"
     port: int = 80
 

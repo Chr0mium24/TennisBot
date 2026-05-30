@@ -1,0 +1,9 @@
+{
+  "name": "tennisbot-boardweb-frontend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/live.ts --outfile ../static/live.js --target browser"
+  },
+  "devDependencies": {}
+}

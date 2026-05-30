@@ -398,6 +398,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.CALIBRATION:
                 raise RuntimeError("Stop calibration mode before starting preview")
+            if self._mode == Mode.TRACKING:
+                raise RuntimeError("Stop live tracking before starting preview")
             if self._mode == Mode.IDLE:
                 self._mode = Mode.PREVIEW
                 self._recording_session = None
@@ -416,6 +418,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.CALIBRATION:
                 raise RuntimeError("Stop calibration mode before starting preview")
+            if self._mode == Mode.TRACKING:
+                raise RuntimeError("Stop live tracking before starting preview")
             if self._mode != Mode.RECORD:
                 self._configure_media_graph()
             cmd = build_preview_pipeline(
@@ -449,6 +453,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.RECORD:
                 raise RuntimeError("Stop recording before starting calibration mode")
+            if self._mode == Mode.TRACKING:
+                raise RuntimeError("Stop live tracking before starting calibration mode")
             self._kill_matching(lambda name: self._is_preview_process(name) or self._is_calibration_process(name))
             self._calibration.reset()
             self._mode = Mode.CALIBRATION
@@ -469,6 +475,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.RECORD:
                 raise RuntimeError("Stop recording before starting calibration preview")
+            if self._mode == Mode.TRACKING:
+                raise RuntimeError("Stop live tracking before starting calibration preview")
             if self._mode == Mode.IDLE:
                 self._calibration.reset()
                 self._mode = Mode.CALIBRATION
@@ -504,6 +512,8 @@ class ProcessManager:
         with self._lock:
             if self._mode == Mode.CALIBRATION:
                 raise RuntimeError("Stop calibration mode before starting recording")
+            if self._mode == Mode.TRACKING:
+                raise RuntimeError("Stop live tracking before starting recording")
             self._kill_matching(lambda name: self._is_record_process(name))
             if session_time:
                 session = session_time
@@ -526,6 +536,24 @@ class ProcessManager:
             self._recording_session = session
             self._recording_start = time.time()
             return session
+
+    def start_tracking(self) -> None:
+        with self._lock:
+            if self._mode == Mode.RECORD:
+                raise RuntimeError("Stop recording before starting live tracking")
+            if self._mode == Mode.CALIBRATION:
+                raise RuntimeError("Stop calibration mode before starting live tracking")
+            self._kill_matching(lambda name: self._is_preview_process(name))
+            self._mode = Mode.TRACKING
+            self._recording_session = None
+            self._recording_start = None
+
+    def stop_tracking(self) -> None:
+        with self._lock:
+            if self._mode == Mode.TRACKING:
+                self._mode = Mode.IDLE
+                self._recording_session = None
+                self._recording_start = None
 
     def stop_record(self) -> None:
         with self._lock:

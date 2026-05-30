@@ -179,7 +179,7 @@ bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 
 ## 板端 Web 控制
 
-板端 Web 服务位于 `src/boardweb/`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。
+板端 Web 服务位于 `src/boardweb/`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。
 
 服务脚本：
 
@@ -187,6 +187,14 @@ bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 sh scripts/hardware/board_web_svc.sh status
 sh scripts/hardware/board_web_svc.sh start
 sh scripts/hardware/board_web_svc.sh stop
+```
+
+本地开发机没有 `/userdata` 时可以覆盖目录：
+
+```bash
+TENNISBOT_RECORDING_DIR=/tmp/tennisbot_recordings \
+TENNISBOT_CALIBRATION_DIR=/tmp/tennisbot_calibration \
+PYTHONPATH=src uv run uvicorn boardweb.app:app --host 127.0.0.1 --port 8000
 ```
 
 ## 双目 YOLO 流水线

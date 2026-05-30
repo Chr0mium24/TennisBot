@@ -11,6 +11,7 @@ class Mode(str, Enum):
     PREVIEW = "preview"
     RECORD = "record"
     CALIBRATION = "calibration"
+    TRACKING = "tracking"
 
 
 class CameraStatus(BaseModel):
@@ -64,3 +65,72 @@ class CalibrationStatusResponse(BaseModel):
 
 class CalibrationSaveResponse(CommandResponse):
     files: list[str] = Field(default_factory=list)
+
+
+class Vector3(BaseModel):
+    x: float
+    y: float
+    z: float
+
+
+class TrackingDetection2D(BaseModel):
+    x: float
+    y: float
+    confidence: float
+    bbox_x: float
+    bbox_y: float
+    bbox_w: float
+    bbox_h: float
+
+
+class TrackingObservation3D(BaseModel):
+    frame_id: int
+    timestamp: float
+    position_m: Vector3
+    confidence: float
+    reprojection_error_px: float
+    epipolar_error_px: float
+    disparity_px: float
+
+
+class TrackingState3D(BaseModel):
+    frame_id: int
+    timestamp: float
+    position_m: Vector3
+    velocity_mps: Vector3
+    speed_mps: float
+    confidence: float
+    tracking_status: str
+    source: str
+    is_predicted_only: bool
+    last_observation_age_ms: float
+
+
+class TrackingPrediction3D(BaseModel):
+    horizon_sec: float
+    gravity_camera_mps2: Vector3
+    future_position_m: Vector3
+    future_points_m: list[Vector3] = Field(default_factory=list)
+
+
+class TrackingStatusResponse(BaseModel):
+    active: bool = False
+    healthy: bool = False
+    message: str = "tracking stopped"
+    coordinate_frame: str = "rectified_left_camera"
+    frame_id: int | None = None
+    timestamp: float | None = None
+    updated_at: float | None = None
+    fps: float = 0.0
+    latency_ms: float = 0.0
+    calibration_path: str | None = None
+    model_path: str | None = None
+    left_detections: int = 0
+    right_detections: int = 0
+    matched: bool = False
+    left_detection: TrackingDetection2D | None = None
+    right_detection: TrackingDetection2D | None = None
+    observation: TrackingObservation3D | None = None
+    state: TrackingState3D | None = None
+    prediction: TrackingPrediction3D | None = None
+    trail_m: list[Vector3] = Field(default_factory=list)

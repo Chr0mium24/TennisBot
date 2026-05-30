@@ -9,29 +9,48 @@ from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
 
-from boardweb.config import BOARD_CONFIG
-from boardweb.models import (
-    CalibrationSaveResponse,
-    CalibrationStatusResponse,
-    CommandResponse,
-    FileBatchRequest,
-    Mode,
-    RecordingsResponse,
-    RecordingInfo,
-    StatusResponse,
-)
-from boardweb.pipeline import PREVIEW_BOUNDARY, ProcessManager
+try:
+    from boardweb.config import BOARD_CONFIG
+    from boardweb.models import (
+        CalibrationSaveResponse,
+        CalibrationStatusResponse,
+        CommandResponse,
+        FileBatchRequest,
+        Mode,
+        RecordingsResponse,
+        RecordingInfo,
+        StatusResponse,
+        TrackingStatusResponse,
+    )
+    from boardweb.live_tracking import LiveTrackingManager
+    from boardweb.pipeline import PREVIEW_BOUNDARY, ProcessManager
+except ModuleNotFoundError:
+    from config import BOARD_CONFIG
+    from live_tracking import LiveTrackingManager
+    from models import (
+        CalibrationSaveResponse,
+        CalibrationStatusResponse,
+        CommandResponse,
+        FileBatchRequest,
+        Mode,
+        RecordingsResponse,
+        RecordingInfo,
+        StatusResponse,
+        TrackingStatusResponse,
+    )
+    from pipeline import PREVIEW_BOUNDARY, ProcessManager
 
 logger = logging.getLogger(__name__)
 
 STATIC_DIR = Path(__file__).parent / "static"
 
 manager = ProcessManager(BOARD_CONFIG)
+tracker = LiveTrackingManager(BOARD_CONFIG, on_exit=manager.stop_tracking)
 
 
 @asynccontextmanager
@@ -40,6 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     BOARD_CONFIG.snapshot_dir.mkdir(parents=True, exist_ok=True)
     BOARD_CONFIG.calibration_dir.mkdir(parents=True, exist_ok=True)
     yield
+    tracker.stop()
     manager.stop_all()
 
 
@@ -65,6 +85,14 @@ async def calibration() -> HTMLResponse:
     return HTMLResponse(content="<h1>TennisBot Calibration</h1><p>No calibration.html found</p>")
 
 
+@app.get("/live", response_class=HTMLResponse)
+async def live_tracking() -> HTMLResponse:
+    live_path = STATIC_DIR / "live.html"
+    if live_path.exists():
+        return HTMLResponse(content=live_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>TennisBot Live Tracking</h1><p>No live.html found</p>")
+
+
 @app.get("/api/status", response_model=StatusResponse)
 async def get_status() -> StatusResponse:
     cameras = [manager.camera_status(cam) for cam in BOARD_CONFIG.cameras]
@@ -73,6 +101,51 @@ async def get_status() -> StatusResponse:
         cameras=cameras,
         recording_session=manager.recording_session,
         recording_start_time=manager.recording_start_time,
+    )
+
+
+@app.post("/api/tracking/start", response_model=CommandResponse)
+async def tracking_start() -> CommandResponse:
+    try:
+        manager.start_tracking()
+        message = tracker.start()
+        return CommandResponse(ok=True, message=message)
+    except Exception as exc:
+        logger.exception("Failed to start live tracking")
+        manager.stop_tracking()
+        return CommandResponse(ok=False, message=str(exc))
+
+
+@app.post("/api/tracking/stop", response_model=CommandResponse)
+async def tracking_stop() -> CommandResponse:
+    try:
+        tracker.stop()
+        manager.stop_tracking()
+        return CommandResponse(ok=True, message="Tracking stopped")
+    except Exception as exc:
+        logger.exception("Failed to stop live tracking")
+        return CommandResponse(ok=False, message=str(exc))
+
+
+@app.get("/api/tracking/status", response_model=TrackingStatusResponse)
+async def tracking_status() -> TrackingStatusResponse:
+    return tracker.status()
+
+
+@app.get("/api/tracking/frame/{side}")
+async def tracking_frame(side: str) -> Response:
+    if side not in {"left", "right"}:
+        raise HTTPException(status_code=404, detail="Tracking frame side must be left or right")
+    frame = tracker.latest_frame(side)
+    if not frame:
+        raise HTTPException(status_code=404, detail="Tracking frame is not available yet")
+    return Response(
+        content=frame,
+        media_type="image/jpeg",
+        headers={
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+        },
     )
 
 
@@ -413,7 +486,7 @@ def main() -> None:
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
     uvicorn.run(
-        "boardweb.app:app",
+        app,
         host=BOARD_CONFIG.host,
         port=BOARD_CONFIG.port,
         log_level="info",

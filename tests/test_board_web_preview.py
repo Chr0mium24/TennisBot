@@ -2,9 +2,11 @@ from pathlib import Path
 from io import BytesIO
 
 import cv2
+import pytest
 
 from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
-from boardweb.config import CharucoConfig
+from boardweb.config import CharucoConfig, TrackingConfig
+from boardweb.live_tracking import _predict_camera_frame, build_tracking_capture_pipeline
 from boardweb.models import Mode
 from boardweb.pipeline import (
     CalibrationFrameAnalyzer,
@@ -15,6 +17,7 @@ from boardweb.pipeline import (
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
+from tennisbotcv.stereo_types import BallState3D
 
 
 def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:
@@ -81,6 +84,65 @@ def test_build_media_graph_commands_configures_rk3576_camera() -> None:
         "-V",
         '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/1920x1080 crop:(0,0)/1920x1080 colorspace:smpte170m quantization:full-range]',
     ] in commands
+
+
+def test_build_tracking_capture_pipeline_uses_mainpath_camera() -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = TrackingConfig(source_path="mainpath")
+
+    pipeline = build_tracking_capture_pipeline(cam, cfg, fps=30, image_size=(3840, 2160))
+
+    assert "device=/dev/main" in pipeline
+    assert "video/x-raw,format=NV12,width=3840,height=2160,framerate=30/1" in pipeline
+    assert "appsink" in pipeline
+
+
+def test_tracking_mode_blocks_preview_until_stopped(tmp_path: Path) -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = BoardConfig(
+        cameras=(cam,),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+
+    manager.start_tracking()
+    assert manager.mode == Mode.TRACKING
+    with pytest.raises(RuntimeError, match="live tracking"):
+        manager.start_preview()
+
+    manager.stop_tracking()
+    assert manager.mode == Mode.IDLE
+
+
+def test_camera_frame_prediction_uses_configured_gravity_vector() -> None:
+    state = BallState3D(
+        frame_id=5,
+        timestamp=1.0,
+        x=1.0,
+        y=2.0,
+        z=3.0,
+        vx=0.5,
+        vy=0.0,
+        vz=-0.25,
+        confidence=0.8,
+        source="test",
+        last_observation_age_ms=0.0,
+        tracking_status="tracked",
+        is_predicted_only=False,
+        position_covariance=0.0,
+        velocity_covariance=0.0,
+    )
+    cfg = TrackingConfig(prediction_horizon_sec=1.0, prediction_samples=3, gravity_camera_mps2=(0.0, 10.0, 0.0))
+
+    prediction = _predict_camera_frame(state, cfg)
+
+    assert prediction is not None
+    assert prediction.future_position_m.x == pytest.approx(1.5)
+    assert prediction.future_position_m.y == pytest.approx(7.0)
+    assert prediction.future_position_m.z == pytest.approx(2.75)
+    assert len(prediction.future_points_m) == 3
 
 
 def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:

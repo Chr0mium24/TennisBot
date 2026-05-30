@@ -18,9 +18,10 @@ h1{font-size:1.28rem;font-weight:700;color:#111827;letter-spacing:0}
 .status-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
 .status-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
 .status-dot.idle{background:#9ca3af}
-.status-dot.preview{background:#22c55e}
-.status-dot.record{background:#ef4444;animation:pulse .7s infinite}
-.status-dot.calibration{background:#f59e0b}
+	.status-dot.preview{background:#22c55e}
+	.status-dot.record{background:#ef4444;animation:pulse .7s infinite}
+	.status-dot.calibration{background:#f59e0b}
+	.status-dot.tracking{background:#2563eb}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
 .status-text{font-size:.82rem;font-weight:700;color:#374151}
 .panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
@@ -96,9 +97,10 @@ tr:hover td{background:#fbfdff}
     <div class="brand">
       <h1>TennisBot Board Control</h1>
       <nav class="nav" aria-label="mode navigation">
-        <a class="active" href="/">录制模式</a>
-        <a href="/calibration">标定模式</a>
-      </nav>
+	        <a class="active" href="/">录制模式</a>
+	        <a href="/calibration">标定模式</a>
+	        <a href="/live">实时跟踪</a>
+	      </nav>
     </div>
     <div class="status-bar">
       <span class="status-dot" id="statusDot"></span>
@@ -209,9 +211,9 @@ function updateUI(mode) {
   $('statusText').textContent = mode.toUpperCase();
   $('btnRecord').textContent = mode === 'record' ? 'Stop Record' : 'Start Record';
   $('btnRecord').className = mode === 'record' ? 'btn-record is-recording' : 'btn-record';
-  $('btnRecord').disabled = mode === 'calibration';
-  $('btnPreview').disabled = mode === 'calibration';
-  $('btnSnap').disabled = mode === 'record' || mode === 'calibration';
+	  $('btnRecord').disabled = mode === 'calibration' || mode === 'tracking';
+	  $('btnPreview').disabled = mode === 'calibration' || mode === 'tracking';
+	  $('btnSnap').disabled = mode === 'record' || mode === 'calibration' || mode === 'tracking';
   updatePreviewButton();
   updateBatchButtons();
   updateRowButtons();
