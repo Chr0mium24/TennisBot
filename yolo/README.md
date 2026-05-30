@@ -101,10 +101,24 @@ uv run python yolo/scripts/build_current_backup_dataset.py
 
 This writes `yolo/dataset_configs/current_plus_low_bitrate_backup/data.yaml`, `train.txt`, `val.txt`, `manifest.csv`, and `metadata.json`. The split is session-level, so adjacent frames from the same source video do not land in both train and validation.
 
+Build camera-specific manifests for separate models:
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam1
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam2
+```
+
 Train YOLOv8n on the merged dataset:
 
 ```bash
 ./yolo/scripts/train_yolov8n_current_backup.sh
+```
+
+Train separate YOLOv8n models per camera:
+
+```bash
+./yolo/scripts/train_yolov8n_current_backup_cam1.sh
+./yolo/scripts/train_yolov8n_current_backup_cam2.sh
 ```
 
 ## Brightness / Contrast Augmentation

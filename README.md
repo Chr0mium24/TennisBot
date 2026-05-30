@@ -107,6 +107,15 @@ uv run python yolo/scripts/build_current_backup_dataset.py
 ./yolo/scripts/train_yolov8n_current_backup.sh
 ```
 
+按相机分别训练两个 YOLOv8n 模型：
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam1
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam2
+./yolo/scripts/train_yolov8n_current_backup_cam1.sh
+./yolo/scripts/train_yolov8n_current_backup_cam2.sh
+```
+
 训练输出默认写入 `yolo/runs/`。
 
 ## 双目标定

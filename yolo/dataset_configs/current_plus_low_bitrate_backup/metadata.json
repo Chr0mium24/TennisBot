@@ -2,6 +2,7 @@
   "description": "Current YOLO labels plus the low-bitrate backup labels.",
   "current_root": "yolo/dataset",
   "backup_root": "yolo/dataset_backup_20260528_002512",
+  "camera": "all",
   "val_ratio": 0.1,
   "seed": 42,
   "positive_only": false,

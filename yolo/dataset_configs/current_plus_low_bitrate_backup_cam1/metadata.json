@@ -1,0 +1,57 @@
+{
+  "description": "Current YOLO labels plus the low-bitrate backup labels.",
+  "current_root": "yolo/dataset",
+  "backup_root": "yolo/dataset_backup_20260528_002512",
+  "camera": "cam1",
+  "val_ratio": 0.1,
+  "seed": 42,
+  "positive_only": false,
+  "train": {
+    "total": 1636,
+    "by_source_camera_state": {
+      "current/cam1/negative": 235,
+      "current/cam1/positive": 717,
+      "low_bitrate_backup_20260528_002512/cam1/negative": 391,
+      "low_bitrate_backup_20260528_002512/cam1/positive": 293
+    },
+    "by_source_camera": {
+      "current/cam1": 952,
+      "low_bitrate_backup_20260528_002512/cam1": 684
+    }
+  },
+  "val": {
+    "total": 250,
+    "by_source_camera_state": {
+      "current/cam1/negative": 57,
+      "current/cam1/positive": 88,
+      "low_bitrate_backup_20260528_002512/cam1/negative": 68,
+      "low_bitrate_backup_20260528_002512/cam1/positive": 37
+    },
+    "by_source_camera": {
+      "current/cam1": 145,
+      "low_bitrate_backup_20260528_002512/cam1": 105
+    }
+  },
+  "train_sessions": [
+    "current/cam1/session_20260527_172312_cam1",
+    "current/cam1/session_20260527_172346_cam1",
+    "current/cam1/session_20260527_172401_cam1",
+    "current/cam1/session_20260527_172437_cam1",
+    "current/cam1/session_20260527_172449_cam1",
+    "current/cam1/session_20260527_172827_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_094552_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_094658_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_094741_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095049_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095507_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095519_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095703_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095751_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_100335_cam1"
+  ],
+  "val_sessions": [
+    "current/cam1/session_20260527_172753_cam1",
+    "current/cam1/session_20260527_172801_cam1",
+    "low_bitrate_backup_20260528_002512/cam1/session_20260515_095001_cam1"
+  ]
+}

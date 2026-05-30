@@ -1,0 +1,5 @@
+train: train.txt
+val: val.txt
+nc: 1
+names:
+  0: tennis_ball

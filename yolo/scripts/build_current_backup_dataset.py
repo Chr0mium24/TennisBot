@@ -43,6 +43,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--current-root", type=Path, default=DEFAULT_CURRENT_ROOT)
     parser.add_argument("--backup-root", type=Path, default=DEFAULT_BACKUP_ROOT)
     parser.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--camera", choices=("all", "cam1", "cam2"), default="all")
     parser.add_argument("--val-ratio", type=float, default=0.1)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--positive-only", action="store_true", help="Skip empty negative labels.")
@@ -110,7 +111,7 @@ def session_from_label(label_path: Path) -> str:
     return stem
 
 
-def collect_samples(source: DatasetSource, positive_only: bool) -> list[Sample]:
+def collect_samples(source: DatasetSource, camera_filter: str, positive_only: bool) -> list[Sample]:
     if not source.root.exists():
         raise FileNotFoundError(source.root)
 
@@ -120,7 +121,8 @@ def collect_samples(source: DatasetSource, positive_only: bool) -> list[Sample]:
     skipped_empty = 0
     skipped_excluded = 0
 
-    for camera in ("cam1", "cam2"):
+    cameras = ("cam1", "cam2") if camera_filter == "all" else (camera_filter,)
+    for camera in cameras:
         labels_dir = source.root / "labels" / camera
         if not labels_dir.exists():
             continue
@@ -293,6 +295,7 @@ def write_metadata(output_dir: Path, train_samples: list[Sample], val_samples: l
         "description": "Current YOLO labels plus the low-bitrate backup labels.",
         "current_root": repo_rel(args.current_root),
         "backup_root": repo_rel(args.backup_root),
+        "camera": args.camera,
         "val_ratio": args.val_ratio,
         "seed": args.seed,
         "positive_only": args.positive_only,
@@ -315,13 +318,16 @@ def write_outputs(output_dir: Path, train_samples: list[Sample], val_samples: li
 
 def main() -> int:
     args = parse_args()
+    if args.output_dir == DEFAULT_OUTPUT_DIR and args.camera != "all":
+        args.output_dir = DEFAULT_OUTPUT_DIR.parent / f"{DEFAULT_OUTPUT_DIR.name}_{args.camera}"
+
     sources = [
         DatasetSource("current", args.current_root.resolve()),
         DatasetSource("low_bitrate_backup_20260528_002512", args.backup_root.resolve()),
     ]
     samples: list[Sample] = []
     for source in sources:
-        samples.extend(collect_samples(source, positive_only=args.positive_only))
+        samples.extend(collect_samples(source, camera_filter=args.camera, positive_only=args.positive_only))
 
     train_samples, val_samples = split_samples(samples, val_ratio=args.val_ratio, seed=args.seed)
     print(f"merged: train={len(train_samples)} val={len(val_samples)} total={len(samples)}")
