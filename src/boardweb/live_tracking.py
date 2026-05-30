@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 import math
+import os
 import threading
 import time
 from collections import deque
@@ -41,7 +42,17 @@ from tennisbotcv.types import Detection, FrameSample
 
 logger = logging.getLogger(__name__)
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
+APP_ROOT = Path(os.environ.get("TENNISBOT_APP_ROOT", "")).resolve() if os.environ.get("TENNISBOT_APP_ROOT") else None
+
+
+def _default_app_root() -> Path:
+    here = Path(__file__).resolve()
+    if here.parent.name == "boardweb" and here.parent.parent.name == "src":
+        return here.parents[2]
+    return here.parent
+
+
+APP_ROOT = APP_ROOT or _default_app_root()
 
 
 class LiveTrackingManager:
@@ -465,7 +476,7 @@ def _resolve_repo_path(path: Path | str) -> Path:
     value = Path(path)
     if value.is_absolute():
         return value
-    return REPO_ROOT / value
+    return APP_ROOT / value
 
 
 def _sleep_for_rate(frame_start: float, max_fps: float, stop_event: threading.Event) -> None:

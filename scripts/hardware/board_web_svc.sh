@@ -86,7 +86,8 @@ do_start() {
     fi
     export PATH="/userdata/python/bin:$PATH"
     export LD_LIBRARY_PATH="/userdata/python/lib:${LD_LIBRARY_PATH:-}"
-    mkdir -p /userdata/recordings /tmp/board_web_snapshots
+    export TENNISBOT_APP_ROOT="$SERVICE_DIR"
+    mkdir -p /userdata/recordings /tmp/board_web_snapshots /userdata/calibration/charuco_pairs
     nohup "$PYTHON" "$SERVER_SCRIPT" >> "$LOG_FILE" 2>&1 &
     echo $! > "$PID_FILE"
     sleep 1
@@ -178,7 +179,8 @@ case "$1" in
     fi
     export PATH="/userdata/python/bin:$PATH"
     export LD_LIBRARY_PATH="/userdata/python/lib:${LD_LIBRARY_PATH:-}"
-    mkdir -p /userdata/recordings /tmp/board_web_snapshots
+    export TENNISBOT_APP_ROOT="$SERVICE_DIR"
+    mkdir -p /userdata/recordings /tmp/board_web_snapshots /userdata/calibration/charuco_pairs
     nohup "$PYTHON" "$SERVER_SCRIPT" >> "$LOG_FILE" 2>&1 &
     echo $! > "$PID_FILE"
     echo "board_web started"

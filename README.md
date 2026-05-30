@@ -189,6 +189,19 @@ sh scripts/hardware/board_web_svc.sh start
 sh scripts/hardware/board_web_svc.sh stop
 ```
 
+打包要搬到 RK3576 的板端目录：
+
+```bash
+sh scripts/hardware/package_board_web.sh
+```
+
+这会生成 `dist/board_web_rk3576/` 和 `dist/board_web_rk3576.tar.gz`，目录内包含 `boardweb` 服务、它依赖的 `tennisbotcv` 模块、静态页面、默认 YOLO 模型和默认双目标定文件。拷到板子的 `/userdata/board_web` 后运行：
+
+```bash
+sh /userdata/board_web/board_web_svc.sh install
+sh /userdata/board_web/board_web_svc.sh restart
+```
+
 本地开发机没有 `/userdata` 时可以覆盖目录：
 
 ```bash
