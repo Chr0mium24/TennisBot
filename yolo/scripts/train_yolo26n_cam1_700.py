@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prepare the first labeled cam1 samples and train YOLO26n with CUDA."""
+"""Prepare a YOLO split or train from an existing data.yaml with CUDA."""
 
 from __future__ import annotations
 
@@ -47,6 +47,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--project", type=Path, default=yolo_root / "runs" / "training")
     parser.add_argument("--name", default="yolo26n_cam1_first700")
     parser.add_argument("--split-name", default="cam1_first700")
+    parser.add_argument("--data-yaml", type=Path, help="Use an existing YOLO data.yaml and skip split preparation.")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--dry-run", action="store_true", help="Prepare files and print the train call only.")
     return parser.parse_args()
@@ -220,9 +221,15 @@ def train(args: argparse.Namespace, data_yaml: Path) -> None:
 
 def main() -> int:
     args = parse_args()
-    data_yaml, train_count, val_count = prepare_split(args)
-    total = train_count + val_count
-    print(f"Prepared {total} {args.camera} images: train={train_count}, val={val_count}")
+    if args.data_yaml is None:
+        data_yaml, train_count, val_count = prepare_split(args)
+        total = train_count + val_count
+        print(f"Prepared {total} {args.camera} images: train={train_count}, val={val_count}")
+    else:
+        data_yaml = args.data_yaml
+        if not data_yaml.is_file():
+            raise FileNotFoundError(data_yaml)
+        print("Using existing data YAML; split preparation was skipped.")
     print(f"Data YAML: {data_yaml}")
     print(f"Model: {args.model}")
 

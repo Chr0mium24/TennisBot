@@ -8,18 +8,20 @@ This folder is the self-contained tennis-ball YOLO workflow.
 yolo/
   annotator/
     index.html
-  dataset/
-    images/
-      cam1/
-      cam2/
-    labels/
-      cam1/
-      cam2/
-    splits/
-    frame_manifest.csv
-  exports/
-  runs/
-  scripts/
+	  dataset/
+	    images/
+	      cam1/
+	      cam2/
+	    labels/
+	      cam1/
+	      cam2/
+	    splits/
+	    frame_manifest.csv
+	  dataset_configs/
+	    current_plus_low_bitrate_backup/
+	  exports/
+	  runs/
+	  scripts/
   tennis_ball.yaml
 ```
 
@@ -86,6 +88,24 @@ The script uses `uv run`, creates `yolo/dataset/splits/cam1_first700/{train,val}
 ```
 
 Training outputs go to `yolo/runs/training/`.
+
+## Current + Low-Bitrate Backup Dataset
+
+The low-bitrate backup labels live under `yolo/dataset_backup_20260528_002512/labels` and are tracked by git. Backup images remain local and ignored.
+
+Rebuild the merged train/val manifests:
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py
+```
+
+This writes `yolo/dataset_configs/current_plus_low_bitrate_backup/data.yaml`, `train.txt`, `val.txt`, `manifest.csv`, and `metadata.json`. The split is session-level, so adjacent frames from the same source video do not land in both train and validation.
+
+Train YOLOv8n on the merged dataset:
+
+```bash
+./yolo/scripts/train_yolov8n_current_backup.sh
+```
 
 ## Brightness / Contrast Augmentation
 

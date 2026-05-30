@@ -100,6 +100,13 @@ uv run python yolo/scripts/augment_brightness_contrast.py
 ./yolo/scripts/train_cu128.sh --allow-fewer
 ```
 
+合并当前标注和低码率备份标注后训练 YOLOv8n：
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py
+./yolo/scripts/train_yolov8n_current_backup.sh
+```
+
 训练输出默认写入 `yolo/runs/`。
 
 ## 双目标定
