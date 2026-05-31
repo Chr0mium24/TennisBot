@@ -92,7 +92,7 @@ docs/
   project_restructure_plan.md
 ```
 
-这不是要求一次迁移到位。短期可以保持 `src/boardweb` 和 `src/tennisbotcv` 不动，只先新增共享包和文档；等构建、测试、打包脚本准备好后再搬目录。
+当前 `refactor/project-structure` 分支已经完成主干迁移：板端项目进入 `board/`，本机浏览器入口进入 `web/`，Python 核心包进入 `packages/tennisbotcv/`，真实接球页开始引用共享 TS 包。`src/boardweb` 仅保留薄兼容入口，方便旧的 `boardweb.*` 导入在过渡期继续工作。
 
 ## 项目边界
 
@@ -245,7 +245,7 @@ packages/tennis-contracts/src/coordinates.ts
 
 ## 后端类型同步
 
-板端后端的真实 API 类型来自 `src/boardweb/models.py`。前端目前手写 `BoardTrackingStatus`，长期容易漂移。
+板端后端的真实 API 类型来自 `board/backend/models.py`。前端目前仍手写 `BoardTrackingStatus` adapter，长期容易漂移。
 
 建议路线：
 
@@ -286,10 +286,10 @@ packages/tennis-contracts/src/coordinates.ts
 
 ### 第 4 阶段：整理 board 项目
 
-- 在不改变部署行为的前提下，先把 `src/boardweb/frontend` 内部整理为 `routes/*`。
+- 在不改变部署行为的前提下，继续把 `board/frontend` 内部整理为 `routes/*`。
 - 拆出 `record`、`calibration` 内联脚本。
-- 调整 bun build，让源码仍输出到 `src/boardweb/static`。
-- 再考虑是否把 `src/boardweb` 整体迁到 `board/backend`。
+- 调整 bun build，让源码继续输出到 `board/static`。
+- `board/backend` 已成为正式板端后端路径；`src/boardweb` 仅保留兼容层。
 
 ### 第 5 阶段：整理 web 项目
 
@@ -319,10 +319,9 @@ packages/tennis-contracts/src/coordinates.ts
 
 下一步不建议直接搬目录。推荐先做：
 
-1. 新建 `packages/tennis-contracts`。
-2. 把 `src/boardweb/frontend/tennisweb/src/types.ts`、`utils/coordinates.ts`、ROS topic 常量中真正共享的部分迁入。
-3. 修改板端 `/tennisweb` 使用共享类型和坐标函数。
-4. 修改本机 TennisWeb 使用同一份共享类型和坐标函数。
-5. 加一个坐标转换测试，确保同一输入在真实和仿真里得到一致的 Three.js 展示坐标。
+1. 继续把本机独立 TennisWeb 接入 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene`。
+2. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 `BoardTrackingStatus`。
+3. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
+4. 若独立 TennisWeb 要正式纳入本仓库，先决定 submodule、subtree 还是直接迁移源码。
 
 这一小步收益最大：先解决“同步漂移”问题，再慢慢整理目录。

@@ -1,8 +1,8 @@
 # 板端 Web 架构
 
-本文记录 `src/boardweb/` 的当前架构、页面入口、运行时数据流和后续扩展约定。板端服务面向 RK3576 部署，优先保持依赖少、启动快、现场可诊断。
+本文记录 `board/` 的当前架构、页面入口、运行时数据流和后续扩展约定。板端服务面向 RK3576 部署，优先保持依赖少、启动快、现场可诊断。
 
-全仓库的浏览器页面清单，包括本机标注和复核工具，见 [frontend_pages.md](frontend_pages.md)。
+全仓库的浏览器页面清单，包括本机标注和复核工具，见 [../../docs/frontend_pages.md](../../docs/frontend_pages.md)。
 
 ## 总体结构
 
@@ -14,16 +14,21 @@
 核心目录：
 
 ```text
-src/boardweb/
-  app.py                  FastAPI 应用、页面路由和 API 路由
-  config.py               板端相机、GStreamer、标定、跟踪配置
-  models.py               API 请求和响应模型
-  pipeline.py             预览、录制、标定相关进程和 MJPEG 流
-  live_tracking.py        双目跟踪线程、YOLO 检测、三角化、落点预测
+board/
+  backend/
+    app.py                FastAPI 应用、页面路由和 API 路由
+    config.py             板端相机、GStreamer、标定、跟踪配置
+    models.py             API 请求和响应模型
+    pipeline.py           预览、录制、标定相关进程和 MJPEG 流
+    live_tracking.py      双目跟踪线程、YOLO 检测、三角化、落点预测
+    run_server.py         RK3576 服务启动入口
   static/                 板端直接托管的 HTML/CSS/JS 和 tennisweb 构建产物
   frontend/
     src/                  轻量页面的 TypeScript 源码
     tennisweb/            React + Vite + Three.js 真实接球前端
+  scripts/                板端服务、打包、采集和硬件配置脚本
+  hardware/               RK3576/相机辅助文件和内核补丁
+  docs/                   板端文档
 ```
 
 ## 页面入口
@@ -36,13 +41,13 @@ src/boardweb/
 | `/live` | 实时跟踪 | HTML + `live.ts` 构建产物 | 启停跟踪、显示 2D/3D 轨迹状态和左右相机叠加帧 |
 | `/tennisweb` | 真实接球 | React + Vite + Three.js | 3D 场景、上传/真实相机跟踪、预测落点发布到 ROS |
 
-`/static` 由 FastAPI 直接挂载。`tennisweb` 的 Vite `base` 是 `/static/tennisweb/`，生产构建输出到 `src/boardweb/static/tennisweb/`。
+`/static` 由 FastAPI 直接挂载。`tennisweb` 的 Vite `base` 是 `/static/tennisweb/`，生产构建输出到 `board/static/tennisweb/`。
 
 ## 后端运行时边界
 
 ### `ProcessManager`
 
-`pipeline.py` 中的 `ProcessManager` 管板端工作模式和相机相关子进程：
+`board/backend/pipeline.py` 中的 `ProcessManager` 管板端工作模式和相机相关子进程：
 
 - `idle`：空闲。
 - `preview`：低带宽 MJPEG 预览。
@@ -54,7 +59,7 @@ src/boardweb/
 
 ### `LiveTrackingManager`
 
-`live_tracking.py` 中的 `LiveTrackingManager` 用后台线程执行双目跟踪：
+`board/backend/live_tracking.py` 中的 `LiveTrackingManager` 用后台线程执行双目跟踪：
 
 1. 从真实相机或上传的左右视频读取帧。
 2. 加载双目标定文件并进行去畸变/极线校正。
@@ -68,7 +73,7 @@ src/boardweb/
 
 ## API 分组
 
-当前 API 仍集中在 `app.py`，但职责可以按下面分组理解：
+当前 API 仍集中在 `board/backend/app.py`，但职责可以按下面分组理解：
 
 - 状态：`GET /api/status`
 - 跟踪：`POST /api/tracking/start`、`POST /api/tracking/stop`、`GET /api/tracking/status`、`POST /api/tracking/upload`、`GET /api/tracking/frame/{side}`
@@ -83,7 +88,7 @@ src/boardweb/
 
 ### 总览页
 
-`frontend/src/dashboard.ts` 轮询 `/api/status`，更新当前模式、录制会话和相机运行状态。它只做导航和状态聚合，不直接启停硬件流程。
+`board/frontend/src/dashboard.ts` 轮询 `/api/status`，更新当前模式、录制会话和相机运行状态。它只做导航和状态聚合，不直接启停硬件流程。
 
 ### 录制页
 
@@ -95,11 +100,11 @@ src/boardweb/
 
 ### 实时跟踪页
 
-`frontend/src/live.ts` 轮询 `/api/tracking/status`，用 canvas 绘制俯视和侧视轨迹，同时定时刷新左右相机叠加 JPEG。它是板端调试和监控界面。
+`board/frontend/src/live.ts` 轮询 `/api/tracking/status`，用 canvas 绘制俯视和侧视轨迹，同时定时刷新左右相机叠加 JPEG。它是板端调试和监控界面。
 
 ### 真实接球页
 
-`frontend/tennisweb` 是独立的 React/Vite 应用。它轮询 `/api/tracking/status` 生成 3D 场景中的小球、轨迹、落点和相机预览，并通过 `roslib` 连接 rosbridge：
+`board/frontend/tennisweb` 是独立的 React/Vite 应用。它轮询 `/api/tracking/status`，将板端响应转换为 `TennisWorldState`，再交给共享 `packages/tennis-scene` 渲染 3D 场景。ROS 通信通过共享 `packages/tennis-ros` 连接 rosbridge：
 
 - 订阅 `/omni3_pose`，回退 `/robot_pose`，更新小车模型位置。
 - 发布 `/omni3_api/target`，把后端预测的 Gazebo 平面目标发给小车。
@@ -109,36 +114,36 @@ src/boardweb/
 前端构建入口：
 
 ```sh
-cd src/boardweb/frontend
+cd board/frontend
 bun run build
 ```
 
 该命令会：
 
-- 构建 `dashboard.ts` 到 `src/boardweb/static/dashboard.js`
-- 构建 `live.ts` 到 `src/boardweb/static/live.js`
-- 构建 `tennisweb` 到 `src/boardweb/static/tennisweb/`
+- 构建 `dashboard.ts` 到 `board/static/dashboard.js`
+- 构建 `live.ts` 到 `board/static/live.js`
+- 构建 `tennisweb` 到 `board/static/tennisweb/`
 
 板端打包入口：
 
 ```sh
-sh scripts/hardware/package_board_web.sh
+sh board/scripts/package_board_web.sh
 ```
 
-打包脚本会先尝试运行前端构建，再复制 `boardweb` 服务、`tennisbotcv` 模块、静态资源、默认 YOLO 模型和默认标定文件到 `dist/board_web_rk3576/`。
+打包脚本会先尝试运行前端构建，再复制板端后端服务、`tennisbotcv` 模块、静态资源、默认 YOLO 模型和默认标定文件到 `dist/board_web_rk3576/`。
 
 本地开发运行：
 
 ```sh
 TENNISBOT_RECORDING_DIR=/tmp/tennisbot_recordings \
 TENNISBOT_CALIBRATION_DIR=/tmp/tennisbot_calibration \
-PYTHONPATH=src uv run uvicorn boardweb.app:app --host 127.0.0.1 --port 8000
+uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 ```
 
 ## 扩展约定
 
-- 新增板端页面时，优先放在 `static/*.html`，动态逻辑放在 `frontend/src/*.ts`，再用 bun 构建到 `static/*.js`。
-- 复杂交互、3D 场景或长期维护的应用继续放在 `frontend/tennisweb` 这类独立 Vite 应用中。
-- 新增 API 响应结构时先写入 `models.py`，让前后端字段保持显式。
+- 新增板端页面时，优先放在 `board/static/*.html`，动态逻辑放在 `board/frontend/src/*.ts`，再用 bun 构建到 `board/static/*.js`。
+- 复杂交互、3D 场景或长期维护的应用继续放在 `board/frontend/tennisweb` 这类独立 Vite 应用中。
+- 新增 API 响应结构时先写入 `board/backend/models.py`，让前后端字段保持显式。
 - 新增相机占用流程时必须经过 `ProcessManager` 的模式切换，避免预览、录制、标定、跟踪同时抢设备。
 - 后续整理重点是把 `app.py` 按 API 分组拆 router，把 `ProcessManager` 中的录制、预览、标定服务继续拆小。

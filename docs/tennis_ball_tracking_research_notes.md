@@ -25,11 +25,11 @@
 
 相关代码：
 
-- [`src/tennisbotcv/stereo_pipeline.py`](../src/tennisbotcv/stereo_pipeline.py)
-- [`src/tennisbotcv/stereo_geometry.py`](../src/tennisbotcv/stereo_geometry.py)
-- [`src/tennisbotcv/stereo_fusion.py`](../src/tennisbotcv/stereo_fusion.py)
-- [`src/tennisbotcv/state_estimator_3d.py`](../src/tennisbotcv/state_estimator_3d.py)
-- [`src/tennisbotcv/predictor_3d.py`](../src/tennisbotcv/predictor_3d.py)
+- [`packages/tennisbotcv/src/tennisbotcv/stereo_pipeline.py`](../packages/tennisbotcv/src/tennisbotcv/stereo_pipeline.py)
+- [`packages/tennisbotcv/src/tennisbotcv/stereo_geometry.py`](../packages/tennisbotcv/src/tennisbotcv/stereo_geometry.py)
+- [`packages/tennisbotcv/src/tennisbotcv/stereo_fusion.py`](../packages/tennisbotcv/src/tennisbotcv/stereo_fusion.py)
+- [`packages/tennisbotcv/src/tennisbotcv/state_estimator_3d.py`](../packages/tennisbotcv/src/tennisbotcv/state_estimator_3d.py)
+- [`packages/tennisbotcv/src/tennisbotcv/predictor_3d.py`](../packages/tennisbotcv/src/tennisbotcv/predictor_3d.py)
 
 当前 runtime 的主要步骤：
 
@@ -376,7 +376,7 @@ OpenCV `solvePnP` 文档说明：它用 3D world/object 点和 2D image 点估�
 ```text
 scripts/calibration/calibrate_court_world.py
 scripts/calibration/review_court_points.py
-src/tennisbotcv/world_calib.py
+packages/tennisbotcv/src/tennisbotcv/world_calib.py
 ```
 
 功能：
@@ -392,8 +392,8 @@ src/tennisbotcv/world_calib.py
 新增或修改：
 
 ```text
-src/tennisbotcv/stereo_pipeline.py
-src/tennisbotcv/stereo_types.py
+packages/tennisbotcv/src/tennisbotcv/stereo_pipeline.py
+packages/tennisbotcv/src/tennisbotcv/stereo_types.py
 ```
 
 目标：

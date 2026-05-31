@@ -20,7 +20,7 @@
 
 - `NV21` 在当前 1080p60 RKISP 主路径上会触发 `rk_iommu` page fault；网页和测试脚本应使用 `NV12`。
 - 最新一次复测中，旧内核加完整 userspace graph 配置后，双路 `NV12` 仍可触发 RKISP/IOMMU fault，随后板子 USB gadget 掉线。不要把旧内核的 RKISP/NV12 当成稳定结论。
-- 板子重启后默认仍是 4K30，需要先配置 media graph 才能稳定进入 1080p60。仓库中已加入 `scripts/hardware/configure_rk3576_imx415_1080p60.sh`，网页程序内部也会执行同等配置。
+- 板子重启后默认仍是 4K30，需要先配置 media graph 才能稳定进入 1080p60。仓库中已加入 `board/scripts/configure_rk3576_imx415_1080p60.sh`，网页程序内部也会执行同等配置。
 
 换句话说：`sensor + CIF raw` 的 60fps 已经跑通；`sensor + CIF + RKISP + NV12` 的 60fps 仍处在内核修复/复测阶段。
 
@@ -64,14 +64,14 @@ kernel_work/
 提交到仓库里的驱动改动以 patch 形式保存：
 
 ```text
-patches/rk3576/imx415-1080p60-crop-mode.patch
-patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
+board/hardware/patches/rk3576/imx415-1080p60-crop-mode.patch
+board/hardware/patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
 ```
 
 该 patch 为零上下文导出，便于通过仓库 whitespace check。应用时需要加 `--unidiff-zero`：
 
 ```bash
-git apply --unidiff-zero patches/rk3576/imx415-1080p60-crop-mode.patch
+git apply --unidiff-zero board/hardware/patches/rk3576/imx415-1080p60-crop-mode.patch
 ```
 
 重要未提交本地产物：
@@ -248,7 +248,7 @@ adb shell /userdata/board_web/configure_rk3576_imx415_1080p60.sh
 如果脚本不在板端，也可以从仓库推送：
 
 ```bash
-adb push scripts/hardware/configure_rk3576_imx415_1080p60.sh /userdata/board_web/
+adb push board/scripts/configure_rk3576_imx415_1080p60.sh /userdata/board_web/
 adb shell chmod +x /userdata/board_web/configure_rk3576_imx415_1080p60.sh
 ```
 
@@ -267,7 +267,7 @@ adb shell chmod +x /userdata/board_web/configure_rk3576_imx415_1080p60.sh
 - 给 RKISP V39 增加 sparse virtual ISP index 映射补丁：
 
   ```text
-  patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
+  board/hardware/patches/rk3576/rkisp-v39-sparse-virtual-isp-index.patch
   ```
 
 - 使用 Arm GNU Toolchain 10.3 重新编译 kernel `Image`，并重新打包 boot FIT：

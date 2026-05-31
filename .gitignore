@@ -54,6 +54,7 @@ TennisWeb/
 
 # Local hardware experiments.
 kernel_work/
+board/scripts/test_camera_ffmpeg.py
+board/scripts/test_camera_views.py
 scripts/hardware/test_camera_ffmpeg.py
 scripts/hardware/test_camera_views.py
-node_modules

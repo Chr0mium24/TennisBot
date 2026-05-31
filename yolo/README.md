@@ -65,7 +65,7 @@ uv run python yolo/scripts/serve_annotator.py
 
 Then open `http://127.0.0.1:8765`. The backend reads images from `yolo/dataset/images` and writes labels under `yolo/dataset/labels` with atomic saves.
 
-The static fallback still works: open `yolo/annotator/index.html` in Chrome or Edge, choose `yolo/dataset/images` as the image directory, then choose `yolo/dataset/labels` as the label directory.
+The static fallback still works: open `web/yolo-annotator/index.html` in Chrome or Edge, choose `yolo/dataset/images` as the image directory, then choose `yolo/dataset/labels` as the label directory.
 
 In backend mode, the left list groups frames by source video. Each row shows total labeled progress, plus `cam1` and `cam2` progress. Selecting a camera loads the first frame from that video/camera group.
 

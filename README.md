@@ -27,13 +27,16 @@ uv run pytest
 ## 目录结构
 
 ```text
-src/                         核心 Python 包
-  tennisbotcv/               双目、检测、三维轨迹相关代码
-  boardweb/                  板端 Web 控制服务
-scripts/                     标定、采集、评估、硬件和流水线脚本
+board/                       板端完整项目：后端、前端、静态产物、部署和硬件脚本
+web/                         本机浏览器工具入口和独立 TennisWeb 接入说明
+packages/
+  tennisbotcv/               Python 双目、检测、三维轨迹核心包
+  tennis-contracts/          TS 共享状态、坐标和 ROS topic 约定
+  tennis-ros/                TS rosbridge 发布订阅封装
+  tennis-scene/              TS/React/Three 共享网球场景组件
+scripts/                     标定、采集、评估和流水线脚本
 configs/                     实验配置
 docs/                        工作流说明
-hardware/                    板端和相机辅助文件
 models/                      本地模型权重，Git 忽略
 data/raw/                    本地采集数据和打包数据，Git 忽略
 runs/                        本地运行输出，Git 忽略
@@ -64,7 +67,7 @@ http://127.0.0.1:8765
 - 按 `D` 保存空 label 并进入下一张，适合无球负样本。
 - `Delete`、`Backspace` 或 `Clear` 会清空当前框并保存空 label。
 
-也可以静态打开 `yolo/annotator/index.html`，用 Chrome 或 Edge 选择图片目录和标签目录；这个模式作为备用，但优先使用后端模式。
+也可以静态打开 `web/yolo-annotator/index.html`，用 Chrome 或 Edge 选择图片目录和标签目录；这个模式作为备用，但优先使用后端模式。
 
 更多 YOLO 流程见 [yolo/README.md](yolo/README.md)。
 
@@ -174,28 +177,28 @@ uv run python scripts/data/record_stereo_video.py \
 在 RK 板端采集：
 
 ```bash
-bash scripts/data/record_board_stereo.sh /data/stereo/session_001
+bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 ```
 
 ## 板端 Web 控制
 
-板端 Web 服务位于 `src/boardweb/`，根路径 `/` 是板端总览，录制页在 `/record`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。真实接球页在 `/tennisweb`，可以选择板端真实相机或上传双目视频，并把预测落点通过 rosbridge 发给小车。架构说明见 [docs/board_web_architecture.md](docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
+板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。真实接球页在 `/tennisweb`，可以选择板端真实相机或上传双目视频，并把预测落点通过共享 `tennis-ros` 包发给 rosbridge。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
 
 服务脚本：
 
 ```bash
-sh scripts/hardware/board_web_svc.sh status
-sh scripts/hardware/board_web_svc.sh start
-sh scripts/hardware/board_web_svc.sh stop
+sh board/scripts/board_web_svc.sh status
+sh board/scripts/board_web_svc.sh start
+sh board/scripts/board_web_svc.sh stop
 ```
 
 打包要搬到 RK3576 的板端目录：
 
 ```bash
-sh scripts/hardware/package_board_web.sh
+sh board/scripts/package_board_web.sh
 ```
 
-这会生成 `dist/board_web_rk3576/` 和 `dist/board_web_rk3576.tar.gz`，目录内包含 `boardweb` 服务、它依赖的 `tennisbotcv` 模块、静态页面、默认 YOLO 模型和默认双目标定文件。拷到板子的 `/userdata/board_web` 后运行：
+这会生成 `dist/board_web_rk3576/` 和 `dist/board_web_rk3576.tar.gz`，目录内包含板端后端服务、它依赖的 `tennisbotcv` 模块、静态页面、默认 YOLO 模型和默认双目标定文件。拷到板子的 `/userdata/board_web` 后运行：
 
 ```bash
 sh /userdata/board_web/board_web_svc.sh install
@@ -207,7 +210,7 @@ sh /userdata/board_web/board_web_svc.sh restart
 ```bash
 TENNISBOT_RECORDING_DIR=/tmp/tennisbot_recordings \
 TENNISBOT_CALIBRATION_DIR=/tmp/tennisbot_calibration \
-PYTHONPATH=src uv run uvicorn boardweb.app:app --host 127.0.0.1 --port 8000
+uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 ```
 
 ## 双目 YOLO 流水线

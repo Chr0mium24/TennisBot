@@ -24,7 +24,7 @@ Mount the printed board on a flat rigid surface.
 On the RK board:
 
 ```bash
-bash scripts/data/record_board_stereo.sh /data/stereo/session_001
+bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 ```
 
 Override devices and capture parameters when needed:
@@ -33,7 +33,7 @@ Override devices and capture parameters when needed:
 LEFT_DEVICE=/dev/video22 \
 RIGHT_DEVICE=/dev/video31 \
 WIDTH=3840 HEIGHT=2160 FPS=30 DURATION=10 \
-bash scripts/data/record_board_stereo.sh /data/stereo/session_001
+bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 ```
 
 Outputs:
