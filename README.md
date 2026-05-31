@@ -29,6 +29,7 @@ uv run pytest
 ```text
 board/                       板端完整项目：后端、前端、静态产物、部署和硬件脚本
 web/                         本机浏览器工具入口和独立 TennisWeb 接入说明
+yolo/                        YOLO 数据集、标注、训练配置、模型权重和打包工作区
 packages/
   tennisbotcv/               Python 双目、检测、三维轨迹核心包
   tennis-contracts/          TS 共享状态、坐标和 ROS topic 约定
@@ -36,11 +37,9 @@ packages/
   tennis-scene/              TS/React/Three 共享网球场景组件
 scripts/                     标定、采集、评估和流水线脚本
 docs/                        工作流说明
-models/                      本地模型权重，Git 忽略
 data/raw/                    本地采集数据和打包数据，Git 忽略
 runs/                        本地运行输出，Git 忽略
 third_party/                 外部项目 checkout，Git 忽略
-yolo/                        YOLO 数据集、标注、训练和打包工作区
 ```
 
 ## YOLO 标注
@@ -266,4 +265,4 @@ uv run python scripts/eval/generate_trajectory_html.py \
 - `.pt`、`.safetensors` 等模型权重。
 - 本地第三方 checkout 或临时实验目录。
 
-这些内容已经通过 `.gitignore` 归入 `data/raw/`、`runs/`、`models/`、`yolo/dataset/images/`、`yolo/runs/` 等忽略路径。
+这些内容已经通过 `.gitignore` 归入 `data/raw/`、`runs/`、`yolo/models/`、`yolo/dataset/images/`、`yolo/runs/` 等忽略路径。

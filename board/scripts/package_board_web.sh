@@ -23,11 +23,11 @@ cp -R "$REPO_ROOT/board/static" "$OUT_DIR/static"
 cp -R "$REPO_ROOT/packages/tennisbotcv/src/tennisbotcv" "$OUT_DIR/tennisbotcv"
 cp "$REPO_ROOT/board/scripts/board_web_svc.sh" "$OUT_DIR/board_web_svc.sh"
 
-mkdir -p "$OUT_DIR/models/yolo" "$OUT_DIR/data/calibration"
-if [ -f "$REPO_ROOT/models/yolo/best.pt" ]; then
-    cp "$REPO_ROOT/models/yolo/best.pt" "$OUT_DIR/models/yolo/best.pt"
+mkdir -p "$OUT_DIR/yolo/models/yolo" "$OUT_DIR/data/calibration"
+if [ -f "$REPO_ROOT/yolo/models/yolo/best.pt" ]; then
+    cp "$REPO_ROOT/yolo/models/yolo/best.pt" "$OUT_DIR/yolo/models/yolo/best.pt"
 else
-    echo "warning: models/yolo/best.pt not found; live tracking will need TENNISBOT_TRACKING_MODEL" >&2
+    echo "warning: yolo/models/yolo/best.pt not found; live tracking will need TENNISBOT_TRACKING_MODEL" >&2
 fi
 
 CALIBRATION_FILE="current_stereo_charuco_20260525_021047_16pairs.json"
@@ -53,7 +53,7 @@ The service uses `/userdata/board_web` as `TENNISBOT_APP_ROOT`, so relative mode
 
 Default live tracking paths:
 
-- `models/yolo/best.pt`
+- `yolo/models/yolo/best.pt`
 - `data/calibration/current_stereo_charuco_20260525_021047_16pairs.json`
 
 For real RK3576 real-time tracking, replace the PyTorch/Ultralytics detector with an RKNN detector and point `TENNISBOT_TRACKING_MODEL` at the converted `.rknn` model.

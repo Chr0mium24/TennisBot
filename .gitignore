@@ -26,8 +26,7 @@ data/test_court_frames/results/
 data/test_court_frames/overhead_debug.png
 
 # Model weights and generated datasets.
-models/**/*.pt
-models/**/*.safetensors
+yolo/models/
 *.pt
 *.safetensors
 yolo/dataset/images/

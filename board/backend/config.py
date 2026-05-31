@@ -78,7 +78,9 @@ class TrackingConfig:
             "data/calibration/current_stereo_charuco_20260525_021047_16pairs.json",
         )
     )
-    yolo_model_path: Path = field(default_factory=lambda: _env_path("TENNISBOT_TRACKING_MODEL", "models/yolo/best.pt"))
+    yolo_model_path: Path = field(
+        default_factory=lambda: _env_path("TENNISBOT_TRACKING_MODEL", "yolo/models/yolo/best.pt")
+    )
     confidence_threshold: float = 0.05
     yolo_imgsz: int | None = 640
     yolo_device: str | None = None
