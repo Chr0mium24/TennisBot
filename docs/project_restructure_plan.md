@@ -304,13 +304,13 @@ packages/tennis-contracts/src/coordinates.ts
 - 增加最小验证命令：
   - `uv run pytest`
   - `cd board/frontend && bun run build`
-  - `cd web/tennisweb && bun run build`
+  - `cd /home/cr/Codes/TennisWeb && bun run build`（如果要验证仓库外独立仿真前端）
   - shared package typecheck/test
 
 ## 风险和约束
 
 - 板端路径和 `/userdata/board_web` 部署脚本对现场使用很敏感，不能一次性大改。
-- `TennisWeb/` 当前被 `.gitignore` 排除，迁移前要先决定它是正式源码还是外部本机 checkout。
+- 根目录 `TennisWeb/` 已删除，`.gitignore` 仍保留该路径用于防误提交；若独立 TennisWeb 要纳入本仓库，迁移前要先决定它是正式源码、submodule、subtree 还是继续作为外部本机 checkout。
 - `position.z = time_to_target_sec` 是临时通信约定，抽共享包时必须先保留现状。
 - Python Pydantic 类型和 TS 类型必须有生成或测试约束，否则仍会漂移。
 - 共享场景包不要依赖板端 API，也不要依赖仿真发球逻辑，否则会把两个应用重新耦合回去。

@@ -63,12 +63,13 @@ bun run dev
 
 ## 本机独立 TennisWeb
 
-当前机器上还有独立 TennisWeb 项目：
+当前机器上保留的独立 TennisWeb 项目在仓库外：
 
 | 路径 | 默认访问方式 | 说明 |
 | --- | --- | --- |
-| `TennisWeb/` | `cd TennisWeb && bun run dev`，默认 `http://localhost:5173/` | 本仓库工作区内的本地 checkout，已被 `.gitignore` 排除，不随 TennisBotCV 提交 |
 | `/home/cr/Codes/TennisWeb/` | `cd /home/cr/Codes/TennisWeb && bun run dev`，默认 `http://localhost:5173/` | 仓库外的独立项目路径 |
+
+根目录 `TennisWeb/` 已删除；`.gitignore` 仍保留该路径，防止以后临时 checkout 被误提交。
 
 这个独立 TennisWeb 是完整的 React/Three/Vite 可视化与 ROS2/Gazebo 联动前端，保留浏览器侧自动/手动发球和仿真联动流程。板端 `/tennisweb` 是真实相机版本，去掉了浏览器侧发球模拟，改为调用板端 `/api/tracking/*` 和上传双目视频。两边应该通过 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene` 保持协议、坐标和场景同步。
 
@@ -78,7 +79,7 @@ bun run dev
 
 - 板端 Web：5 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`。
 - 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
-- 本机独立 TennisWeb：1 个独立应用，有仓库内忽略目录 `TennisWeb/` 和仓库外 `/home/cr/Codes/TennisWeb/` 两个本机路径。
+- 本机独立 TennisWeb：1 个仓库外独立应用，路径是 `/home/cr/Codes/TennisWeb/`。
 
 按“仓库里的 HTML 文件”计数：
 
@@ -94,7 +95,5 @@ bun run dev
 
 不计入受 git 跟踪 HTML 文件的本机路径：
 
-- `TennisWeb/index.html`
-- `TennisWeb/dist/index.html`
 - `/home/cr/Codes/TennisWeb/index.html`
 - `/home/cr/Codes/TennisWeb/dist/index.html`
