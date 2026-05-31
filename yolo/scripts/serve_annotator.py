@@ -23,7 +23,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_IMAGES_ROOT = REPO_ROOT / "yolo" / "dataset" / "images"
 DEFAULT_LABELS_ROOT = REPO_ROOT / "yolo" / "dataset" / "labels"
 DEFAULT_EXCLUDED_FILE = REPO_ROOT / "yolo" / "dataset" / "excluded_images.txt"
-DEFAULT_INDEX_FILE = REPO_ROOT / "yolo" / "annotator" / "index.html"
+DEFAULT_INDEX_FILE = REPO_ROOT / "web" / "yolo-annotator" / "index.html"
 
 
 class LabelPayload(BaseModel):
