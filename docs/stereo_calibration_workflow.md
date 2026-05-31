@@ -89,7 +89,7 @@ The script prints detected corners, valid pair count, left/right mono reprojecti
 Edit:
 
 ```text
-configs/experiments/stereo_video_pair.yaml
+yolo/configs/experiments/stereo_video_pair.yaml
 ```
 
 Set:
@@ -103,5 +103,5 @@ Run:
 
 ```bash
 uv run python scripts/pipeline/run_stereo_pipeline.py \
-  --config configs/experiments/stereo_video_pair.yaml
+  --config yolo/configs/experiments/stereo_video_pair.yaml
 ```

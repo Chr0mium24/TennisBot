@@ -35,7 +35,6 @@ packages/
   tennis-ros/                TS rosbridge 发布订阅封装
   tennis-scene/              TS/React/Three 共享网球场景组件
 scripts/                     标定、采集、评估和流水线脚本
-configs/                     实验配置
 docs/                        工作流说明
 models/                      本地模型权重，Git 忽略
 data/raw/                    本地采集数据和打包数据，Git 忽略
@@ -215,13 +214,13 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 
 ## 双目 YOLO 流水线
 
-先编辑 [configs/experiments/stereo_video_pair.yaml](configs/experiments/stereo_video_pair.yaml)，设置左右视频、标定文件和 YOLO 模型路径。
+先编辑 [yolo/configs/experiments/stereo_video_pair.yaml](yolo/configs/experiments/stereo_video_pair.yaml)，设置左右视频、标定文件和 YOLO 模型路径。
 
 运行：
 
 ```bash
 uv run python scripts/pipeline/run_stereo_pipeline.py \
-  --config configs/experiments/stereo_video_pair.yaml
+  --config yolo/configs/experiments/stereo_video_pair.yaml
 ```
 
 输出写入 `runs/<run_id>/`，常见文件包括：
