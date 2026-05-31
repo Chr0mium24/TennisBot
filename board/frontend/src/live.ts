@@ -162,7 +162,7 @@ function resizeCanvas(): void {
 function draw(status: TrackingStatus | null): void {
   const rect = canvas.getBoundingClientRect();
   ctx.clearRect(0, 0, rect.width, rect.height);
-  ctx.fillStyle = "#0b0f17";
+  ctx.fillStyle = "#dbe7d1";
   ctx.fillRect(0, 0, rect.width, rect.height);
 
   const gutter = 18;
@@ -194,15 +194,15 @@ function drawChart(
 
   const bounds = bounds2(all.map(project));
   drawGrid(rect, title, xLabel, yLabel);
-  drawPolyline(trail, rect, bounds, project, "#2dd4bf", false);
-  drawPolyline(future, rect, bounds, project, "#60a5fa", true);
-  if (observed) drawPoint(observed, rect, bounds, project, "#22c55e", 5);
-  if (current) drawPoint(current, rect, bounds, project, "#facc15", 7);
+  drawPolyline(trail, rect, bounds, project, "#047857", false);
+  drawPolyline(future, rect, bounds, project, "#0e7490", true);
+  if (observed) drawPoint(observed, rect, bounds, project, "#16a34a", 5);
+  if (current) drawPoint(current, rect, bounds, project, "#f59e0b", 7);
 }
 
 function drawGrid(rect: Rect, title: string, xLabel: string, yLabel: string): void {
   ctx.save();
-  ctx.strokeStyle = "rgba(226, 232, 240, .16)";
+  ctx.strokeStyle = "rgba(69, 86, 65, .24)";
   ctx.lineWidth = 1;
   ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
   for (let i = 1; i < 5; i++) {
@@ -265,7 +265,7 @@ function drawPoint(
   ctx.fillStyle = color;
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = "#020617";
+  ctx.strokeStyle = "#fbfcf8";
   ctx.stroke();
   ctx.restore();
 }

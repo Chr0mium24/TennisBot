@@ -555,8 +555,8 @@ function drawOverlay(side: 'left' | 'right', detection: PixelDetection, sourceWi
   const y = oy + detection.y * scale;
   const w = detection.w * scale;
   const h = detection.h * scale;
-  ctx.strokeStyle = '#facc15';
-  ctx.fillStyle = '#facc15';
+  ctx.strokeStyle = '#f59e0b';
+  ctx.fillStyle = '#f59e0b';
   ctx.lineWidth = 3;
   ctx.strokeRect(x - w * 0.5, y - h * 0.5, w, h);
   ctx.beginPath();
@@ -589,15 +589,15 @@ function drawPlot(selected: TrajectoryFrame): void {
   const bounds = sceneBounds([...observed, ...fit, ...future, ...(bounce ? [bounce] : [])]);
   const project = (point: Vec3) => projectWorld(point, bounds, rect.width, rect.height);
 
-  ctx.fillStyle = '#0f172a';
+  ctx.fillStyle = '#dbe7d1';
   ctx.fillRect(0, 0, rect.width, rect.height);
   drawPlotGrid(ctx, bounds, project);
-  drawPolyline(ctx, fit, project, '#fb923c', 4, []);
-  drawPolyline(ctx, future, project, '#38bdf8', 3, [9, 7]);
-  for (const point of observed) drawPoint(ctx, project(point), '#22c55e', 5);
-  drawPoint(ctx, project(world(selected.point)), '#facc15', 9);
-  if (bounce) drawDiamond(ctx, project(bounce), '#ef4444');
-  ctx.fillStyle = '#cbd5e1';
+  drawPolyline(ctx, fit, project, '#047857', 4, []);
+  drawPolyline(ctx, future, project, '#0e7490', 3, [9, 7]);
+  for (const point of observed) drawPoint(ctx, project(point), '#16a34a', 5);
+  drawPoint(ctx, project(world(selected.point)), '#f59e0b', 9);
+  if (bounce) drawDiamond(ctx, project(bounce), '#b91c1c');
+  ctx.fillStyle = '#1c2a1f';
   ctx.font = '12px ui-sans-serif, system-ui';
   ctx.fillText('3D trajectory / fit / selected-history prediction', 14, 22);
 }
@@ -685,7 +685,7 @@ function projectWorld(point: Vec3, bounds: ReturnType<typeof sceneBounds>, width
 }
 
 function drawPlotGrid(ctx: CanvasRenderingContext2D, bounds: ReturnType<typeof sceneBounds>, project: (point: Vec3) => Point2): void {
-  ctx.strokeStyle = 'rgba(203, 213, 225, .18)';
+  ctx.strokeStyle = 'rgba(69, 86, 65, .24)';
   ctx.lineWidth = 1;
   const z = bounds.min.z - 0.02;
   for (let i = 0; i <= 5; i += 1) {
@@ -727,7 +727,7 @@ function drawPoint(ctx: CanvasRenderingContext2D, point: Point2, color: string, 
   ctx.fillStyle = color;
   ctx.fill();
   ctx.lineWidth = 2;
-  ctx.strokeStyle = '#020617';
+  ctx.strokeStyle = '#fbfcf8';
   ctx.stroke();
 }
 
@@ -737,7 +737,7 @@ function drawDiamond(ctx: CanvasRenderingContext2D, point: Point2, color: string
   ctx.rotate(Math.PI / 4);
   ctx.fillStyle = color;
   ctx.fillRect(-8, -8, 16, 16);
-  ctx.strokeStyle = '#020617';
+  ctx.strokeStyle = '#fbfcf8';
   ctx.lineWidth = 2;
   ctx.strokeRect(-8, -8, 16, 16);
   ctx.restore();

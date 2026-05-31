@@ -20,17 +20,18 @@ HTML_TEMPLATE = Template(
   <title>Interactive 3D Ball Trajectory</title>
   <style>
     :root {
-      --bg: #0f1215;
-      --panel: #171c21;
-      --panel-2: #20272d;
-      --line: #313b44;
-      --text: #eef3f6;
-      --muted: #9aa8b2;
-      --accent: #f5c542;
-      --fit: #ff9f3f;
-      --fit-2: #54b7ff;
-      --obs: #61d394;
-      --danger: #ff6b6b;
+      --bg: #f4f7f2;
+      --scene: #dbe7d1;
+      --panel: #fbfcf8;
+      --panel-2: #ffffff;
+      --line: #d8dfd2;
+      --text: #132018;
+      --muted: #66745f;
+      --accent: #f59e0b;
+      --fit: #047857;
+      --fit-2: #0e7490;
+      --obs: #16a34a;
+      --danger: #b91c1c;
     }
     * { box-sizing: border-box; }
     body {
@@ -91,7 +92,7 @@ HTML_TEMPLATE = Template(
       display: grid;
       grid-template-rows: 1fr auto;
       border-right: 1px solid var(--line);
-      background: #0a0d10;
+      background: var(--scene);
     }
     canvas {
       width: 100%;
@@ -120,7 +121,7 @@ HTML_TEMPLATE = Template(
       width: 16px;
       height: 16px;
       border-radius: 50%;
-      border: 2px solid #0b0e11;
+      border: 2px solid #fbfcf8;
       display: inline-block;
     }
     .swatch.line {
@@ -154,7 +155,7 @@ HTML_TEMPLATE = Template(
     .preview {
       width: 100%;
       border: 1px solid var(--line);
-      background: #050607;
+      background: #eef4e9;
       border-radius: 6px;
       overflow: hidden;
       margin-bottom: 12px;
@@ -350,8 +351,8 @@ HTML_TEMPLATE = Template(
     function drawGrid(rect) {
       ctx.save();
       ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(190, 205, 215, 0.16)';
-      ctx.fillStyle = 'rgba(238, 243, 246, 0.55)';
+      ctx.strokeStyle = 'rgba(69, 86, 65, 0.24)';
+      ctx.fillStyle = 'rgba(28, 42, 31, 0.64)';
       const min = sceneBounds.min;
       const max = sceneBounds.max;
       const zBase = min.z - 0.02;
@@ -381,11 +382,11 @@ HTML_TEMPLATE = Template(
     }
 
     function drawAxis(a, b, label) {
-      ctx.strokeStyle = 'rgba(238, 243, 246, 0.42)';
+      ctx.strokeStyle = 'rgba(28, 42, 31, 0.42)';
       ctx.lineWidth = 2;
       line3(a, b);
       const pb = project(b);
-      ctx.fillStyle = 'rgba(238, 243, 246, 0.72)';
+      ctx.fillStyle = 'rgba(28, 42, 31, 0.72)';
       ctx.fillText(label, pb.x + 6, pb.y - 6);
     }
 
@@ -420,7 +421,7 @@ HTML_TEMPLATE = Template(
       ctx.translate(pp.x, pp.y);
       ctx.rotate(Math.PI / 4);
       ctx.fillStyle = getCss('--danger');
-      ctx.strokeStyle = '#07090b';
+      ctx.strokeStyle = '#fbfcf8';
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.rect(-8, -8, 16, 16);
@@ -428,7 +429,7 @@ HTML_TEMPLATE = Template(
       ctx.stroke();
       ctx.restore();
       ctx.save();
-      ctx.fillStyle = 'rgba(238, 243, 246, 0.86)';
+      ctx.fillStyle = 'rgba(28, 42, 31, 0.86)';
       ctx.font = '12px ui-sans-serif, system-ui';
       ctx.fillText('bounce ~' + (fitMeta.bounce_frame_float || fitMeta.bounce_frame || '').toString(), pp.x + 12, pp.y + 4);
       ctx.restore();
@@ -470,9 +471,9 @@ HTML_TEMPLATE = Template(
         ctx.fillStyle = isSelected ? getCss('--accent') : getCss('--obs');
         ctx.fill();
         ctx.lineWidth = isSelected ? 4 : 2;
-        ctx.strokeStyle = '#07090b';
+        ctx.strokeStyle = '#fbfcf8';
         ctx.stroke();
-        ctx.fillStyle = '#e9eef2';
+        ctx.fillStyle = '#132018';
         ctx.font = '12px ui-sans-serif, system-ui';
         ctx.fillText(String(p.frame_id), pp.x + 12, pp.y - 10);
         ctx.restore();
@@ -482,10 +483,10 @@ HTML_TEMPLATE = Template(
     function drawLabels() {
       const rect = canvas.getBoundingClientRect();
       ctx.save();
-      ctx.fillStyle = 'rgba(238, 243, 246, 0.78)';
+      ctx.fillStyle = 'rgba(28, 42, 31, 0.78)';
       ctx.font = '13px ui-sans-serif, system-ui';
       ctx.fillText('Camera-frame 3D trajectory, units: meters', 18, 26);
-      ctx.fillStyle = 'rgba(154, 168, 178, 0.78)';
+      ctx.fillStyle = 'rgba(102, 116, 95, 0.86)';
       ctx.fillText('Orange: ' + (meta.fit_label || 'fitted trajectory') + '. Blue: selected-history future.', 18, 46);
       ctx.fillText('frames ' + points[0].frame_id + '-' + points[points.length - 1].frame_id, rect.width - 118, 26);
       ctx.restore();

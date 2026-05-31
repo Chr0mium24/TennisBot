@@ -5,24 +5,24 @@
 }
 
 :root {
-  --bg: #f5f7fb;
+  --bg: #f4f7f2;
   --surface: #ffffff;
-  --surface-soft: #f8fafc;
-  --surface-muted: #f9fafb;
-  --border: #e5e7eb;
-  --border-strong: #d1d5db;
-  --text: #111827;
-  --text-muted: #6b7280;
-  --text-soft: #374151;
-  --blue: #2563eb;
-  --blue-dark: #1d4ed8;
-  --green: #15803d;
-  --green-dark: #166534;
+  --surface-soft: #eef4e9;
+  --surface-muted: #fbfcf8;
+  --border: #d8dfd2;
+  --border-strong: #bfc9b7;
+  --text: #132018;
+  --text-muted: #66745f;
+  --text-soft: #263528;
+  --blue: #047857;
+  --blue-dark: #065f46;
+  --green: #047857;
+  --green-dark: #065f46;
   --red: #dc2626;
   --red-dark: #b91c1c;
   --amber: #f59e0b;
-  --ink: #0b0f17;
-  --shadow: 0 1px 3px rgba(16, 24, 40, .06);
+  --ink: #132018;
+  --shadow: 0 1px 3px rgb(19 32 24 / 8%);
 }
 
 body {
@@ -99,7 +99,7 @@ h1 {
 
 .tabbar a.active {
   background: var(--text);
-  color: #ffffff;
+  color: #fbfcf8;
 }
 
 .status-bar {
@@ -195,14 +195,14 @@ h1 {
 }
 
 .overview-card:hover {
-  border-color: #9ca3af;
-  box-shadow: 0 8px 18px rgba(16, 24, 40, .08);
+  border-color: var(--border-strong);
+  box-shadow: 0 8px 18px rgb(19 32 24 / 10%);
   transform: translateY(-1px);
 }
 
 .overview-card.active {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, .12);
+  box-shadow: 0 0 0 3px rgb(4 120 87 / 14%);
 }
 
 .overview-card strong {
@@ -223,7 +223,7 @@ h1 {
   width: 38px;
   height: 30px;
   background: var(--surface-soft);
-  border: 1px solid #dbe4f0;
+  border: 1px solid var(--border);
   border-radius: 7px;
   color: var(--text-soft);
   font-size: .72rem;
@@ -245,8 +245,8 @@ h1 {
 
 .status-grid .stat {
   padding: 10px;
-  background: #fbfdff;
-  border: 1px solid #eef2f7;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -273,8 +273,8 @@ h1 {
   gap: 5px;
   min-height: 68px;
   padding: 10px;
-  background: #fbfdff;
-  border: 1px solid #eef2f7;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 8px;
   color: var(--text-soft);
   text-decoration: none;
@@ -334,7 +334,7 @@ button {
 
 button:hover {
   background: var(--surface-muted);
-  border-color: #9ca3af;
+  border-color: var(--border-strong);
 }
 
 button:disabled {
@@ -414,7 +414,7 @@ button:disabled {
 .toggle-label input {
   width: 16px;
   height: 16px;
-  accent-color: var(--blue);
+  accent-color: var(--green);
 }
 
 .message {
@@ -588,9 +588,9 @@ tr:hover td {
   min-height: 26px;
   padding: 4px 9px;
   background: var(--surface-soft);
-  border: 1px solid #dbe4f0;
+  border: 1px solid var(--border);
   border-radius: 999px;
-  color: #475569;
+  color: var(--text-muted);
   font-size: .76rem;
   font-weight: 750;
   white-space: nowrap;
@@ -644,7 +644,7 @@ tr:hover td {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 10px 13px;
-  background: #fbfdff;
+  background: var(--surface-muted);
   border-top: 1px solid var(--border);
 }
 
@@ -674,8 +674,8 @@ tr:hover td {
 
 .stats .stat {
   padding: 9px;
-  background: #fbfdff;
-  border: 1px solid #eef2f7;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
@@ -697,14 +697,14 @@ tr:hover td {
   grid-template-columns: minmax(0, 1fr) auto;
   gap: 12px;
   padding: 12px;
-  background: #fbfdff;
-  border: 1px solid #eef2f7;
+  background: var(--surface-muted);
+  border: 1px solid var(--border);
   border-radius: 8px;
 }
 
 .service-card.selected {
   border-color: var(--blue);
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, .11);
+  box-shadow: 0 0 0 3px rgb(4 120 87 / 14%);
 }
 
 .service-main {
@@ -889,7 +889,7 @@ canvas {
   align-items: center;
   gap: 14px;
   padding: 10px 13px;
-  background: #fbfdff;
+  background: var(--surface-muted);
   border-top: 1px solid var(--border);
   color: var(--text-muted);
   font-size: .78rem;
@@ -917,15 +917,15 @@ canvas {
 }
 
 .trail {
-  background: #2dd4bf;
+  background: #047857;
 }
 
 .future {
-  background: #60a5fa;
+  background: #0e7490;
 }
 
 .current {
-  background: #facc15;
+  background: #f59e0b;
 }
 
 .obs {

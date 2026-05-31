@@ -28,17 +28,18 @@ INDEX_HTML = """<!doctype html>
   <title>ChArUco Pair Review</title>
   <style>
     :root {
-      color-scheme: dark;
-      --bg: #101315;
-      --panel: #181d21;
-      --panel-2: #20262b;
-      --text: #f2f5f6;
-      --muted: #9aa6ad;
-      --line: #303940;
-      --good: #43d17a;
-      --bad: #ff6b6b;
-      --warn: #ffd166;
-      --focus: #79b8ff;
+      color-scheme: light;
+      --bg: #f4f7f2;
+      --scene: #dbe7d1;
+      --panel: #fbfcf8;
+      --panel-2: #ffffff;
+      --text: #132018;
+      --muted: #66745f;
+      --line: #d8dfd2;
+      --good: #047857;
+      --bad: #b91c1c;
+      --warn: #b45309;
+      --focus: #047857;
     }
     * { box-sizing: border-box; }
     body {
@@ -59,8 +60,8 @@ INDEX_HTML = """<!doctype html>
       cursor: pointer;
     }
     button:hover { border-color: var(--focus); }
-    button.primary { background: #1f6f3b; border-color: #2e9855; }
-    button.danger { background: #7d2626; border-color: #a83c3c; }
+    button.primary { background: var(--good); border-color: var(--good); color: #ffffff; }
+    button.danger { background: #fef2f2; border-color: #fecaca; color: var(--bad); }
     .shell {
       height: 100vh;
       display: grid;
@@ -108,9 +109,9 @@ INDEX_HTML = """<!doctype html>
       background: var(--panel-2);
       white-space: nowrap;
     }
-    .pill.good { color: var(--good); border-color: rgba(67, 209, 122, 0.45); }
-    .pill.bad { color: var(--bad); border-color: rgba(255, 107, 107, 0.45); }
-    .pill.warn { color: var(--warn); border-color: rgba(255, 209, 102, 0.45); }
+    .pill.good { color: var(--good); border-color: #bbf7d0; background: #ecfdf5; }
+    .pill.bad { color: var(--bad); border-color: #fecaca; background: #fef2f2; }
+    .pill.warn { color: var(--warn); border-color: #fde68a; background: #fffbeb; }
     .actions {
       display: flex;
       gap: 8px;
@@ -127,12 +128,12 @@ INDEX_HTML = """<!doctype html>
       display: grid;
       grid-template-rows: auto 1fr;
       border-right: 1px solid var(--line);
-      background: #080a0b;
+      background: var(--scene);
     }
     .view h2 {
       margin: 0;
       padding: 8px 12px;
-      background: #15191d;
+      background: var(--panel);
       border-bottom: 1px solid var(--line);
       font-size: 14px;
       font-weight: 600;
@@ -158,7 +159,7 @@ INDEX_HTML = """<!doctype html>
     }
     .meter {
       height: 8px;
-      background: #0b0d0f;
+      background: #eef4e9;
       border-radius: 999px;
       overflow: hidden;
       border: 1px solid var(--line);
