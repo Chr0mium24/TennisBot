@@ -25,6 +25,10 @@ try:
         Mode,
         RecordingsResponse,
         RecordingInfo,
+        ServiceActionRequest,
+        ServiceActionResponse,
+        ServiceLogsResponse,
+        ServicesStatusResponse,
         StatusResponse,
         TrackingStartRequest,
         TrackingStatusResponse,
@@ -32,6 +36,7 @@ try:
     )
     from board.backend.live_tracking import LiveTrackingManager
     from board.backend.pipeline import PREVIEW_BOUNDARY, ProcessManager
+    from board.backend.services import BoardServiceController, collect_board_health
 except ModuleNotFoundError:
     from config import BOARD_CONFIG
     from live_tracking import LiveTrackingManager
@@ -43,12 +48,17 @@ except ModuleNotFoundError:
         Mode,
         RecordingsResponse,
         RecordingInfo,
+        ServiceActionRequest,
+        ServiceActionResponse,
+        ServiceLogsResponse,
+        ServicesStatusResponse,
         StatusResponse,
         TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
     )
     from pipeline import PREVIEW_BOUNDARY, ProcessManager
+    from services import BoardServiceController, collect_board_health
 
 logger = logging.getLogger(__name__)
 
@@ -64,6 +74,7 @@ STATIC_DIR = _default_static_dir()
 
 manager = ProcessManager(BOARD_CONFIG)
 tracker = LiveTrackingManager(BOARD_CONFIG, on_exit=manager.stop_tracking)
+service_controller = BoardServiceController()
 
 
 @asynccontextmanager
@@ -122,6 +133,14 @@ async def tennisweb() -> HTMLResponse:
     return HTMLResponse(content="<h1>TennisWeb</h1><p>No TennisWeb build found</p>")
 
 
+@app.get("/services", response_class=HTMLResponse)
+async def services_page() -> HTMLResponse:
+    services_path = STATIC_DIR / "services.html"
+    if services_path.exists():
+        return HTMLResponse(content=services_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>TennisBot Services</h1><p>No services.html found</p>")
+
+
 @app.get("/api/status", response_model=StatusResponse)
 async def get_status() -> StatusResponse:
     cameras = [manager.camera_status(cam) for cam in BOARD_CONFIG.cameras]
@@ -130,7 +149,45 @@ async def get_status() -> StatusResponse:
         cameras=cameras,
         recording_session=manager.recording_session,
         recording_start_time=manager.recording_start_time,
+        health=collect_board_health(BOARD_CONFIG.recording_dir),
     )
+
+
+@app.get("/api/services/status", response_model=ServicesStatusResponse)
+async def services_status() -> ServicesStatusResponse:
+    return ServicesStatusResponse(services=service_controller.list_statuses())
+
+
+@app.post("/api/services/start", response_model=ServiceActionResponse)
+async def service_start(req: ServiceActionRequest) -> ServiceActionResponse:
+    try:
+        return service_controller.start(req.service_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/services/stop", response_model=ServiceActionResponse)
+async def service_stop(req: ServiceActionRequest) -> ServiceActionResponse:
+    try:
+        return service_controller.stop(req.service_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.post("/api/services/restart", response_model=ServiceActionResponse)
+async def service_restart(req: ServiceActionRequest) -> ServiceActionResponse:
+    try:
+        return service_controller.restart(req.service_id)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+
+
+@app.get("/api/services/logs", response_model=ServiceLogsResponse)
+async def service_logs(service_id: str, lines: int = Query(120, ge=1, le=500)) -> ServiceLogsResponse:
+    try:
+        return service_controller.logs(service_id, lines=lines)
+    except KeyError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
 
 
 @app.post("/api/tracking/start", response_model=CommandResponse)

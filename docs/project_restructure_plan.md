@@ -33,6 +33,7 @@ board/
     models.py
     pipeline.py
     live_tracking.py
+    services.py
     run_server.py
 
   frontend/
@@ -51,8 +52,10 @@ board/
     record.html
     calibration.html
     live.html
+    services.html
     dashboard.js
     live.js
+    services.js
     tennisweb/
 
   scripts/
@@ -66,11 +69,16 @@ board/
     driver/
     patches/rk3576/
 
+  deploy/
+    systemd/
+      tennisbot-board.service
+
   docs/
     board_web_architecture.md
     rk3576_imx415_high_fps_kernel_notes.md
 
 web/
+  app/
   tennisweb/
   yolo-annotator/
   calibration-review/
@@ -103,7 +111,7 @@ docs/
 - FastAPI 后端和 API 模型。
 - GStreamer 相机预览、录制、标定和跟踪管线。
 - 板端页面源码和静态产物。
-- RK3576 服务安装、启动、重启脚本。
+- RK3576 服务安装、启动、重启脚本和 systemd unit。
 - RK3576/IMX415 media graph 配置和 UVC 配置脚本。
 - 板端打包脚本。
 - 板端硬件文档、内核补丁说明。
@@ -114,6 +122,7 @@ docs/
 `web` 是本机 Web 项目集合，包含：
 
 - TennisWeb：完整仿真和 ROS/Gazebo 联动前端。
+- app：本机统一工作台，聚合 YOLO、标定复核、轨迹报告和仿真 TennisWeb。
 - YOLO 标注器：本机数据标注工具。
 - Charuco 帧对复核：本机标定图人工复核工具。
 - 轨迹报告：离线生成的交互式轨迹 HTML 查看器。
@@ -286,6 +295,8 @@ packages/tennis-contracts/src/coordinates.ts
 
 ### 第 4 阶段：整理 board 项目
 
+- 板端 `/` 已经是管理中心，展示关键健康信息、服务摘要和页面跳转。
+- 已增加 `/services` 服务管理页、白名单 systemd API 和 `tennisbot-board.service`。
 - 在不改变部署行为的前提下，继续把 `board/frontend` 内部整理为 `routes/*`。
 - 拆出 `record`、`calibration` 内联脚本。
 - 调整 bun build，让源码继续输出到 `board/static`。
@@ -294,13 +305,14 @@ packages/tennis-contracts/src/coordinates.ts
 ### 第 5 阶段：整理 web 项目
 
 - 把受 git 管理的本机工具逐步归到 `web/`。
+- 本机统一工作台已迁入 `web/app/`，并作为 `@tennisbot/local-workbench` workspace 运行。
 - 本机仿真 TennisWeb 已直接迁入 `web/tennisweb/`，并作为 `@tennisbot/sim-tennisweb` workspace 运行。
 - 迁移后必须保留原有 `bun run dev`、`bun run build` 体验。
 
 ### 第 6 阶段：打包和 CI
 
-- 更新 `package_board_web.sh` 路径。
-- 更新 README 和板端部署文档。
+- `package_board_web.sh` 已包含板端静态资源、后端、核心 Python 包和 systemd unit。
+- README 和板端部署文档持续跟随当前目录。
 - 增加最小验证命令：
   - `uv run pytest`
   - `cd board/frontend && bun run build`
@@ -321,6 +333,6 @@ packages/tennis-contracts/src/coordinates.ts
 
 1. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 `BoardTrackingStatus`。
 2. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
-3. 把 `web/` 升级为统一本机工作台入口，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb。
+3. 继续把 `record`、`calibration` 页的内联脚本拆进 `board/frontend/src`，让板端页面源码更一致。
 
-这一阶段的重点从“同步漂移”转为“类型生成”和“入口统一”。
+这一阶段的重点从“同步漂移”和“入口统一”转为“类型生成”和“板端页面源码整理”。

@@ -28,7 +28,7 @@ uv run pytest
 
 ```text
 board/                       板端完整项目：后端、前端、静态产物、部署和硬件脚本
-web/                         本机浏览器工具和仿真 TennisWeb
+web/                         本机工作台、浏览器工具和仿真 TennisWeb
 yolo/                        YOLO 数据集、标注、训练配置、模型权重和打包工作区
 packages/
   tennisbotcv/               Python 双目、检测、三维轨迹核心包
@@ -42,6 +42,14 @@ runs/                        本地运行输出，Git 忽略
 ```
 
 ## YOLO 标注
+
+本机浏览器工具统一入口：
+
+```bash
+bun run dev:web
+```
+
+默认地址是 `http://127.0.0.1:5174/`。
 
 推荐使用本地后端模式，保存更可靠：
 
@@ -179,7 +187,7 @@ bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 
 ## 板端 Web 控制
 
-板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。真实接球页在 `/tennisweb`，可以选择板端真实相机或上传双目视频，并把预测落点通过共享 `tennis-ros` 包发给 rosbridge。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
+板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，标定页在 `/calibration`，实时跟踪页在 `/live`，真实接球页在 `/tennisweb`，服务管理页在 `/services`。`/services` 只管理后端白名单里的 systemd unit，不能执行任意 shell 命令。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
 
 服务脚本：
 
@@ -200,6 +208,14 @@ sh board/scripts/package_board_web.sh
 ```bash
 sh /userdata/board_web/board_web_svc.sh install
 sh /userdata/board_web/board_web_svc.sh restart
+```
+
+systemd 镜像也可以安装正式 unit：
+
+```bash
+cp /userdata/board_web/deploy/systemd/tennisbot-board.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now tennisbot-board.service
 ```
 
 本地开发机没有 `/userdata` 时可以覆盖目录：

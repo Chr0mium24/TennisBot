@@ -1,6 +1,8 @@
 .codex
 .DS_Store
 node_modules/
+web/app/dist/
+*.tsbuildinfo
 .pytest_cache/
 .venv*/
 __pycache__/

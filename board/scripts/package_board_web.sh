@@ -22,6 +22,8 @@ cp "$REPO_ROOT"/board/backend/*.py "$OUT_DIR"/
 cp -R "$REPO_ROOT/board/static" "$OUT_DIR/static"
 cp -R "$REPO_ROOT/packages/tennisbotcv/src/tennisbotcv" "$OUT_DIR/tennisbotcv"
 cp "$REPO_ROOT/board/scripts/board_web_svc.sh" "$OUT_DIR/board_web_svc.sh"
+mkdir -p "$OUT_DIR/deploy/systemd"
+cp "$REPO_ROOT/board/deploy/systemd/tennisbot-board.service" "$OUT_DIR/deploy/systemd/tennisbot-board.service"
 
 mkdir -p "$OUT_DIR/yolo/models/yolo" "$OUT_DIR/data/calibration"
 if [ -f "$REPO_ROOT/yolo/models/yolo/best.pt" ]; then
@@ -50,6 +52,14 @@ sh /userdata/board_web/board_web_svc.sh restart
 ```
 
 The service uses `/userdata/board_web` as `TENNISBOT_APP_ROOT`, so relative model and calibration paths resolve inside this directory.
+
+On systemd images, install the unit instead:
+
+```sh
+cp /userdata/board_web/deploy/systemd/tennisbot-board.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now tennisbot-board.service
+```
 
 Default live tracking paths:
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Crosshair, Radio } from 'lucide-react';
+import { Crosshair, LayoutDashboard, Radio, Settings } from 'lucide-react';
 import { TennisScene } from '@tennisbot/tennis-scene';
 import { publishTargetPose, subscribeRobotPose } from '@tennisbot/tennis-ros';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
@@ -140,6 +140,17 @@ function App() {
             </div>
             <p className="mt-1 text-xs text-stone-600">板端视频解算小球轨迹，预测落点并发送小车目标。</p>
           </div>
+
+          <nav className="absolute right-5 top-5 flex gap-2">
+            <a className="nav-chip" href="/">
+              <LayoutDashboard size={16} />
+              总览
+            </a>
+            <a className="nav-chip" href="/services">
+              <Settings size={16} />
+              服务
+            </a>
+          </nav>
 
           <div className="pointer-events-auto absolute left-5 bottom-5 flex w-[420px] max-w-[calc(100vw-2.5rem)] flex-col gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-stone-600">

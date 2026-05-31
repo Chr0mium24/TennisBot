@@ -26,6 +26,7 @@
     <a href="/calibration">标定模式</a>
     <a href="/live">实时跟踪</a>
     <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
   </nav>
 
   <section class="overview-grid">
@@ -48,6 +49,11 @@
       <span class="overview-icon">BOT</span>
       <strong>真实接球</strong>
       <span id="tenniswebHint">预测落点并发送小车目标</span>
+    </a>
+    <a class="overview-card panel" data-page="services" href="/services">
+      <span class="overview-icon">SVC</span>
+      <strong>服务管理</strong>
+      <span id="servicesHint">查看 systemd 状态和服务日志</span>
     </a>
   </section>
 
@@ -73,7 +79,27 @@
         <span>Camera 2</span>
         <strong id="cam2Status">-</strong>
       </div>
+      <div class="stat">
+        <span>磁盘空间</span>
+        <strong id="diskStatus">-</strong>
+      </div>
+      <div class="stat">
+        <span>温度/负载</span>
+        <strong id="thermalStatus">-</strong>
+      </div>
+      <div class="stat wide">
+        <span>网络地址</span>
+        <strong id="networkStatus">-</strong>
+      </div>
     </div>
+  </section>
+
+  <section class="dashboard-panel panel">
+    <div class="panel-title">
+      <h2>服务摘要</h2>
+      <a class="panel-link" href="/services">打开服务管理</a>
+    </div>
+    <div class="service-summary" id="serviceSummary"></div>
   </section>
 </div>
 

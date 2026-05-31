@@ -13,6 +13,7 @@
 | `/calibration` | 标定模式 | `board/static/calibration.html` | Charuco 预览、稳定检测、保存双图 |
 | `/live` | 实时跟踪 | `board/static/live.html` + `board/static/live.js` | 跟踪启停、轨迹 canvas、左右叠加帧 |
 | `/tennisweb` | 真实接球 | `board/static/tennisweb/index.html` | React/Three 真实接球场景，发布 ROS 目标 |
+| `/services` | 服务管理 | `board/static/services.html` + `board/static/services.js` | 白名单 systemd 状态、启停/重启和日志 |
 
 启动方式：
 
@@ -30,6 +31,7 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 | --- | --- | --- |
 | `board/frontend/src/dashboard.ts` | `board/static/dashboard.js` | `/` 总览页脚本 |
 | `board/frontend/src/live.ts` | `board/static/live.js` | `/live` 实时跟踪页脚本 |
+| `board/frontend/src/services.ts` | `board/static/services.js` | `/services` 服务管理页脚本 |
 | `board/frontend/tennisweb/index.html` | `board/static/tennisweb/index.html` | `/tennisweb` 的 Vite 开发入口 |
 
 构建方式：
@@ -51,6 +53,14 @@ bun run dev
 ## 本机工具页
 
 这些页面主要给数据处理、标注、标定复核或离线分析使用，不属于板端运行界面。
+
+本机统一入口是：
+
+```sh
+bun run dev:web
+```
+
+默认访问 `http://127.0.0.1:5174/`，页面源码在 `web/app/`。
 
 | 页面 | 入口 | 默认访问方式 | 说明 |
 | --- | --- | --- | --- |
@@ -77,8 +87,9 @@ bun run dev
 
 按“用户可见功能页面”计数：
 
-- 板端 Web：5 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`。
+- 板端 Web：6 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`、`/services`。
 - 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
+- 本机工作台：1 个仓库内 Bun/Vite 应用，路径是 `web/app/`。
 - 本机仿真 TennisWeb：1 个仓库内 Bun/Vite 应用，路径是 `web/tennisweb/`。
 
 按“仓库里的 HTML 文件”计数：
@@ -87,8 +98,10 @@ bun run dev
 - `board/static/record.html`
 - `board/static/calibration.html`
 - `board/static/live.html`
+- `board/static/services.html`
 - `board/static/tennisweb/index.html`
 - `board/frontend/tennisweb/index.html`
+- `web/app/index.html`
 - `web/yolo-annotator/index.html`
 - `web/tennisweb/index.html`
 

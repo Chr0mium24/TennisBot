@@ -23,6 +23,7 @@ from board.backend.pipeline import (
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
+from board.backend.services import BoardServiceController
 from tennisbotcv.stereo_types import BallObservation3D, BallState3D
 
 
@@ -33,10 +34,19 @@ def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
 
     assert "/" in route_paths
     assert "/record" in route_paths
+    assert "/services" in route_paths
     assert "板端总览" in root_html
     assert 'href="/record"' in root_html
+    assert 'href="/services"' in root_html
     assert "录制模式" in record_html
     assert 'class="active" href="/record"' in record_html
+
+
+def test_board_service_controller_rejects_unknown_service() -> None:
+    controller = BoardServiceController()
+
+    with pytest.raises(KeyError, match="Unknown service"):
+        controller.status("shell")
 
 
 def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:

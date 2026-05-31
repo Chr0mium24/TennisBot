@@ -28,6 +28,7 @@ board/
     tennisweb/            React + Vite + Three.js 真实接球前端
   scripts/                板端服务、打包、采集和硬件配置脚本
   hardware/               RK3576/相机辅助文件和内核补丁
+  deploy/systemd/         systemd 开机自启 unit
   docs/                   板端文档
 ```
 
@@ -40,6 +41,7 @@ board/
 | `/calibration` | 标定模式 | HTML + 内联 JS | Charuco 预览、稳定状态检测、保存双目标定图 |
 | `/live` | 实时跟踪 | HTML + `live.ts` 构建产物 | 启停跟踪、显示 2D/3D 轨迹状态和左右相机叠加帧 |
 | `/tennisweb` | 真实接球 | React + Vite + Three.js | 3D 场景、上传/真实相机跟踪、预测落点发布到 ROS |
+| `/services` | 服务管理 | HTML + `services.ts` 构建产物 | 查询白名单 systemd 服务、执行启停/重启、查看日志 |
 
 `/static` 由 FastAPI 直接挂载。`tennisweb` 的 Vite `base` 是 `/static/tennisweb/`，生产构建输出到 `board/static/tennisweb/`。
 
@@ -81,6 +83,7 @@ board/
 - 录制：`POST /api/record/start`、`POST /api/record/stop`
 - 标定：`POST /api/calibration/start`、`POST /api/calibration/stop`、`GET /api/calibration/status`、`GET /api/calibration/{cam}/stream`、`POST /api/calibration/save`
 - 文件：`GET /api/recordings`、`GET /api/download/{filename}`、`GET /api/convert/{filename}`、`GET /api/play/{filename}`、`GET|POST /api/download_zip`、`POST /api/delete`
+- 服务：`GET /api/services/status`、`POST /api/services/start|stop|restart`、`GET /api/services/logs`
 
 后续如果 API 继续增长，应优先把这些分组拆成 FastAPI routers，而不是继续扩大 `app.py`。
 
@@ -88,7 +91,11 @@ board/
 
 ### 总览页
 
-`board/frontend/src/dashboard.ts` 轮询 `/api/status`，更新当前模式、录制会话和相机运行状态。它只做导航和状态聚合，不直接启停硬件流程。
+`board/frontend/src/dashboard.ts` 轮询 `/api/status`，更新当前模式、录制会话、相机运行状态、磁盘、温度、负载和网络地址；同时轮询 `/api/services/status` 展示服务摘要。它只做导航和状态聚合，不直接启停硬件流程。
+
+### 服务管理页
+
+`board/frontend/src/services.ts` 调用白名单服务 API。后端只接受固定 `service_id`，每个服务对应显式 systemd unit；前端不能传入任意 shell 命令。日志也只允许读取白名单 unit，并限制行数。
 
 ### 录制页
 
@@ -131,6 +138,19 @@ sh board/scripts/package_board_web.sh
 ```
 
 打包脚本会先尝试运行前端构建，再复制板端后端服务、`tennisbotcv` 模块、静态资源、默认 YOLO 模型和默认标定文件到 `dist/board_web_rk3576/`。
+
+systemd 开机自启 unit 位于：
+
+```sh
+board/deploy/systemd/tennisbot-board.service
+```
+
+打包后可复制到 `/etc/systemd/system/` 并执行：
+
+```sh
+systemctl daemon-reload
+systemctl enable --now tennisbot-board.service
+```
 
 本地开发运行：
 

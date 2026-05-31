@@ -9,23 +9,21 @@
 3. 本机电脑不应该默认运行板端真实相机项目，因为电脑上没有板端相机、硬件服务和现场 systemd 环境。
 4. 板端不应该依赖连接电脑后手动输入命令启动。板子开机后应自动启动管理后台。
 5. 板端根路径 `/` 应该是管理中心页面，负责状态总览、服务控制和功能入口跳转。
-6. TUI 只适合作为开发者辅助入口，不应作为板端现场使用的主入口。
 
 ## 本机电脑侧
 
 本机电脑负责开发、标注、复核、仿真和离线分析，不负责直接承载真实板端运行时。
 
-建议本机 Web 统一为一个工作台项目：
+本机 Web 已经统一出一个工作台项目：
 
 ```text
 web/
   app/
-    routes/
+    src/routes/
       yolo-annotator/
       calibration-review/
       trajectory-viewer/
       sim-tennisweb/
-    shared/
     package.json
     tsconfig.json
 
@@ -35,7 +33,7 @@ web/
   tennisweb/
 ```
 
-当前 `web/tennisweb/` 已是可运行的 TypeScript/Bun 仿真前端；其他本机工具仍以独立入口或说明目录存在。后续可以把 `web/` 升级为真正的统一工作台，把各工具纳入统一导航。
+`web/app/` 是本机统一入口，使用 TypeScript/Bun/Vite；`web/tennisweb/` 是可运行的仿真前端；其他本机工具仍以独立后端、生成报告或说明目录存在，并由工作台统一导航。
 
 本机工作台应包含：
 
@@ -86,6 +84,7 @@ board/
     record.html
     calibration.html
     live.html
+    services.html
     tennisweb/
 
   scripts/
@@ -198,7 +197,7 @@ camera-recorder.service       相机录制服务
 packages/
   tennis-contracts/   状态类型、坐标定义、ROS topic 约定
   tennis-ros/         rosbridge 发布订阅封装
-  tennis-scene/       React/Three 网球场景、小车模型、球场、相机挂载、场景舞台
+  tennis-scene/       React/Three 网球场景、小车、球场、轨迹组件
 ```
 
 差异保留在各自适配层：
@@ -217,32 +216,14 @@ packages/
 
 这样能保证两边视觉、坐标和通信协议同步，同时不把仿真逻辑塞进板端，也不把真实硬件依赖塞进本机工作台。
 
-## TUI 的定位
-
-TUI 可以保留为开发者工具，但不作为产品主入口。
-
-适合 TUI 的场景：
-
-- 本机开发时快速启动 YOLO 标注器、仿真 TennisWeb 或测试命令。
-- 开发者在 SSH 到板端后做维护诊断。
-- 查看端口占用、服务状态、日志摘要。
-
-不适合 TUI 的场景：
-
-- 板端日常操作主入口。
-- 现场用户启动板端服务。
-- 替代板端管理页面。
-
-因此，TUI 的优先级低于板端 Web 管理中心和 systemd 开机自启。
-
 ## 推荐迁移顺序
 
-1. 确认 `board/` 和 `web/` 的职责边界，不再把板端真实运行时放进本机入口。
-2. 在板端 `/` 管理中心补齐服务状态、菜单跳转和关键健康信息。
-3. 增加 `board/deploy/systemd/tennisbot-board.service`，让板端开机自启管理后台。
-4. 增加板端后端服务管理 API，先只支持白名单状态查询和安全重启。
-5. 把 `web/` 升级为本机统一工作台，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb 的入口。
-6. 持续把真实和仿真共用的类型、坐标、ROS topic 和 3D 场景收敛到 `packages/`。
+1. `board/` 和 `web/` 的职责边界已经确认：板端真实运行时只在 `board/`，本机入口只在 `web/`。
+2. 板端 `/` 管理中心已经补齐服务状态、菜单跳转、磁盘、温度、负载和网络地址。
+3. 已增加 `board/deploy/systemd/tennisbot-board.service`，用于板端 systemd 开机自启。
+4. 已增加板端后端服务管理 API，支持白名单状态查询、启停、重启和日志读取。
+5. 已增加 `web/app/` 本机统一工作台，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb 的入口。
+6. 真实和仿真共用的类型、坐标、ROS topic、rosbridge 封装和核心 3D 场景已经收敛到 `packages/`，后续新增协议继续优先放入共享包。
 
 ## 最终形态
 

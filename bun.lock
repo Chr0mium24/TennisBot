@@ -70,6 +70,13 @@
         "three": "^0.176.0",
       },
     },
+    "web/app": {
+      "name": "@tennisbot/local-workbench",
+      "devDependencies": {
+        "typescript": "^6.0.3",
+        "vite": "^6.4.2",
+      },
+    },
     "web/tennisweb": {
       "name": "@tennisbot/sim-tennisweb",
       "version": "0.1.0",
@@ -293,6 +300,8 @@
     "@tailwindcss/oxide-win32-x64-msvc": ["@tailwindcss/oxide-win32-x64-msvc@4.3.0", "", { "os": "win32", "cpu": "x64" }, "sha512-Mvrf2kXW/yeW/OTezZlCGOirXRcUuLIBx/5Y12BaPM7wJoryG6dfS/NJL8aBPqtTEx/Vm4T4vKzFUcKDT+TKUA=="],
 
     "@tailwindcss/vite": ["@tailwindcss/vite@4.3.0", "", { "dependencies": { "@tailwindcss/node": "4.3.0", "@tailwindcss/oxide": "4.3.0", "tailwindcss": "4.3.0" }, "peerDependencies": { "vite": "^5.2.0 || ^6 || ^7 || ^8" } }, "sha512-t6J3OrB5Fc0ExuhohouH0fWUGMYL6PTLhW+E7zIk/pdbnJARZDCwjBznFnkh5ynRnIRSI4YjtTH0t6USjJISrw=="],
+
+    "@tennisbot/local-workbench": ["@tennisbot/local-workbench@workspace:web/app"],
 
     "@tennisbot/sim-tennisweb": ["@tennisbot/sim-tennisweb@workspace:web/tennisweb"],
 
@@ -588,14 +597,14 @@
 
     "tunnel-rat/zustand": ["zustand@4.5.7", "", { "dependencies": { "use-sync-external-store": "^1.2.2" }, "peerDependencies": { "@types/react": ">=16.8", "immer": ">=9.0.6", "react": ">=16.8" }, "optionalPeers": ["@types/react", "immer", "react"] }, "sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw=="],
 
-    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
-    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
     "stats-gl/@types/three/meshoptimizer": ["meshoptimizer@1.1.1", "", {}, "sha512-oRFNWJRDA/WTrVj7NWvqa5HqE1t9MYDj2VaWirQCzCCrAd2GHrqR/sQezCxiWATPNlKTcRaPRHPJwIRoPBAp5g=="],
 
-    "tennis-web/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "tennis-web/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
-    "tennis-web/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "tennis-web/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
   }
 }

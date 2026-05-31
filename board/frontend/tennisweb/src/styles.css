@@ -28,6 +28,27 @@ select {
   min-height: 100vh;
 }
 
+.nav-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 1px solid rgb(255 255 255 / 58%);
+  border-radius: 6px;
+  background: rgb(255 255 255 / 82%);
+  color: #1c261f;
+  font-size: .78rem;
+  font-weight: 760;
+  text-decoration: none;
+  box-shadow: 0 1px 2px rgb(15 23 42 / 8%);
+  backdrop-filter: blur(8px);
+}
+
+.nav-chip:hover {
+  background: #ffffff;
+}
+
 .control-panel {
   width: 100vw;
   max-width: 100vw;

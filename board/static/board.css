@@ -179,7 +179,7 @@ h1 {
 
 .overview-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
   gap: 14px;
   margin-bottom: 14px;
 }
@@ -233,6 +233,7 @@ h1 {
 
 .dashboard-panel {
   overflow: hidden;
+  margin-bottom: 14px;
 }
 
 .status-grid {
@@ -247,6 +248,58 @@ h1 {
   background: #fbfdff;
   border: 1px solid #eef2f7;
   border-radius: 8px;
+}
+
+.panel-link {
+  color: var(--blue-dark);
+  font-size: .78rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.panel-link:hover {
+  text-decoration: underline;
+}
+
+.service-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px;
+  padding: 12px;
+}
+
+.service-chip {
+  display: grid;
+  gap: 5px;
+  min-height: 68px;
+  padding: 10px;
+  background: #fbfdff;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+  color: var(--text-soft);
+  text-decoration: none;
+}
+
+.service-chip.active {
+  border-color: #bbf7d0;
+}
+
+.service-chip.error {
+  border-color: #fecaca;
+}
+
+.service-chip span {
+  color: var(--text);
+  font-size: .84rem;
+  font-weight: 750;
+}
+
+.service-chip strong {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: .76rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .toolbar {
@@ -562,6 +615,12 @@ tr:hover td {
   color: #b45309;
 }
 
+.pill.bad {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: var(--red-dark);
+}
+
 .muted {
   color: var(--text-muted);
 }
@@ -625,6 +684,114 @@ tr:hover td {
   font-size: .98rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.service-list {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+}
+
+.service-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  padding: 12px;
+  background: #fbfdff;
+  border: 1px solid #eef2f7;
+  border-radius: 8px;
+}
+
+.service-card.selected {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, .11);
+}
+
+.service-main {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.service-select {
+  display: grid;
+  grid-template-columns: auto minmax(120px, auto) minmax(0, 1fr);
+  align-items: center;
+  justify-content: start;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  text-align: left;
+}
+
+.service-select:hover {
+  background: transparent;
+  border: none;
+}
+
+.service-select strong {
+  color: var(--text);
+  font-size: .95rem;
+  white-space: nowrap;
+}
+
+.service-select small {
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: .78rem;
+  font-weight: 700;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.service-main p {
+  color: var(--text-muted);
+  font-size: .82rem;
+  line-height: 1.45;
+}
+
+.service-meta {
+  display: flex;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.service-meta span {
+  min-height: 24px;
+  padding: 4px 8px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-muted);
+  font-size: .72rem;
+  font-weight: 700;
+}
+
+.service-actions {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.logs-panel {
+  margin-bottom: 0;
+}
+
+.log-view {
+  min-height: 260px;
+  max-height: 420px;
+  overflow: auto;
+  padding: 12px;
+  background: var(--ink);
+  color: #d1fae5;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: .78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 .wide {
@@ -933,5 +1100,25 @@ canvas {
 
   .video-grid {
     grid-template-columns: 1fr;
+  }
+
+  .service-card {
+    grid-template-columns: 1fr;
+  }
+
+  .service-select {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+
+  .service-select small {
+    grid-column: 1 / -1;
+  }
+
+  .service-actions {
+    justify-content: stretch;
+  }
+
+  .service-actions button {
+    flex: 1 1 90px;
   }
 }
