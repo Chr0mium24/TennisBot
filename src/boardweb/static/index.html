@@ -5,102 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <link rel="icon" href="data:,">
 <title>TennisBot Board Control</title>
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:#f5f7fb;color:#1f2937;min-height:100vh}
-.container{max-width:1180px;margin:0 auto;padding:18px}
-.topbar{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:16px}
-.brand{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-h1{font-size:1.28rem;font-weight:700;color:#111827;letter-spacing:0}
-.nav{display:flex;align-items:center;gap:8px}
-.nav a{min-height:34px;display:inline-flex;align-items:center;padding:7px 11px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;text-decoration:none;font-size:.82rem;font-weight:700}
-.nav a.active{background:#111827;border-color:#111827;color:#fff}
-.status-bar{display:flex;align-items:center;gap:10px;padding:8px 12px;background:#fff;border:1px solid #e5e7eb;border-radius:8px;box-shadow:0 1px 2px rgba(16,24,40,.04)}
-.status-dot{width:10px;height:10px;border-radius:50%;display:inline-block}
-.status-dot.idle{background:#9ca3af}
-	.status-dot.preview{background:#22c55e}
-	.status-dot.record{background:#ef4444;animation:pulse .7s infinite}
-	.status-dot.calibration{background:#f59e0b}
-	.status-dot.tracking{background:#2563eb}
-@keyframes pulse{0%,100%{opacity:1}50%{opacity:.45}}
-.status-text{font-size:.82rem;font-weight:700;color:#374151}
-.panel{background:#fff;border:1px solid #e5e7eb;border-radius:10px;box-shadow:0 1px 3px rgba(16,24,40,.06)}
-	.toolbar{display:flex;align-items:center;gap:10px;padding:12px;margin-bottom:14px}
-	button{min-height:38px;padding:8px 14px;border:1px solid #d1d5db;border-radius:7px;background:#fff;color:#374151;font-size:.86rem;font-weight:650;cursor:pointer;transition:background .16s,border-color .16s,box-shadow .16s}
-	button:hover{background:#f9fafb;border-color:#9ca3af}
-	button:disabled{opacity:.45;cursor:not-allowed}
-	.toggle-label{display:inline-flex;align-items:center;gap:8px;min-height:38px;padding:8px 10px;border:1px solid #d1d5db;border-radius:7px;background:#f9fafb;color:#374151;font-size:.82rem;font-weight:650;white-space:nowrap}
-	.toggle-label input{width:16px;height:16px;accent-color:#2563eb}
-	.btn-primary{background:#2563eb;border-color:#2563eb;color:#fff}
-.btn-primary:hover{background:#1d4ed8;border-color:#1d4ed8}
-.btn-record{background:#dc2626;border-color:#dc2626;color:#fff}
-.btn-record:hover{background:#b91c1c;border-color:#b91c1c}
-.btn-record.is-recording{background:#991b1b;border-color:#991b1b;box-shadow:0 0 0 3px rgba(220,38,38,.16)}
-.btn-danger{background:#fff;border-color:#fecaca;color:#b91c1c}
-.btn-danger:hover{background:#fef2f2;border-color:#fca5a5}
-.btn-light{background:#f9fafb}
-.cameras{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
-.cam-panel{overflow:hidden}
-.panel-title{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 13px;border-bottom:1px solid #e5e7eb}
-.panel-title h2{font-size:.9rem;color:#111827;font-weight:700}
-.panel-title span{font-size:.74rem;color:#6b7280}
-.cam-view{background:#0b0f17;overflow:hidden}
-.cam-panel img{display:block;width:100%;height:auto;object-fit:contain}
-.recordings{padding:0}
-.rec-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 13px;border-bottom:1px solid #e5e7eb;flex-wrap:wrap}
-.rec-head h2{font-size:.95rem;color:#111827;font-weight:700}
-.batch-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.table-wrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;min-width:720px}
-th,td{text-align:left;padding:11px 12px;border-bottom:1px solid #eef2f7;font-size:.84rem;vertical-align:middle}
-th{font-size:.72rem;text-transform:uppercase;color:#6b7280;background:#f9fafb;font-weight:750}
-tr:last-child td{border-bottom:none}
-tr:hover td{background:#fbfdff}
-.check-cell{width:44px}
-.rec-check{width:17px;height:17px;accent-color:#2563eb}
-.session-time{font-weight:700;color:#111827}
-.file-tags{display:flex;gap:6px;flex-wrap:wrap}
-.file-tag{display:inline-flex;align-items:center;padding:3px 7px;border:1px solid #dbe4f0;border-radius:999px;background:#f8fafc;color:#475569;font-size:.72rem;font-weight:650}
-.muted{color:#6b7280}
-.row-actions{display:flex;gap:7px;justify-content:flex-end;flex-wrap:wrap}
-.empty{padding:22px;text-align:center;color:#6b7280;font-size:.9rem}
-.modal{position:fixed;inset:0;background:rgba(15,23,42,.35);display:flex;align-items:center;justify-content:center;padding:18px;z-index:20}
-.modal.hidden{display:none}
-.dialog{width:min(420px,100%);background:#fff;border-radius:12px;border:1px solid #e5e7eb;box-shadow:0 20px 40px rgba(15,23,42,.18);padding:18px}
-.preview-dialog{width:min(980px,100%)}
-.dialog h3{font-size:1rem;color:#111827;margin-bottom:6px}
-.dialog p{font-size:.86rem;color:#6b7280;margin-bottom:16px;line-height:1.45}
-.format-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
-.format-btn{min-height:74px;text-align:left;padding:12px}
-.format-btn strong{display:block;color:#111827;margin-bottom:4px}
-.format-btn span{display:block;font-size:.76rem;color:#6b7280;font-weight:500}
-.video-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:14px 0}
-.video-panel{border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#f9fafb}
-.video-panel h4{font-size:.82rem;font-weight:700;color:#374151;padding:9px 10px;border-bottom:1px solid #e5e7eb;background:#fff}
-.video-view{display:flex;align-items:center;justify-content:center;background:#0b0f17;overflow:auto}
-.video-panel video{display:block;width:auto;height:auto;max-width:100%;max-height:70vh;background:#0b0f17}
-.dialog-footer{display:flex;justify-content:flex-end}
-@media(max-width:760px){
-  .container{padding:12px}
-  .topbar{align-items:flex-start;flex-direction:column}
-  .toolbar{align-items:stretch;flex-direction:column}
-  .toolbar button{width:100%}
-  .cameras{grid-template-columns:1fr}
-  .cam-view{min-height:205px}
-  .video-grid{grid-template-columns:1fr}
-}
-</style>
+<link rel="stylesheet" href="/static/board.css">
 </head>
 <body>
 <div class="container">
   <div class="topbar">
     <div class="brand">
-      <h1>TennisBot Board Control</h1>
-      <nav class="nav" aria-label="mode navigation">
-	        <a class="active" href="/">录制模式</a>
-	        <a href="/calibration">标定模式</a>
-	        <a href="/live">实时跟踪</a>
-	      </nav>
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>录制模式</h1>
     </div>
     <div class="status-bar">
       <span class="status-dot" id="statusDot"></span>
@@ -108,15 +20,23 @@ tr:hover td{background:#fbfdff}
     </div>
   </div>
 
-	  <div class="toolbar panel">
-	    <button class="btn-record" id="btnRecord" onclick="toggleRecord()">Start Record</button>
-	    <button class="btn-primary" id="btnPreview" onclick="togglePreview()">Live Preview</button>
-	    <button class="btn-light" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
-	    <label class="toggle-label" title="Start live preview automatically after recording starts">
-	      <input id="autoPreviewToggle" type="checkbox" onchange="setAutoPreview(this.checked)">
-	      Auto Preview
-	    </label>
-	  </div>
+  <nav class="tabbar" aria-label="页面导航">
+    <a class="active" href="/">录制模式</a>
+    <a href="/calibration">标定模式</a>
+    <a href="/live">实时跟踪</a>
+  </nav>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-record" id="btnRecord" onclick="toggleRecord()">Start Record</button>
+      <button class="btn-primary" id="btnPreview" onclick="togglePreview()">Live Preview</button>
+      <button class="btn-light" id="btnSnap" onclick="refreshSnapshots()">Snapshot</button>
+      <label class="toggle-label" title="Start live preview automatically after recording starts">
+        <input id="autoPreviewToggle" type="checkbox" onchange="setAutoPreview(this.checked)">
+        Auto Preview
+      </label>
+    </div>
+  </div>
 
   <div class="cameras">
     <div class="cam-panel panel">
