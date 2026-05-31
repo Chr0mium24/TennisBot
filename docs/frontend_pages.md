@@ -60,7 +60,7 @@ bun run dev
 bun run dev:web
 ```
 
-默认访问 `http://127.0.0.1:5174/`，页面源码在 `web/app/`。
+默认访问 `http://127.0.0.1:5174/`，页面源码在 `web/app/`。该入口不是静态文档页，会同时启动 `http://127.0.0.1:5175/` 本机 API，用于启动、停止、重启和监视下列服务。
 
 | 页面 | 入口 | 默认访问方式 | 说明 |
 | --- | --- | --- | --- |
@@ -68,6 +68,12 @@ bun run dev:web
 | YOLO 标注器静态备用模式 | `web/yolo-annotator/index.html` | 直接用 Chrome/Edge 打开 HTML | 使用浏览器 File System Access API 手动选择 images/labels 目录 |
 | Charuco 帧对复核 | `scripts/calibration/review_charuco_pairs.py` 内置 HTML | `uv run python scripts/calibration/review_charuco_pairs.py --pairs-dir ...` 后打开脚本打印的 URL | 人工接受/拒绝左右标定帧对 |
 | 轨迹 HTML 报告 | `scripts/eval/generate_trajectory_html.py` 生成 | 运行脚本后打开输出的 `trajectory_3d_interactive.html` | 离线查看 YOLO 标签三角化和弹道拟合结果 |
+
+工作台默认端口：
+
+- 仿真 TennisWeb：`http://127.0.0.1:5173/`
+- YOLO 标注器：`http://127.0.0.1:8765/`
+- Charuco 标定复核：`http://127.0.0.1:8766/`
 
 注意：YOLO 标注器和 Charuco 帧对复核默认端口都是 `8765`，不能同时占用同一个端口；需要同时运行时给其中一个传 `--port`。
 

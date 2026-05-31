@@ -16,3 +16,11 @@ Start the workstation entry point from the repository root:
 ```sh
 bun run dev:web
 ```
+
+This starts two local processes:
+
+- Vite UI at `http://127.0.0.1:5174/`
+- Workbench API at `http://127.0.0.1:5175/`
+
+The workbench can start, stop, restart, open, and tail logs for the local
+simulation TennisWeb, YOLO annotator, and calibration review services.

@@ -9,5 +9,6 @@ export const route: WorkbenchRoute = {
   owner: 'yolo/',
   command: 'uv run python yolo/scripts/serve_annotator.py',
   href: 'http://127.0.0.1:8765',
+  serviceIds: ['yolo-annotator'],
   status: 'external',
 };

@@ -7,5 +7,7 @@ export interface WorkbenchRoute {
   owner: string;
   command: string;
   href?: string;
+  serviceIds: string[];
+  groupStart?: boolean;
   status: 'ready' | 'external' | 'generated';
 }

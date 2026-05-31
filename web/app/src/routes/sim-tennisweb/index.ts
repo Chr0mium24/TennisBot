@@ -9,5 +9,7 @@ export const route: WorkbenchRoute = {
   owner: 'web/tennisweb/',
   command: 'cd web/tennisweb && bun run dev',
   href: 'http://127.0.0.1:5173',
+  serviceIds: ['sim-web', 'sim-gazebo', 'sim-rosbridge'],
+  groupStart: true,
   status: 'ready',
 };

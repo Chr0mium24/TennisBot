@@ -305,7 +305,7 @@ packages/tennis-contracts/src/coordinates.ts
 ### 第 5 阶段：整理 web 项目
 
 - 把受 git 管理的本机工具逐步归到 `web/`。
-- 本机统一工作台已迁入 `web/app/`，并作为 `@tennisbot/local-workbench` workspace 运行。
+- 本机统一工作台已迁入 `web/app/`，并作为 `@tennisbot/local-workbench` workspace 运行；它包含 Vite UI 和 Bun 本机服务管理 API，可以启动和监视仿真 TennisWeb、YOLO 标注器和标定复核。
 - 本机仿真 TennisWeb 已直接迁入 `web/tennisweb/`，并作为 `@tennisbot/sim-tennisweb` workspace 运行。
 - 迁移后必须保留原有 `bun run dev`、`bun run build` 体验。
 
