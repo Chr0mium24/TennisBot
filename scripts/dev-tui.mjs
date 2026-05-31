@@ -1,4 +1,4 @@
-#!/usr/bin/env node
+#!/usr/bin/env bun
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
@@ -16,7 +16,7 @@ const processes = [
     id: 'web',
     title: 'Web',
     shortTitle: 'WEB',
-    command: 'npm',
+    command: 'bun',
     args: ['run', 'dev'],
     cwd: ROOT,
   },
@@ -598,10 +598,10 @@ function teardownTui() {
 }
 
 function printHelp() {
-  console.log(`Usage: npm run dev:all
+  console.log(`Usage: bun run dev:all
 
 Starts and monitors:
-  1. Web       npm run dev
+  1. Web       bun run dev
   2. Gazebo    ROS 2 Gazebo/control launch
   3. ROSBridge rosbridge websocket launch
 

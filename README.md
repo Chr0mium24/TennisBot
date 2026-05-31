@@ -10,14 +10,13 @@
 - 本次接球结果显示：是否接到、提前到达时间
 - 前端通过 rosbridge 发布 `/omni3_api/target`
 - ROS2/Gazebo 通过 `/omni3_pose` 向前端反馈小车位姿
-- `npm run dev:all` 一键启动 Web、Gazebo/control stack、ROSBridge，并在 TUI 中切换日志
+- `bun run dev:all` 一键启动 Web、Gazebo/control stack、ROSBridge，并在 TUI 中切换日志
 
 ## 环境要求
 
 前端：
 
-- Node.js 20 或更高版本
-- npm
+- Bun 1.3 或更高版本
 
 ROS/Gazebo 联动：
 
@@ -42,7 +41,7 @@ git submodule update --init --recursive
 ## 安装依赖
 
 ```bash
-npm install
+bun install
 ```
 
 ## 只运行前端
@@ -50,7 +49,7 @@ npm install
 适合只看浏览器里的 Three.js 仿真，不连接 ROS。
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 默认地址：
@@ -62,7 +61,7 @@ http://localhost:5173/
 ## 一键运行完整联动
 
 ```bash
-npm run dev:all
+bun run dev:all
 ```
 
 这个命令会启动一个 TUI，同时管理三个进程：
@@ -105,7 +104,7 @@ ros2 launch rosbridge_server rosbridge_websocket_launch.xml
 终端 3：
 
 ```bash
-npm run dev
+bun run dev
 ```
 
 ## 环境变量
@@ -138,11 +137,11 @@ VITE_TARGET_POSE_TOPIC=/omni3_api/target
 ## 常用命令
 
 ```bash
-npm run dev        # 启动前端开发服务器
-npm run dev:all    # 启动三进程 TUI
-npm run typecheck  # TypeScript 类型检查
-npm run build      # 生产构建
-npm run preview    # 预览生产构建
+bun run dev        # 启动前端开发服务器
+bun run dev:all    # 启动三进程 TUI
+bun run typecheck  # TypeScript 类型检查
+bun run build      # 生产构建
+bun run preview    # 预览生产构建
 ```
 
 ## 项目结构
