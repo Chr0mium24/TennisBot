@@ -35,6 +35,7 @@ yolo/dataset_backup*/
 !yolo/dataset_backup_20260528_002512/
 yolo/dataset_backup_20260528_002512/*
 !yolo/dataset_backup_20260528_002512/frame_manifest.csv
+!yolo/dataset_backup_20260528_002512/excluded_images.txt
 !yolo/dataset_backup_20260528_002512/labels/
 !yolo/dataset_backup_20260528_002512/labels/**
 yolo/dataset_new_*/
