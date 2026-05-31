@@ -60,7 +60,7 @@ export function subscribe(name: string, type: string, cb: (msg: unknown) => void
     ros: r,
     name,
     messageType: type,
-    throttle_rate: 50,
+    throttle_rate: 25,
   });
   topic.subscribe(cb as (msg: unknown) => void);
   const entry = { topic, cb };

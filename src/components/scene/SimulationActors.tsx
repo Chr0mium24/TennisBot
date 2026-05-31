@@ -33,8 +33,10 @@ extend({ Line: THREE.Line });
 const Line = 'line' as any;
 
 const AUTO_DELAY = 0.9;
-const TARGET_MIN_DIST = 0.15;
-const TARGET_MIN_INTERVAL = 0.4;
+const TARGET_UPDATE_HZ = 40;
+const TARGET_MIN_DIST = 0.02;
+const TARGET_MIN_INTERVAL = 1 / TARGET_UPDATE_HZ;
+const TARGET_HEARTBEAT_INTERVAL = 0.4;
 
 interface SimulationActorsProps {
   params: LaunchParams;
@@ -162,7 +164,10 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       const prev = lastTargetRef.current;
       const dt = clock.elapsedTime - lastTargetSentAt.current;
       const dist = Math.hypot(gzTarget.x - prev.x, gzTarget.y - prev.y);
-      if (dt > TARGET_MIN_INTERVAL || dist > TARGET_MIN_DIST || Number.isNaN(prev.x)) {
+      const firstTarget = Number.isNaN(prev.x);
+      const targetMoved = dist > TARGET_MIN_DIST && dt >= TARGET_MIN_INTERVAL;
+      const heartbeatDue = dt >= TARGET_HEARTBEAT_INTERVAL;
+      if (firstTarget || targetMoved || heartbeatDue) {
         lastTargetRef.current = { x: gzTarget.x, y: gzTarget.y, t: remainingTime };
         lastTargetSentAt.current = clock.elapsedTime;
         publishTargetPose(gzTarget, remainingTime);
