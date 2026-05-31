@@ -8,6 +8,7 @@ import threading
 import time
 from collections import deque
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 import cv2
@@ -61,6 +62,96 @@ APP_ROOT = APP_ROOT or _default_app_root()
 
 _AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
 _UPLOAD_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+@dataclass(frozen=True)
+class _TargetGateResult:
+    target: TrackingTarget3D | None
+    phase: str
+    message: str
+    locked: bool
+    observations: int
+    missing_frames: int
+    reset_track: bool = False
+
+
+class _FirstLandingTargetGate:
+    def __init__(self, cfg: TrackingConfig) -> None:
+        self._min_observations = max(1, int(cfg.target_min_observations))
+        self._reset_missing_frames = max(1, int(cfg.target_reset_missing_frames))
+        self._target: TrackingTarget3D | None = None
+        self._observations = 0
+        self._missing_frames = 0
+        self._phase = "waiting"
+        self._message = "waiting for ball"
+
+    def update(
+        self,
+        observation: BallObservation3D | None,
+        candidate: TrackingTarget3D | None,
+    ) -> _TargetGateResult:
+        if observation is not None:
+            self._missing_frames = 0
+            if self._target is None:
+                self._observations += 1
+                if self._observations >= self._min_observations and candidate is not None:
+                    self._target = candidate
+                    self._phase = "locked"
+                    self._message = "first landing target locked; waiting for ball to leave frame"
+                else:
+                    self._phase = "tracking"
+                    self._message = f"tracking first flight ({self._observations}/{self._min_observations})"
+            else:
+                self._phase = "locked"
+                self._message = "first landing target locked; waiting for ball to leave frame"
+            return self._result()
+
+        if self._target is None and self._observations == 0:
+            self._phase = "waiting"
+            self._message = "waiting for ball"
+            self._missing_frames = 0
+            return self._result()
+
+        self._missing_frames += 1
+        if self._missing_frames >= self._reset_missing_frames:
+            self.reset()
+            return _TargetGateResult(
+                target=None,
+                phase=self._phase,
+                message="ball cleared; waiting for next ball",
+                locked=False,
+                observations=self._observations,
+                missing_frames=self._missing_frames,
+                reset_track=True,
+            )
+
+        if self._target is None:
+            self._phase = "tracking"
+            self._message = (
+                f"ball temporarily lost; reset in "
+                f"{self._reset_missing_frames - self._missing_frames} frames"
+            )
+        else:
+            self._phase = "locked"
+            self._message = "first landing target locked; waiting for ball to leave frame"
+        return self._result()
+
+    def reset(self) -> None:
+        self._target = None
+        self._observations = 0
+        self._missing_frames = 0
+        self._phase = "waiting"
+        self._message = "waiting for ball"
+
+    def _result(self) -> _TargetGateResult:
+        return _TargetGateResult(
+            target=self._target,
+            phase=self._phase,
+            message=self._message,
+            locked=self._target is not None,
+            observations=self._observations,
+            missing_frames=self._missing_frames,
+        )
 
 
 class LiveTrackingManager:
@@ -159,6 +250,7 @@ class LiveTrackingManager:
                 measurement_noise=cfg.measurement_noise,
                 default_dt=1.0 / max(cfg.max_fps, 1e-6),
             )
+            target_gate = _FirstLandingTargetGate(cfg)
 
             frame_id = 0
             fps_ema = 0.0
@@ -210,7 +302,16 @@ class LiveTrackingManager:
                 observation = _build_observation(calibration, match) if match is not None else None
                 state = estimator.update(observation, timestamp, frame_id)
                 prediction = _predict_camera_frame(state, cfg)
-                target = _target_from_state(state, cfg)
+                target_gate_result = target_gate.update(observation, _target_from_state(state, cfg))
+                if target_gate_result.reset_track:
+                    estimator = KalmanStateEstimator3D(
+                        process_noise=cfg.process_noise,
+                        measurement_noise=cfg.measurement_noise,
+                        default_dt=1.0 / max(cfg.max_fps, 1e-6),
+                    )
+                    trail.clear()
+                    state = None
+                    prediction = None
                 if state is not None:
                     trail.append(_vec3((state.x, state.y, state.z)))
 
@@ -230,7 +331,7 @@ class LiveTrackingManager:
                     TrackingStatusResponse(
                         active=True,
                         healthy=True,
-                        message="tracking running",
+                        message=target_gate_result.message,
                         source=source,
                         upload_id=upload_id,
                         coordinate_frame="rectified_left_camera",
@@ -249,7 +350,12 @@ class LiveTrackingManager:
                         observation=_observation_model(observation, match) if observation is not None and match else None,
                         state=_state_model(state),
                         prediction=prediction,
-                        target=target,
+                        target=target_gate_result.target,
+                        target_phase=target_gate_result.phase,
+                        target_locked=target_gate_result.locked,
+                        target_message=target_gate_result.message,
+                        target_observations=target_gate_result.observations,
+                        target_missing_frames=target_gate_result.missing_frames,
                         trail_m=list(trail),
                     )
                 )

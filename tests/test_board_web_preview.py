@@ -6,7 +6,12 @@ import pytest
 
 from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
 from boardweb.config import CharucoConfig, TrackingConfig
-from boardweb.live_tracking import _predict_camera_frame, _target_from_state, build_tracking_capture_pipeline
+from boardweb.live_tracking import (
+    _FirstLandingTargetGate,
+    _predict_camera_frame,
+    _target_from_state,
+    build_tracking_capture_pipeline,
+)
 from boardweb.models import Mode
 from boardweb.pipeline import (
     CalibrationFrameAnalyzer,
@@ -17,7 +22,7 @@ from boardweb.pipeline import (
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
-from tennisbotcv.stereo_types import BallState3D
+from tennisbotcv.stereo_types import BallObservation3D, BallState3D
 
 
 def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:
@@ -178,6 +183,66 @@ def test_tracking_target_maps_landing_to_gazebo_axes() -> None:
     assert target.gazebo_position_m.x == pytest.approx(2.0 + 0.4 * target.time_to_target_sec, abs=1e-4)
     assert target.gazebo_position_m.y == pytest.approx(0.5 + 0.2 * target.time_to_target_sec, abs=1e-4)
     assert target.topic == "/omni3_api/target"
+
+
+def test_first_landing_gate_locks_one_target_until_ball_clears() -> None:
+    cfg = TrackingConfig(target_min_observations=2, target_reset_missing_frames=2)
+    gate = _FirstLandingTargetGate(cfg)
+    observation = BallObservation3D(
+        frame_id=1,
+        timestamp=1.0,
+        x=0.0,
+        y=-1.0,
+        z=2.0,
+        confidence=0.9,
+        source="test",
+        reprojection_error_px=0.0,
+    )
+    first_candidate = _target_from_state(_ball_state(frame_id=1, x=0.0), cfg)
+    second_candidate = _target_from_state(_ball_state(frame_id=2, x=1.0), cfg)
+    later_candidate = _target_from_state(_ball_state(frame_id=3, x=2.0), cfg)
+
+    first = gate.update(observation, first_candidate)
+    assert first.target is None
+    assert first.phase == "tracking"
+
+    second = gate.update(observation, second_candidate)
+    assert second.target is second_candidate
+    assert second.locked
+    assert second.phase == "locked"
+
+    later = gate.update(observation, later_candidate)
+    assert later.target is second_candidate
+    assert later.target is not later_candidate
+
+    missing_once = gate.update(None, later_candidate)
+    assert missing_once.target is second_candidate
+    assert not missing_once.reset_track
+
+    cleared = gate.update(None, later_candidate)
+    assert cleared.target is None
+    assert cleared.reset_track
+    assert cleared.phase == "waiting"
+
+
+def _ball_state(frame_id: int, x: float) -> BallState3D:
+    return BallState3D(
+        frame_id=frame_id,
+        timestamp=float(frame_id),
+        x=x,
+        y=-1.0,
+        z=2.0,
+        vx=0.2,
+        vy=0.0,
+        vz=0.4,
+        confidence=0.9,
+        source="test",
+        last_observation_age_ms=0.0,
+        tracking_status="tracked",
+        is_predicted_only=False,
+        position_covariance=0.0,
+        velocity_covariance=0.0,
+    )
 
 
 def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:

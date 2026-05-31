@@ -16,6 +16,13 @@ def _env_float(name: str, default: float) -> float:
     return float(raw)
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    return int(raw)
+
+
 def _env_str(name: str, default: str) -> str:
     return os.environ.get(name, default)
 
@@ -100,6 +107,8 @@ class TrackingConfig:
     target_landing_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_LANDING_AXIS", "y"))
     target_landing_value_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_LANDING_VALUE_M", 0.0))
     target_max_time_sec: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_MAX_TIME_SEC", 4.0))
+    target_min_observations: int = field(default_factory=lambda: _env_int("TENNISBOT_TARGET_MIN_OBSERVATIONS", 3))
+    target_reset_missing_frames: int = field(default_factory=lambda: _env_int("TENNISBOT_TARGET_RESET_MISSING_FRAMES", 8))
     target_gazebo_x_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_X_AXIS", "z"))
     target_gazebo_y_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_Y_AXIS", "x"))
     target_gazebo_x_scale: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_X_SCALE", 1.0))

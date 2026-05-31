@@ -50,6 +50,11 @@ export interface BoardTrackingStatus {
     future_points_m: BoardVector[];
   } | null;
   target: BoardTrackingTarget | null;
+  target_phase: string;
+  target_locked: boolean;
+  target_message: string;
+  target_observations: number;
+  target_missing_frames: number;
   trail_m: BoardVector[];
 }
 

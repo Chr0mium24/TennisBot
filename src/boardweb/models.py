@@ -162,4 +162,9 @@ class TrackingStatusResponse(BaseModel):
     state: TrackingState3D | None = None
     prediction: TrackingPrediction3D | None = None
     target: TrackingTarget3D | None = None
+    target_phase: str = "waiting"
+    target_locked: bool = False
+    target_message: str = "waiting for ball"
+    target_observations: int = 0
+    target_missing_frames: int = 0
     trail_m: list[Vector3] = Field(default_factory=list)
