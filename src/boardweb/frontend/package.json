@@ -3,9 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:dashboard": "bun build src/dashboard.ts --outfile ../static/dashboard.js --target browser",
     "build:live": "bun build src/live.ts --outfile ../static/live.js --target browser",
     "build:tennisweb": "cd tennisweb && bun install --frozen-lockfile && bun run build",
-    "build": "bun run build:live && bun run build:tennisweb"
+    "build": "bun run build:dashboard && bun run build:live && bun run build:tennisweb"
   },
   "devDependencies": {}
 }

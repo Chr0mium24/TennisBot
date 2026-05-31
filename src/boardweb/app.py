@@ -82,6 +82,14 @@ async def index() -> HTMLResponse:
     return HTMLResponse(content="<h1>TennisBot Board Control</h1><p>No index.html found</p>")
 
 
+@app.get("/record", response_class=HTMLResponse)
+async def record() -> HTMLResponse:
+    record_path = STATIC_DIR / "record.html"
+    if record_path.exists():
+        return HTMLResponse(content=record_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>TennisBot Record</h1><p>No record.html found</p>")
+
+
 @app.get("/calibration", response_class=HTMLResponse)
 async def calibration() -> HTMLResponse:
     calibration_path = STATIC_DIR / "calibration.html"

@@ -4,6 +4,7 @@ from io import BytesIO
 import cv2
 import pytest
 
+from boardweb.app import app as board_app
 from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
 from boardweb.config import CharucoConfig, TrackingConfig
 from boardweb.live_tracking import (
@@ -23,6 +24,19 @@ from boardweb.pipeline import (
     _iter_mjpeg_parts,
 )
 from tennisbotcv.stereo_types import BallObservation3D, BallState3D
+
+
+def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
+    route_paths = {getattr(route, "path", None) for route in board_app.routes}
+    root_html = Path("src/boardweb/static/index.html").read_text(encoding="utf-8")
+    record_html = Path("src/boardweb/static/record.html").read_text(encoding="utf-8")
+
+    assert "/" in route_paths
+    assert "/record" in route_paths
+    assert "板端总览" in root_html
+    assert 'href="/record"' in root_html
+    assert "录制模式" in record_html
+    assert 'class="active" href="/record"' in record_html
 
 
 def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:
