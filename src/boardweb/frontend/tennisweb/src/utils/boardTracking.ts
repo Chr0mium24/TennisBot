@@ -20,7 +20,7 @@ export interface BoardTrackingStatus {
   active: boolean;
   healthy: boolean;
   message: string;
-  source: 'camera' | 'upload' | 'simulation' | null;
+  source: TrackingSourceMode | null;
   upload_id: string | null;
   frame_id: number | null;
   timestamp: number | null;
@@ -65,7 +65,7 @@ export async function fetchBoardTrackingStatus(): Promise<BoardTrackingStatus> {
   return response.json() as Promise<BoardTrackingStatus>;
 }
 
-export async function startBoardTracking(source: Exclude<TrackingSourceMode, 'simulation'>, uploadId?: string): Promise<void> {
+export async function startBoardTracking(source: TrackingSourceMode, uploadId?: string): Promise<void> {
   const response = await fetch('/api/tracking/start', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -111,7 +111,7 @@ export function statusToTelemetry(status: BoardTrackingStatus | null, mode: Trac
     landed: !status.active,
     caughtCount: 0,
     catchAttempt: {
-      status: status.target ? 'tracking' : 'missed',
+      status: status.active ? 'tracking' : 'idle',
       arrivedAt: null,
       ballEventAt: null,
       leadTime: status.target?.time_to_target_sec ?? null,

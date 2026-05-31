@@ -17,7 +17,6 @@ class Mode(str, Enum):
 class TrackingSource(str, Enum):
     CAMERA = "camera"
     UPLOAD = "upload"
-    SIMULATION = "simulation"
 
 
 class CameraStatus(BaseModel):

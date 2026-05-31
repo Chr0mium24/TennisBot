@@ -77,8 +77,6 @@ class LiveTrackingManager:
 
     def start(self, source: TrackingSource | str = TrackingSource.CAMERA, upload_id: str | None = None) -> str:
         source = TrackingSource(source)
-        if source == TrackingSource.SIMULATION:
-            raise ValueError("Simulation mode runs in the TennisWeb frontend")
         if source == TrackingSource.UPLOAD and not upload_id:
             raise ValueError("upload_id is required for uploaded video tracking")
         with self._lock:

@@ -69,6 +69,7 @@ function formatTime(time: number | undefined): string {
 
 function formatCatchStatus(catchAttempt: CatchAttempt | null): string {
   if (!catchAttempt) return '--';
+  if (catchAttempt.status === 'idle') return '等待';
   if (catchAttempt.status === 'caught') return '接到';
   if (catchAttempt.status === 'missed') return '未接到';
   return catchAttempt.arrivedAt === null ? '接球中' : '已到位';
@@ -76,6 +77,7 @@ function formatCatchStatus(catchAttempt: CatchAttempt | null): string {
 
 function getCatchStatusClass(catchAttempt: CatchAttempt | null): string {
   if (!catchAttempt) return 'text-stone-900';
+  if (catchAttempt.status === 'idle') return 'text-stone-900';
   if (catchAttempt.status === 'caught') return 'text-emerald-700';
   if (catchAttempt.status === 'missed') return 'text-rose-700';
   return catchAttempt.arrivedAt === null ? 'text-stone-900' : 'text-sky-700';
@@ -91,9 +93,9 @@ function formatLeadTime(catchAttempt: CatchAttempt | null): string {
 
 function getStatus(telemetry: TelemetryData | null): string {
   if (!telemetry) return '等待观测';
+  if (telemetry.phase === 'idle') return '等待观测';
   if (telemetry.catchAttempt.status === 'caught') return '本次已接到';
   if (telemetry.catchAttempt.status === 'missed') return '本次未接到';
-  if (telemetry.phase === 'return') return '已接球，弹回中';
-  if (telemetry.landed) return telemetry.autoMode ? '等待下一次随机发球' : '已到达落点';
-  return telemetry.autoMode ? '自动接球中' : '提前移动中';
+  if (telemetry.landed) return '已到达落点';
+  return '提前移动中';
 }

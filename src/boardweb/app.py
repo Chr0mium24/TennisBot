@@ -26,7 +26,6 @@ try:
         RecordingsResponse,
         RecordingInfo,
         StatusResponse,
-        TrackingSource,
         TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
@@ -45,7 +44,6 @@ except ModuleNotFoundError:
         RecordingsResponse,
         RecordingInfo,
         StatusResponse,
-        TrackingSource,
         TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
@@ -123,8 +121,6 @@ async def get_status() -> StatusResponse:
 async def tracking_start(req: TrackingStartRequest | None = None) -> CommandResponse:
     try:
         req = req or TrackingStartRequest()
-        if req.source == TrackingSource.SIMULATION:
-            return CommandResponse(ok=False, message="Simulation mode runs in the TennisWeb frontend")
         manager.start_tracking()
         message = tracker.start(source=req.source, upload_id=req.upload_id)
         return CommandResponse(ok=True, message=message)

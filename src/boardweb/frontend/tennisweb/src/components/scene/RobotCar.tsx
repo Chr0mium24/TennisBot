@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { CAMERA_MOUNTS } from '../../constants/simulation.js';
+import { ROBOT_CAMERA_MOUNTS } from '../../constants/cameraRig.js';
 
 const SCALE = 8.0;
 const URDF_TO_THREE_ROTATION: [number, number, number] = [-Math.PI / 2, 0, -Math.PI / 2];
@@ -125,7 +125,7 @@ export const RobotCar = forwardRef<THREE.Group>(function RobotCar(_, ref) {
         </group>
       </group>
 
-      {CAMERA_MOUNTS.map((mount) => (
+      {ROBOT_CAMERA_MOUNTS.map((mount) => (
         <group key={mount.id} position={mount.position}>
           <mesh castShadow position={[0, -mount.position[1] / 2 + 0.48, 0]}>
             <cylinderGeometry args={[0.025, 0.025, mount.position[1] - 0.42, 12]} />
