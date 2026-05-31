@@ -1,4 +1,4 @@
-import type { GazeboPose, ThreePose } from '../types.js';
+import type { GazeboPose, ThreePose, Vector3 } from './types.js';
 
 const ROBOT_RENDER_Y = 0.0;
 
@@ -30,4 +30,12 @@ export function gazeboToThree(pose: GazeboPose): ThreePose {
  */
 export function threeToGazebo({ x, z }: { x: number; z: number }): { x: number; y: number } {
   return { x: z, y: x };
+}
+
+export function cameraToThree(point: Vector3): Vector3 {
+  return { x: point.x, y: Math.max(0.05, -point.y), z: point.z };
+}
+
+export function gazeboTargetToThree(point: Vector3): Vector3 {
+  return { x: point.y, y: 0.08, z: point.x };
 }

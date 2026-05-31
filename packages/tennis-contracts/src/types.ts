@@ -1,8 +1,10 @@
-export interface PlainVector {
+export interface Vector3 {
   x: number;
   y: number;
   z: number;
 }
+
+export type PlainVector = Vector3;
 
 export type CatchAttemptStatus = 'idle' | 'tracking' | 'caught' | 'missed';
 
@@ -14,18 +16,41 @@ export interface CatchAttempt {
   distance: number | null;
 }
 
-export interface GazeboPose {
+export interface RobotPose {
   x: number;
   y: number;
   z: number;
   yaw: number;
 }
 
-export interface ThreePose {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
+export type GazeboPose = RobotPose;
+export type ThreePose = RobotPose;
+
+export type TennisWorldSource = 'real-camera' | 'uploaded-video' | 'simulation';
+
+export interface TennisWorldState {
+  source: TennisWorldSource;
+  ball: {
+    position: Vector3 | null;
+    observation: Vector3 | null;
+    velocity: Vector3 | null;
+    trail: Vector3[];
+    prediction: Vector3[];
+  };
+  target: {
+    position: Vector3 | null;
+    timeToTargetSec: number | null;
+    locked: boolean;
+  };
+  robot: {
+    pose: RobotPose | null;
+  };
+  status: {
+    active: boolean;
+    healthy: boolean;
+    message: string;
+    phase: string;
+  };
 }
 
 export interface TelemetryData {

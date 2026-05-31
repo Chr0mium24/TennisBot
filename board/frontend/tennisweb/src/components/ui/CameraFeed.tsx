@@ -1,6 +1,6 @@
 import { forwardRef } from 'react';
 import { Radio } from 'lucide-react';
-import type { PlainVector } from '../../types';
+import type { PlainVector } from '@tennisbot/tennis-contracts';
 
 interface FeedPose {
   position: PlainVector | null;

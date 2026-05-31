@@ -7,8 +7,8 @@ import {
   NET_POST_HEIGHT,
   SERVICE_LINE_Z,
   SINGLES_HALF_WIDTH,
-} from '../../constants/court.js';
-import { CourtLine } from './CourtLine.jsx';
+} from './court.js';
+import { CourtLine } from './CourtLine.js';
 
 export function TennisCourt() {
   return (

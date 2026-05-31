@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Activity, Camera, Play, Square, Upload } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
-import type { TelemetryData, TrackingSourceMode } from '../../types';
+import type { TelemetryData, TrackingSourceMode } from '@tennisbot/tennis-contracts';
 import type { ChangeEvent } from 'react';
 
 interface ControlPanelProps {

@@ -1,5 +1,6 @@
 .codex
 .DS_Store
+node_modules/
 .pytest_cache/
 .venv*/
 __pycache__/
@@ -55,3 +56,4 @@ TennisWeb/
 kernel_work/
 scripts/hardware/test_camera_ffmpeg.py
 scripts/hardware/test_camera_views.py
+node_modules

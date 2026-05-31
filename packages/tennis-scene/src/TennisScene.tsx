@@ -1,14 +1,14 @@
 import { Canvas } from '@react-three/fiber';
 import { OrbitControls, PerspectiveCamera } from '@react-three/drei';
-import { TennisCourt } from './TennisCourt.jsx';
-import { ExternalTrackingActors } from './ExternalTrackingActors.jsx';
-import type { BoardTrackingStatus } from '../../utils/boardTracking.js';
+import { TennisCourt } from './TennisCourt.js';
+import { TrackingActors } from './TrackingActors.js';
+import type { TennisWorldState } from '@tennisbot/tennis-contracts';
 
 interface TennisSceneProps {
-  trackingStatus: BoardTrackingStatus | null;
+  state: TennisWorldState | null;
 }
 
-export function TennisScene({ trackingStatus }: TennisSceneProps) {
+export function TennisScene({ state }: TennisSceneProps) {
   return (
     <Canvas
       shadows
@@ -34,7 +34,7 @@ export function TennisScene({ trackingStatus }: TennisSceneProps) {
       <ambientLight intensity={0.72} />
       <directionalLight position={[7, 12, 5]} intensity={1.85} castShadow shadow-mapSize={[2048, 2048]} />
       <TennisCourt />
-      <ExternalTrackingActors status={trackingStatus} />
+      <TrackingActors state={state} />
       <OrbitControls
         makeDefault
         enableDamping

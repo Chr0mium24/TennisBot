@@ -1,7 +1,7 @@
 import { forwardRef, useEffect, useMemo } from 'react';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
-import { ROBOT_CAMERA_MOUNTS } from '../../constants/cameraRig.js';
+import { ROBOT_CAMERA_MOUNTS } from './cameraRig.js';
 
 const SCALE = 8.0;
 const URDF_TO_THREE_ROTATION: [number, number, number] = [-Math.PI / 2, 0, -Math.PI / 2];
@@ -28,9 +28,10 @@ const ROLLER_DEFS: RimDef[] = [
   { position: [0.00958129689, -0.00958129689, -0.0055], rotation: [-Math.PI / 2, 0, -Math.PI / 4] },
 ];
 
-const MODEL_SRC = '/models/base.glb';
-const RIM_SRC = '/models/rim.glb';
-const ROLLER_SRC = '/models/roller.glb';
+const ASSET_BASE = (import.meta as ImportMeta & { env?: { BASE_URL?: string } }).env?.BASE_URL ?? '/';
+const MODEL_SRC = `${ASSET_BASE}models/base.glb`;
+const RIM_SRC = `${ASSET_BASE}models/rim.glb`;
+const ROLLER_SRC = `${ASSET_BASE}models/roller.glb`;
 
 const BASE_MATERIAL = new THREE.MeshStandardMaterial({
   color: '#f4b63f',

@@ -1,5 +1,5 @@
 import { Crosshair, MapPin } from 'lucide-react';
-import type { CatchAttempt, TelemetryData, PlainVector } from '../../types';
+import type { CatchAttempt, PlainVector, TelemetryData } from '@tennisbot/tennis-contracts';
 
 interface TelemetryReadoutProps {
   telemetry: TelemetryData | null;

@@ -1,10 +1,13 @@
-import type { TelemetryData, TrackingSourceMode, PlainVector } from '../types.js';
+import type {
+  PlainVector,
+  RobotPose,
+  TelemetryData,
+  TennisWorldState,
+  TrackingSourceMode,
+  Vector3,
+} from '@tennisbot/tennis-contracts';
 
-export interface BoardVector {
-  x: number;
-  y: number;
-  z: number;
-}
+export type BoardVector = Vector3;
 
 export interface BoardTrackingTarget {
   frame_id: number;
@@ -155,6 +158,38 @@ export function statusToTelemetry(status: BoardTrackingStatus | null, mode: Trac
         pose: { position: null, forward: null, up: null },
       },
     ],
+  };
+}
+
+export function statusToWorldState(
+  status: BoardTrackingStatus | null,
+  mode: TrackingSourceMode,
+  robotPose: RobotPose | null,
+): TennisWorldState | null {
+  if (!status) return null;
+  return {
+    source: mode === 'upload' ? 'uploaded-video' : 'real-camera',
+    ball: {
+      position: status.state?.position_m ?? null,
+      observation: status.observation?.position_m ?? null,
+      velocity: status.state?.velocity_mps ?? null,
+      trail: status.trail_m,
+      prediction: status.prediction?.future_points_m ?? [],
+    },
+    target: {
+      position: status.target?.gazebo_position_m ?? null,
+      timeToTargetSec: status.target?.time_to_target_sec ?? null,
+      locked: status.target_locked,
+    },
+    robot: {
+      pose: robotPose,
+    },
+    status: {
+      active: status.active,
+      healthy: status.healthy,
+      message: status.message,
+      phase: status.target_phase,
+    },
   };
 }
 

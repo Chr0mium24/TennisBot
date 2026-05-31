@@ -1,0 +1,16 @@
+{
+  "name": "tennisbotcv-workspace",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "board/frontend/tennisweb",
+    "packages/tennis-contracts",
+    "packages/tennis-ros",
+    "packages/tennis-scene"
+  ],
+  "scripts": {
+    "test:contracts": "bun test packages/tennis-contracts/src/coordinates.test.ts",
+    "typecheck:board-tennisweb": "cd board/frontend/tennisweb && bun run typecheck",
+    "build:board-frontend": "cd board/frontend && bun run build"
+  }
+}

@@ -1,28 +1,31 @@
 import { useEffect, useRef, useState } from 'react';
 import { Crosshair, Radio } from 'lucide-react';
-import { TennisScene } from './components/scene/TennisScene.jsx';
+import { TennisScene } from '@tennisbot/tennis-scene';
+import { publishTargetPose, subscribeRobotPose } from '@tennisbot/tennis-ros';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
-import { publishTargetPose } from './utils/rosBridge.js';
 import {
   fetchBoardTrackingStatus,
   frameImageUrl,
   startBoardTracking,
   statusToTelemetry,
+  statusToWorldState,
   stopBoardTracking,
   uploadTrackingVideos,
   type BoardTrackingStatus,
 } from './utils/boardTracking.js';
-import type { TrackingSourceMode } from './types';
+import type { RobotPose, TrackingSourceMode } from '@tennisbot/tennis-contracts';
 
 function App() {
   const [sourceMode, setSourceMode] = useState<TrackingSourceMode>('camera');
   const [boardStatus, setBoardStatus] = useState<BoardTrackingStatus | null>(null);
   const [boardMessage, setBoardMessage] = useState('等待启动板端跟踪');
   const [boardBusy, setBoardBusy] = useState(false);
+  const [robotPose, setRobotPose] = useState<RobotPose | null>(null);
   const lastPublishedTargetRef = useRef('');
 
   const telemetry = statusToTelemetry(boardStatus, sourceMode);
+  const worldState = statusToWorldState(boardStatus, sourceMode, robotPose);
   const feeds = telemetry?.feeds ?? [];
   const wideFeed = feeds.find((feed) => feed.id === 'wide');
   const teleFeed = feeds.find((feed) => feed.id === 'tele');
@@ -51,6 +54,11 @@ function App() {
       cancelled = true;
       if (timer) window.clearInterval(timer);
     };
+  }, []);
+
+  useEffect(() => {
+    const sub = subscribeRobotPose(setRobotPose);
+    return () => sub.unsubscribe();
   }, []);
 
   const publishBoardTarget = (status: BoardTrackingStatus) => {
@@ -124,7 +132,7 @@ function App() {
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
       <div className="grid min-h-screen max-w-[100vw] min-w-0 grid-cols-1 overflow-x-hidden lg:grid-cols-[minmax(0,1fr)_420px]">
         <section className="relative h-[58vh] min-w-0 overflow-hidden border-b border-stone-300 bg-[#dbe7d1] lg:h-screen lg:border-b-0 lg:border-r">
-          <TennisScene trackingStatus={boardStatus} />
+          <TennisScene state={worldState} />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Crosshair size={17} />

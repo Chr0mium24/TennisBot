@@ -1,42 +1,43 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { extend } from '@react-three/fiber';
 import * as THREE from 'three';
-import { RobotCar } from './RobotCar.jsx';
-import { gazeboToThree } from '../../utils/coordinates.js';
-import { subscribeRobotPose } from '../../utils/rosBridge.js';
-import type { GazeboPose } from '../../types.js';
-import type { BoardTrackingStatus, BoardVector } from '../../utils/boardTracking.js';
+import {
+  cameraToThree,
+  gazeboTargetToThree,
+  gazeboToThree,
+  type TennisWorldState,
+  type Vector3,
+} from '@tennisbot/tennis-contracts';
+import { RobotCar } from './RobotCar.js';
 
-interface ExternalTrackingActorsProps {
-  status: BoardTrackingStatus | null;
+interface TrackingActorsProps {
+  state: TennisWorldState | null;
 }
 
 extend({ Line: THREE.Line });
 
 const Line = 'line' as any;
 
-export function ExternalTrackingActors({ status }: ExternalTrackingActorsProps) {
+export function TrackingActors({ state }: TrackingActorsProps) {
   const robotRef = useRef<THREE.Group>(null);
   const trailRef = useRef<THREE.Line>(null);
   const futureRef = useRef<THREE.Line>(null);
 
-  useEffect(() => {
-    const sub = subscribeRobotPose((pose: GazeboPose) => {
-      const threePose = gazeboToThree(pose);
-      if (!robotRef.current) return;
-      robotRef.current.position.set(threePose.x, threePose.y, threePose.z);
-      robotRef.current.rotation.set(0, threePose.yaw, 0);
-    });
-    return () => sub.unsubscribe();
-  }, []);
+  const robotPose = state?.robot.pose ? gazeboToThree(state.robot.pose) : null;
 
-  const current = status?.state?.position_m ? cameraToThree(status.state.position_m) : null;
-  const observed = status?.observation?.position_m ? cameraToThree(status.observation.position_m) : null;
-  const target = status?.target?.gazebo_position_m ? gazeboTargetToThree(status.target.gazebo_position_m) : null;
-  const trail = useMemo(() => (status?.trail_m ?? []).map(cameraToThree), [status?.trail_m]);
+  useEffect(() => {
+    if (!robotRef.current || !robotPose) return;
+    robotRef.current.position.set(robotPose.x, robotPose.y, robotPose.z);
+    robotRef.current.rotation.set(0, robotPose.yaw, 0);
+  }, [robotPose]);
+
+  const current = state?.ball.position ? toThreeVector(cameraToThree(state.ball.position)) : null;
+  const observed = state?.ball.observation ? toThreeVector(cameraToThree(state.ball.observation)) : null;
+  const target = state?.target.position ? toThreeVector(gazeboTargetToThree(state.target.position)) : null;
+  const trail = useMemo(() => (state?.ball.trail ?? []).map((point) => toThreeVector(cameraToThree(point))), [state]);
   const future = useMemo(
-    () => (status?.prediction?.future_points_m ?? []).map(cameraToThree),
-    [status?.prediction?.future_points_m],
+    () => (state?.ball.prediction ?? []).map((point) => toThreeVector(cameraToThree(point))),
+    [state],
   );
 
   useEffect(() => {
@@ -80,12 +81,8 @@ export function ExternalTrackingActors({ status }: ExternalTrackingActorsProps) 
   );
 }
 
-function cameraToThree(point: BoardVector): THREE.Vector3 {
-  return new THREE.Vector3(point.x, Math.max(0.05, -point.y), point.z);
-}
-
-function gazeboTargetToThree(point: BoardVector): THREE.Vector3 {
-  return new THREE.Vector3(point.y, 0.08, point.x);
+function toThreeVector(point: Vector3): THREE.Vector3 {
+  return new THREE.Vector3(point.x, point.y, point.z);
 }
 
 function setLinePoints(line: THREE.Line | null, points: THREE.Vector3[]): void {
