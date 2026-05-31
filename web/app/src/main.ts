@@ -1,6 +1,7 @@
 import './styles.css';
 import { routes } from './routes';
 import type { WorkbenchRoute } from './routes/types';
+import { renderTrajectoryPanel, stopTrajectoryPolling, wireTrajectoryPanel } from './trajectory';
 
 type ServiceState = 'stopped' | 'starting' | 'running' | 'external' | 'exited' | 'error';
 
@@ -59,6 +60,7 @@ function currentRoute(): WorkbenchRoute {
 }
 
 function navigate(route: WorkbenchRoute): void {
+  if (route.id !== 'trajectory-viewer') stopTrajectoryPolling();
   activeRoute = route;
   selectedServiceId = route.serviceIds[0] ?? '';
   logs = null;
@@ -113,7 +115,7 @@ function render(): void {
             <span class="eyebrow">${escapeHtml(activeRoute.owner)}</span>
             <h2>${escapeHtml(activeRoute.title)}</h2>
           </div>
-          <span class="status ${routeStateClass(routeRuntime)}">${routeStateText(routeRuntime, activeRoute)}</span>
+          <span class="status ${routeStateClass(routeRuntime, activeRoute)}">${routeStateText(routeRuntime, activeRoute)}</span>
         </header>
 
         <section class="route-grid">
@@ -136,7 +138,7 @@ function render(): void {
           </div>
         </section>
 
-        ${activeServices.length ? `
+        ${activeRoute.id === 'trajectory-viewer' ? renderTrajectoryPanel() : activeServices.length ? `
           <section class="services-panel">
             ${activeServices.map((service) => servicePanel(service)).join('')}
           </section>
@@ -167,7 +169,7 @@ function navButton(route: WorkbenchRoute): string {
     <button class="${route.id === activeRoute.id ? 'active' : ''}" data-route="${route.id}">
       <span>${escapeHtml(route.badge)}</span>
       ${escapeHtml(route.title)}
-      <i class="${routeStateClass(routeRuntime)}">${routeStateShort(routeRuntime, route)}</i>
+      <i class="${routeStateClass(routeRuntime, route)}">${routeStateShort(routeRuntime, route)}</i>
     </button>
   `;
 }
@@ -179,7 +181,7 @@ function routeCard(route: WorkbenchRoute): string {
       <span>${escapeHtml(route.badge)}</span>
       <strong>${escapeHtml(route.title)}</strong>
       <small>${escapeHtml(route.summary)}</small>
-      <em class="${routeStateClass(routeRuntime)}">${routeStateText(routeRuntime, route)}</em>
+      <em class="${routeStateClass(routeRuntime, route)}">${routeStateText(routeRuntime, route)}</em>
     </button>
   `;
 }
@@ -248,6 +250,10 @@ function wireEvents(): void {
       void refreshLogs();
     });
   });
+
+  if (activeRoute.id === 'trajectory-viewer') {
+    wireTrajectoryPanel(appRoot, render);
+  }
 }
 
 async function runAction(url: string): Promise<void> {
@@ -291,8 +297,8 @@ function logText(): string {
   return logs.lines.join('\n') || '暂无日志';
 }
 
-function routeStateClass(routeRuntime: RouteRuntime | undefined): string {
-  if (!routeRuntime || routeRuntime.total === 0) return 'generated';
+function routeStateClass(routeRuntime: RouteRuntime | undefined, route: WorkbenchRoute): string {
+  if (!routeRuntime || routeRuntime.total === 0) return route.status;
   if (routeRuntime.states.includes('error')) return 'error';
   if (routeRuntime.running === routeRuntime.total) return 'ready';
   if (routeRuntime.running > 0) return 'partial';
@@ -345,6 +351,7 @@ function escapeHtml(value: string): string {
 }
 
 window.addEventListener('popstate', () => {
+  if (currentRoute().id !== 'trajectory-viewer') stopTrajectoryPolling();
   activeRoute = currentRoute();
   selectedServiceId = activeRoute.serviceIds[0] ?? '';
   render();

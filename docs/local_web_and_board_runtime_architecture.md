@@ -33,13 +33,13 @@ web/
   tennisweb/
 ```
 
-`web/app/` 是本机统一入口，使用 TypeScript/Bun/Vite，并带一个本机服务管理 API；`web/tennisweb/` 是可运行的仿真前端；其他本机工具仍以独立后端、生成报告或说明目录存在，并由工作台统一启动、监视和导航。
+`web/app/` 是本机统一入口，使用 TypeScript/Bun/Vite，并带一个本机服务管理 API；`web/tennisweb/` 是可运行的仿真前端；其他本机工具由工作台统一启动、监视和导航，轨迹报告已经从单独生成 HTML 迁到工作台内运行。
 
 本机工作台应包含：
 
 - YOLO 标注器：读取 `yolo/dataset/images`，写入 `yolo/dataset/labels` 和 `yolo/dataset/excluded_images.txt`。
 - Charuco 标定帧对复核：用于人工接受或拒绝左右标定帧对。
-- 轨迹/实验报告查看器：查看三角化、弹道拟合和评估结果。
+- 轨迹/实验报告查看器：从后端选择本机 `cam1`/`cam2` 视频，运行 YOLO、三角化、`g=9.81` 拟合、反弹点预测和双视频高亮回放。
 - 仿真 TennisWeb：连接 ROS2/Gazebo，保留浏览器侧自动/手动发球和仿真流程。
 
 本机工作台当前提供：
@@ -48,6 +48,7 @@ web/
 - `http://127.0.0.1:5175/`：工作台 API。
 - 仿真 TennisWeb 子服务：Web、Gazebo、ROSBridge，对应原 TUI 的三个监视面板。
 - YOLO 标注器和 Charuco 标定复核的启动、停止、重启、打开页面和日志查看。
+- 轨迹报告任务 API：列出本机视频、标定和模型，启动离线识别任务，返回进度、日志和 `runs/trajectory_reports/` 下的 JSON/CSV 报告。
 
 本机工作台不应该默认包含：
 
@@ -229,7 +230,7 @@ packages/
 2. 板端 `/` 管理中心已经补齐服务状态、菜单跳转、磁盘、温度、负载和网络地址。
 3. 已增加 `board/deploy/systemd/tennisbot-board.service`，用于板端 systemd 开机自启。
 4. 已增加板端后端服务管理 API，支持白名单状态查询、启停、重启和日志读取。
-5. 已增加 `web/app/` 本机统一工作台，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb 的入口，并能启动/停止/重启/监视本机服务。
+5. 已增加 `web/app/` 本机统一工作台，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb 的入口，并能启动/停止/重启/监视本机服务；轨迹报告页面已经能直接从本机双目视频生成 JSON/CSV 报告并回放。
 6. 真实和仿真共用的类型、坐标、ROS topic、rosbridge 封装和核心 3D 场景已经收敛到 `packages/`，后续新增协议继续优先放入共享包。
 
 ## 最终形态

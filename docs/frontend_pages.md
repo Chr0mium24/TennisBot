@@ -67,7 +67,8 @@ bun run dev:web
 | YOLO 标注器 | `web/yolo-annotator/index.html` | `uv run python yolo/scripts/serve_annotator.py` 后打开 `http://127.0.0.1:8765` | 读取 `yolo/dataset/images`，写入 `yolo/dataset/labels` 和 `excluded_images.txt` |
 | YOLO 标注器静态备用模式 | `web/yolo-annotator/index.html` | 直接用 Chrome/Edge 打开 HTML | 使用浏览器 File System Access API 手动选择 images/labels 目录 |
 | Charuco 帧对复核 | `scripts/calibration/review_charuco_pairs.py` 内置 HTML | `uv run python scripts/calibration/review_charuco_pairs.py --pairs-dir ...` 后打开脚本打印的 URL | 人工接受/拒绝左右标定帧对 |
-| 轨迹 HTML 报告 | `scripts/eval/generate_trajectory_html.py` 生成 | 运行脚本后打开输出的 `trajectory_3d_interactive.html` | 离线查看 YOLO 标签三角化和弹道拟合结果 |
+| 轨迹报告 | `web/app/src/trajectory.ts` + `scripts/eval/run_stereo_video_trajectory_report.py` | 打开 `http://127.0.0.1:5174/trajectory-viewer` | 从后端选择本机 cam1/cam2 视频，运行 YOLO、三角化、`g=9.81` 拟合和反弹点预测 |
+| 轨迹 HTML 报告旧入口 | `scripts/eval/generate_trajectory_html.py` 生成 | 运行脚本后打开输出的 `trajectory_3d_interactive.html` | 离线查看已经生成的 CSV 轨迹结果 |
 
 工作台默认端口：
 
@@ -94,7 +95,7 @@ bun run dev:web
 按“用户可见功能页面”计数：
 
 - 板端 Web：6 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`、`/services`。
-- 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
+- 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹报告。
 - 本机工作台：1 个仓库内 Bun/Vite 应用，路径是 `web/app/`。
 - 本机仿真 TennisWeb：1 个仓库内 Bun/Vite 应用，路径是 `web/tennisweb/`。
 

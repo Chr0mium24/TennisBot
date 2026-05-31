@@ -5,9 +5,9 @@ export const route: WorkbenchRoute = {
   path: '/trajectory-viewer',
   title: '轨迹报告',
   badge: '3D',
-  summary: '三角化、弹道拟合和生成的交互报告入口。',
-  owner: 'runs/',
-  command: 'uv run python scripts/eval/generate_trajectory_html.py --help',
+  summary: '从本机 cam1/cam2 视频运行 YOLO、三角化和固定重力反弹拟合。',
+  owner: 'web/app',
+  command: 'uv run python scripts/eval/run_stereo_video_trajectory_report.py --help',
   serviceIds: [],
-  status: 'generated',
+  status: 'ready',
 };

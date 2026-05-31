@@ -437,6 +437,207 @@ button:disabled {
   border-radius: 7px;
 }
 
+.trajectory-panel {
+  display: grid;
+  gap: 14px;
+}
+
+.trajectory-loading,
+.trajectory-empty,
+.trajectory-error,
+.trajectory-progress,
+.trajectory-report,
+.trajectory-controls {
+  background: #ffffff;
+  border: 1px solid #e4e8ee;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, .06);
+}
+
+.trajectory-loading,
+.trajectory-empty,
+.trajectory-error {
+  padding: 18px;
+  color: #667589;
+}
+
+.trajectory-empty {
+  display: grid;
+  gap: 6px;
+}
+
+.trajectory-empty strong {
+  color: #101827;
+}
+
+.trajectory-error {
+  border-color: #fecaca;
+  background: #fef2f2;
+  color: #b91c1c;
+  font-weight: 760;
+}
+
+.trajectory-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 12px;
+  padding: 14px;
+}
+
+.trajectory-controls label {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+
+.trajectory-controls label span {
+  color: #667589;
+  font-size: .74rem;
+  font-weight: 820;
+}
+
+.trajectory-controls select,
+.trajectory-controls input {
+  width: 100%;
+  min-height: 38px;
+  padding: 7px 9px;
+  border: 1px solid #d0dae6;
+  border-radius: 7px;
+  background: #ffffff;
+  color: #172033;
+  font: inherit;
+  font-size: .84rem;
+}
+
+.trajectory-run-actions {
+  display: flex;
+  align-items: end;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.trajectory-progress {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+}
+
+.trajectory-progress div,
+.trajectory-summary,
+.trajectory-frame-readout {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.trajectory-progress strong {
+  color: #101827;
+}
+
+.trajectory-progress span,
+.trajectory-frame-readout span,
+.trajectory-summary span {
+  min-height: 25px;
+  padding: 5px 8px;
+  background: #f7f9fc;
+  border: 1px solid #e4e8ee;
+  border-radius: 999px;
+  color: #475569;
+  font-size: .76rem;
+  font-weight: 800;
+}
+
+.trajectory-progress progress {
+  width: 100%;
+  height: 10px;
+  accent-color: #2563eb;
+}
+
+.trajectory-progress code,
+.trajectory-summary code {
+  overflow: hidden;
+  color: #667589;
+  font-size: .78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trajectory-report {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.trajectory-view-grid {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(220px, 1fr);
+  gap: 12px;
+}
+
+.trajectory-video-pane,
+.trajectory-plot {
+  position: relative;
+  min-height: 260px;
+  overflow: hidden;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 8px;
+}
+
+.trajectory-video-pane {
+  aspect-ratio: 16 / 9;
+}
+
+.trajectory-video-pane video,
+.trajectory-overlay,
+.trajectory-plot canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.trajectory-video-pane video {
+  object-fit: contain;
+  background: #020617;
+}
+
+.trajectory-overlay {
+  pointer-events: none;
+}
+
+.trajectory-video-pane span {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  min-height: 25px;
+  padding: 5px 8px;
+  background: rgba(2, 6, 23, .72);
+  border: 1px solid rgba(148, 163, 184, .45);
+  border-radius: 999px;
+  color: #f8fafc;
+  font-size: .74rem;
+  font-weight: 850;
+}
+
+.trajectory-plot {
+  grid-column: 1 / -1;
+  min-height: 360px;
+}
+
+.trajectory-scrubber {
+  display: grid;
+  grid-template-columns: auto auto minmax(160px, 1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.trajectory-scrubber input[type='range'] {
+  width: 100%;
+  accent-color: #2563eb;
+}
+
 @media (max-width: 860px) {
   .shell {
     grid-template-columns: 1fr;
@@ -468,5 +669,15 @@ button:disabled {
   .primary-link,
   .secondary-link {
     flex: 1;
+  }
+
+  .trajectory-view-grid,
+  .trajectory-scrubber {
+    grid-template-columns: 1fr;
+  }
+
+  .trajectory-plot {
+    grid-column: auto;
+    min-height: 300px;
   }
 }

@@ -249,6 +249,17 @@ uv run python scripts/pipeline/run_stereo_pipeline.py \
 
 ## YOLO Label 轨迹评估
 
+本机工作台可以直接从已有双目视频生成轨迹报告：
+
+```bash
+bun run dev:web
+```
+
+打开 `http://127.0.0.1:5174/trajectory-viewer`，选择本机 `cam1`/`cam2`
+视频、双目标定文件和两个相机的 YOLO 模型。后端会运行 YOLO 检测、双目
+三角化、`g=9.81` 固定重力拟合和反弹点预测，输出写入
+`runs/trajectory_reports/`。
+
 对于已经人工确认的 YOLO 标签，可以用左右相机的 label 中心做三角化，并拟合当前的弹道模型：
 
 ```bash
@@ -265,9 +276,11 @@ uv run python scripts/eval/stereo_yolo_labels_trajectory.py \
 
 ```bash
 uv run python scripts/eval/generate_trajectory_html.py \
-  --input runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main.csv \
-  --fit runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
-  --output runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
+  --trajectory-csv runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main.csv \
+  --fit-csv runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
+  --left-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam1.mp4 \
+  --right-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam2.mp4 \
+  --output-html runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
 ```
 
 ## 数据和提交约定

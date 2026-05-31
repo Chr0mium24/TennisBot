@@ -1,0 +1,784 @@
+type JobState = 'queued' | 'running' | 'complete' | 'error' | 'cancelled';
+
+interface FileOption {
+  path: string;
+  name: string;
+  stem: string;
+  bytes: number;
+  mtimeMs: number;
+}
+
+interface VideoOption extends FileOption {
+  camera: string;
+  session: string;
+  label: string;
+}
+
+interface VideoPair {
+  id: string;
+  session: string;
+  left: VideoOption;
+  right: VideoOption;
+}
+
+interface TrajectoryOptions {
+  videos: VideoOption[];
+  pairs: VideoPair[];
+  calibrations: FileOption[];
+  models: FileOption[];
+  defaults: {
+    pairId: string;
+    leftVideo: string;
+    rightVideo: string;
+    calibration: string;
+    leftModel: string;
+    rightModel: string;
+    confidence: number;
+    classId: number;
+    stride: number;
+  };
+}
+
+interface TrajectoryConfig {
+  pairId: string;
+  leftVideo: string;
+  rightVideo: string;
+  calibration: string;
+  leftModel: string;
+  rightModel: string;
+  confidence: number;
+  classId: number;
+  imgsz: number;
+  frameStart: number;
+  frameEnd: number;
+  stride: number;
+  maxFrames: number;
+  select: 'longest' | 'all' | 'range';
+}
+
+interface TrajectoryJob {
+  id: string;
+  state: JobState;
+  progress: {
+    stage: string;
+    processed: number;
+    total: number;
+    matched: number;
+    message: string;
+  };
+  outputDir: string;
+  reportReady: boolean;
+  lastLine: string;
+}
+
+interface TrajectoryFrame {
+  frameId: number;
+  timestamp: number;
+  left: PixelDetection;
+  right: PixelDetection;
+  point: Vec3;
+  velocity: Vec3 & { speed: number | null };
+  epipolarErrorPx: number;
+  reprojectionErrorPx: number;
+  confidence: number;
+}
+
+interface PixelDetection {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+interface Point2 {
+  x: number;
+  y: number;
+}
+
+interface TrajectoryFitPoint {
+  segmentId: string;
+  segmentLabel: string;
+  timestamp: number;
+  point: Vec3;
+}
+
+interface TrajectoryReport {
+  summary: Record<string, unknown>;
+  videos: {
+    left: { path: string; width: number; height: number; fps: number; duration: number; frames: number };
+    right: { path: string; width: number; height: number; fps: number; duration: number; frames: number };
+  };
+  inputs: Record<string, unknown>;
+  frames: TrajectoryFrame[];
+  fit: TrajectoryFitPoint[];
+  fit_meta: Record<string, unknown>;
+  outputs: Record<string, unknown>;
+}
+
+let options: TrajectoryOptions | null = null;
+let loadingOptions = false;
+let config: TrajectoryConfig | null = null;
+let job: TrajectoryJob | null = null;
+let report: TrajectoryReport | null = null;
+let selectedIndex = 0;
+let busy = false;
+let errorMessage = '';
+let pollTimer: number | null = null;
+let syncingVideo = false;
+
+export function renderTrajectoryPanel(): string {
+  if (!options) {
+    return `
+      <section class="trajectory-panel">
+        <div class="trajectory-loading">${loadingOptions ? '加载本机视频和模型...' : '等待本机轨迹 API'}</div>
+      </section>
+    `;
+  }
+
+  const cfg = config ?? configFromDefaults(options);
+  const progressPct = job?.progress.total
+    ? Math.round((job.progress.processed / Math.max(job.progress.total, 1)) * 100)
+    : 0;
+  const selected = report?.frames[selectedIndex];
+
+  return `
+    <section class="trajectory-panel">
+      <div class="trajectory-controls">
+        <label>
+          <span>视频对</span>
+          <select data-traj-field="pairId">
+            ${options.pairs.map((pair) => option(pair.id, pair.session, cfg.pairId)).join('')}
+          </select>
+        </label>
+        <label>
+          <span>cam1</span>
+          <select data-traj-field="leftVideo">
+            ${videoOptions('cam1', cfg.leftVideo)}
+          </select>
+        </label>
+        <label>
+          <span>cam2</span>
+          <select data-traj-field="rightVideo">
+            ${videoOptions('cam2', cfg.rightVideo)}
+          </select>
+        </label>
+        <label>
+          <span>标定</span>
+          <select data-traj-field="calibration">
+            ${options.calibrations.map((item) => option(item.path, compactPath(item.path), cfg.calibration)).join('')}
+          </select>
+        </label>
+        <label>
+          <span>cam1 模型</span>
+          <select data-traj-field="leftModel">
+            ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.leftModel)).join('')}
+          </select>
+        </label>
+        <label>
+          <span>cam2 模型</span>
+          <select data-traj-field="rightModel">
+            ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.rightModel)).join('')}
+          </select>
+        </label>
+        <label>
+          <span>置信度</span>
+          <input data-traj-field="confidence" type="number" min="0.01" max="0.99" step="0.01" value="${cfg.confidence}">
+        </label>
+        <label>
+          <span>类别</span>
+          <input data-traj-field="classId" type="number" min="-1" max="1000" step="1" value="${cfg.classId}">
+        </label>
+        <label>
+          <span>步长</span>
+          <input data-traj-field="stride" type="number" min="1" max="120" step="1" value="${cfg.stride}">
+        </label>
+        <label>
+          <span>起始帧</span>
+          <input data-traj-field="frameStart" type="number" min="0" step="1" value="${cfg.frameStart}">
+        </label>
+        <label>
+          <span>结束帧</span>
+          <input data-traj-field="frameEnd" type="number" min="0" step="1" value="${cfg.frameEnd}">
+        </label>
+        <label>
+          <span>最多帧</span>
+          <input data-traj-field="maxFrames" type="number" min="0" step="1" value="${cfg.maxFrames}">
+        </label>
+        <label>
+          <span>imgsz</span>
+          <input data-traj-field="imgsz" type="number" min="0" step="32" value="${cfg.imgsz}">
+        </label>
+        <label>
+          <span>片段</span>
+          <select data-traj-field="select">
+            ${option('longest', '最长连续轨迹', cfg.select)}
+            ${option('all', '全部有效点', cfg.select)}
+            ${option('range', '帧范围', cfg.select)}
+          </select>
+        </label>
+        <div class="trajectory-run-actions">
+          <button class="primary-link" data-traj-run ${busy ? 'disabled' : ''}>运行识别</button>
+          ${job && job.state === 'running' ? `<button class="secondary-link" data-traj-cancel ${busy ? 'disabled' : ''}>取消</button>` : ''}
+        </div>
+      </div>
+
+      ${errorMessage ? `<div class="trajectory-error">${escapeHtml(errorMessage)}</div>` : ''}
+
+      ${job ? `
+        <section class="trajectory-progress">
+          <div>
+            <strong>${escapeHtml(job.state)}</strong>
+            <span>${escapeHtml(job.progress.stage)} · ${job.progress.processed}/${job.progress.total || '-'} · matched ${job.progress.matched}</span>
+          </div>
+          <progress max="100" value="${progressPct}"></progress>
+          <code>${escapeHtml(job.lastLine || job.progress.message)}</code>
+        </section>
+      ` : ''}
+
+      ${report ? renderReport(selected) : renderNoReport()}
+    </section>
+  `;
+}
+
+export function wireTrajectoryPanel(root: HTMLElement, rerender: () => void): void {
+  if (!options && !loadingOptions) void loadTrajectoryOptions(rerender);
+  root.querySelectorAll<HTMLInputElement | HTMLSelectElement>('[data-traj-field]').forEach((field) => {
+    field.addEventListener('change', () => {
+      updateConfigField(field);
+      rerender();
+    });
+  });
+
+  root.querySelector<HTMLButtonElement>('[data-traj-run]')?.addEventListener('click', () => {
+    void runTrajectoryJob(rerender);
+  });
+  root.querySelector<HTMLButtonElement>('[data-traj-cancel]')?.addEventListener('click', () => {
+    void cancelTrajectoryJob(rerender);
+  });
+
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('input', (event) => {
+    const value = Number((event.currentTarget as HTMLInputElement).value);
+    selectFrame(value, true);
+  });
+  root.querySelector<HTMLButtonElement>('[data-traj-prev]')?.addEventListener('click', () => selectFrame(selectedIndex - 1, true));
+  root.querySelector<HTMLButtonElement>('[data-traj-next]')?.addEventListener('click', () => selectFrame(selectedIndex + 1, true));
+  root.querySelector<HTMLButtonElement>('[data-traj-play]')?.addEventListener('click', togglePlayback);
+  root.querySelectorAll<HTMLVideoElement>('.trajectory-video').forEach((video) => {
+    video.addEventListener('timeupdate', () => {
+      if (syncingVideo || !report) return;
+      const next = nearestFrameIndex(video.currentTime);
+      if (next !== selectedIndex) selectFrame(next, false);
+    });
+    video.addEventListener('loadedmetadata', drawTrajectoryView);
+    video.addEventListener('resize', drawTrajectoryView);
+  });
+  requestAnimationFrame(drawTrajectoryView);
+}
+
+export function stopTrajectoryPolling(): void {
+  if (pollTimer !== null) window.clearTimeout(pollTimer);
+  pollTimer = null;
+}
+
+async function loadTrajectoryOptions(rerender: () => void): Promise<void> {
+  loadingOptions = true;
+  errorMessage = '';
+  rerender();
+  try {
+    const payload = await fetchJson<TrajectoryOptions>('/api/trajectory/options');
+    options = payload;
+    config = configFromDefaults(payload);
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error);
+  } finally {
+    loadingOptions = false;
+    rerender();
+  }
+}
+
+function configFromDefaults(payload: TrajectoryOptions): TrajectoryConfig {
+  return {
+    pairId: payload.defaults.pairId,
+    leftVideo: payload.defaults.leftVideo,
+    rightVideo: payload.defaults.rightVideo,
+    calibration: payload.defaults.calibration,
+    leftModel: payload.defaults.leftModel,
+    rightModel: payload.defaults.rightModel,
+    confidence: payload.defaults.confidence,
+    classId: payload.defaults.classId,
+    imgsz: 0,
+    frameStart: 0,
+    frameEnd: 0,
+    stride: payload.defaults.stride,
+    maxFrames: 0,
+    select: 'longest',
+  };
+}
+
+function updateConfigField(field: HTMLInputElement | HTMLSelectElement): void {
+  if (!config || !options) return;
+  const key = field.dataset.trajField as keyof TrajectoryConfig;
+  const raw = field.value;
+  if (key === 'pairId') {
+    const pair = options.pairs.find((item) => item.id === raw);
+    config.pairId = raw;
+    if (pair) {
+      config.leftVideo = pair.left.path;
+      config.rightVideo = pair.right.path;
+    }
+    return;
+  }
+  if (['confidence'].includes(key)) {
+    (config[key] as number) = Number(raw);
+    return;
+  }
+  if (['classId', 'imgsz', 'frameStart', 'frameEnd', 'stride', 'maxFrames'].includes(key)) {
+    (config[key] as number) = Math.trunc(Number(raw) || 0);
+    return;
+  }
+  (config[key] as string) = raw;
+}
+
+async function runTrajectoryJob(rerender: () => void): Promise<void> {
+  if (!config) return;
+  busy = true;
+  errorMessage = '';
+  report = null;
+  selectedIndex = 0;
+  stopTrajectoryPolling();
+  rerender();
+  try {
+    const payload = await fetchJson<{ job: TrajectoryJob }>('/api/trajectory/jobs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(config),
+    });
+    job = payload.job;
+    schedulePoll(rerender);
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy = false;
+    rerender();
+  }
+}
+
+async function cancelTrajectoryJob(rerender: () => void): Promise<void> {
+  if (!job) return;
+  busy = true;
+  try {
+    const payload = await fetchJson<{ job: TrajectoryJob }>(`/api/trajectory/jobs/${encodeURIComponent(job.id)}/cancel`, {
+      method: 'POST',
+    });
+    job = payload.job;
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error);
+  } finally {
+    busy = false;
+    rerender();
+  }
+}
+
+function schedulePoll(rerender: () => void): void {
+  stopTrajectoryPolling();
+  if (!job || !['queued', 'running'].includes(job.state)) return;
+  pollTimer = window.setTimeout(() => void pollTrajectoryJob(rerender), 900);
+}
+
+async function pollTrajectoryJob(rerender: () => void): Promise<void> {
+  if (!job) return;
+  try {
+    const payload = await fetchJson<{ job: TrajectoryJob }>(`/api/trajectory/jobs/${encodeURIComponent(job.id)}`);
+    job = payload.job;
+    if (job.reportReady && job.state === 'complete') await loadReport(job.id);
+  } catch (error) {
+    errorMessage = error instanceof Error ? error.message : String(error);
+  } finally {
+    rerender();
+    schedulePoll(rerender);
+  }
+}
+
+async function loadReport(jobId: string): Promise<void> {
+  const payload = await fetchJson<{ report: TrajectoryReport }>(`/api/trajectory/reports/${encodeURIComponent(jobId)}`);
+  report = payload.report;
+  selectedIndex = Math.min(selectedIndex, Math.max(0, report.frames.length - 1));
+}
+
+function renderNoReport(): string {
+  return `
+    <section class="trajectory-empty">
+      <strong>轨迹报告</strong>
+      <span>选择本机 cam1/cam2 视频后运行识别。</span>
+    </section>
+  `;
+}
+
+function renderReport(selected: TrajectoryFrame | undefined): string {
+  if (!report || !selected) return renderNoReport();
+  const maxIndex = Math.max(0, report.frames.length - 1);
+  return `
+    <section class="trajectory-report">
+      <div class="trajectory-summary">
+        <span>valid ${Number(report.summary.selected_frames ?? report.frames.length)}</span>
+        <span>match ${Number(report.summary.match_rate ?? 0).toFixed(3)}</span>
+        <span>g ${Number(report.summary.gravity_mps2 ?? 9.81).toFixed(2)}</span>
+        <span>bounce ${report.summary.bounce_frame ?? '-'}</span>
+        <code>${escapeHtml(String(report.outputs.dir ?? ''))}</code>
+      </div>
+      <div class="trajectory-view-grid">
+        ${videoPane('left', report.videos.left.path)}
+        ${videoPane('right', report.videos.right.path)}
+        <div class="trajectory-plot">
+          <canvas id="trajectory3dCanvas"></canvas>
+        </div>
+      </div>
+      <div class="trajectory-scrubber">
+        <button class="secondary-link" data-traj-prev>Prev</button>
+        <button class="secondary-link" data-traj-play>Play</button>
+        <input id="trajectoryFrameRange" type="range" min="0" max="${maxIndex}" step="1" value="${selectedIndex}">
+        <button class="secondary-link" data-traj-next>Next</button>
+      </div>
+      <div class="trajectory-frame-readout">
+        <span>frame ${selected.frameId}</span>
+        <span>${selected.timestamp.toFixed(3)}s</span>
+        <span>cam1 ${selected.left.x.toFixed(1)}, ${selected.left.y.toFixed(1)}</span>
+        <span>cam2 ${selected.right.x.toFixed(1)}, ${selected.right.y.toFixed(1)}</span>
+        <span>3D ${selected.point.x.toFixed(3)}, ${selected.point.y.toFixed(3)}, ${selected.point.z.toFixed(3)} m</span>
+        <span>reproj ${selected.reprojectionErrorPx.toFixed(2)} px</span>
+      </div>
+    </section>
+  `;
+}
+
+function videoPane(side: 'left' | 'right', videoPath: string): string {
+  return `
+    <div class="trajectory-video-pane">
+      <video id="trajectory-${side}-video" class="trajectory-video" muted playsinline preload="metadata" src="/api/trajectory/video?path=${encodeURIComponent(videoPath)}"></video>
+      <canvas id="trajectory-${side}-overlay" class="trajectory-overlay"></canvas>
+      <span>${side === 'left' ? 'cam1' : 'cam2'}</span>
+    </div>
+  `;
+}
+
+function selectFrame(index: number, sync: boolean): void {
+  if (!report) return;
+  selectedIndex = Math.max(0, Math.min(report.frames.length - 1, index));
+  const range = document.querySelector<HTMLInputElement>('#trajectoryFrameRange');
+  if (range) range.value = String(selectedIndex);
+  const frame = report.frames[selectedIndex];
+  if (sync) syncVideos(frame.timestamp);
+  updateFrameReadout(frame);
+  drawTrajectoryView();
+}
+
+function syncVideos(timestamp: number): void {
+  syncingVideo = true;
+  for (const video of document.querySelectorAll<HTMLVideoElement>('.trajectory-video')) {
+    if (Number.isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(timestamp, video.duration));
+  }
+  window.setTimeout(() => {
+    syncingVideo = false;
+  }, 150);
+}
+
+function togglePlayback(): void {
+  const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('.trajectory-video'));
+  const shouldPlay = videos.some((video) => video.paused);
+  for (const video of videos) {
+    if (shouldPlay) void video.play();
+    else video.pause();
+  }
+}
+
+function nearestFrameIndex(time: number): number {
+  if (!report?.frames.length) return 0;
+  let best = 0;
+  let bestDistance = Infinity;
+  report.frames.forEach((frame, index) => {
+    const distance = Math.abs(frame.timestamp - time);
+    if (distance < bestDistance) {
+      best = index;
+      bestDistance = distance;
+    }
+  });
+  return best;
+}
+
+function updateFrameReadout(frame: TrajectoryFrame): void {
+  const readout = document.querySelector<HTMLElement>('.trajectory-frame-readout');
+  if (!readout) return;
+  readout.innerHTML = `
+    <span>frame ${frame.frameId}</span>
+    <span>${frame.timestamp.toFixed(3)}s</span>
+    <span>cam1 ${frame.left.x.toFixed(1)}, ${frame.left.y.toFixed(1)}</span>
+    <span>cam2 ${frame.right.x.toFixed(1)}, ${frame.right.y.toFixed(1)}</span>
+    <span>3D ${frame.point.x.toFixed(3)}, ${frame.point.y.toFixed(3)}, ${frame.point.z.toFixed(3)} m</span>
+    <span>reproj ${frame.reprojectionErrorPx.toFixed(2)} px</span>
+  `;
+}
+
+function drawTrajectoryView(): void {
+  if (!report?.frames.length) return;
+  const frame = report.frames[selectedIndex] ?? report.frames[0];
+  drawOverlay('left', frame.left, report.videos.left.width, report.videos.left.height);
+  drawOverlay('right', frame.right, report.videos.right.width, report.videos.right.height);
+  drawPlot(frame);
+}
+
+function drawOverlay(side: 'left' | 'right', detection: PixelDetection, sourceWidth: number, sourceHeight: number): void {
+  const canvas = document.querySelector<HTMLCanvasElement>(`#trajectory-${side}-overlay`);
+  const video = document.querySelector<HTMLVideoElement>(`#trajectory-${side}-video`);
+  if (!canvas || !video) return;
+  const rect = video.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  canvas.style.width = `${rect.width}px`;
+  canvas.style.height = `${rect.height}px`;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+  const scale = Math.min(rect.width / Math.max(sourceWidth, 1), rect.height / Math.max(sourceHeight, 1));
+  const drawWidth = sourceWidth * scale;
+  const drawHeight = sourceHeight * scale;
+  const ox = (rect.width - drawWidth) * 0.5;
+  const oy = (rect.height - drawHeight) * 0.5;
+  const x = ox + detection.x * scale;
+  const y = oy + detection.y * scale;
+  const w = detection.w * scale;
+  const h = detection.h * scale;
+  ctx.strokeStyle = '#facc15';
+  ctx.fillStyle = '#facc15';
+  ctx.lineWidth = 3;
+  ctx.strokeRect(x - w * 0.5, y - h * 0.5, w, h);
+  ctx.beginPath();
+  ctx.arc(x, y, Math.max(5, Math.min(18, Math.max(w, h) * 0.35)), 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(x, y, 4, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function drawPlot(selected: TrajectoryFrame): void {
+  const canvas = document.querySelector<HTMLCanvasElement>('#trajectory3dCanvas');
+  if (!canvas || !report) return;
+  const rect = canvas.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, rect.width, rect.height);
+
+  const observed = report.frames.map((frame) => world(frame.point));
+  const fit = report.fit.map((item) => world(item.point));
+  const future = futureFromSelected();
+  const bounceRaw = report.fit_meta.bounce_position_camera_m;
+  const bounce = Array.isArray(bounceRaw) && bounceRaw.length >= 3
+    ? world({ x: Number(bounceRaw[0]), y: Number(bounceRaw[1]), z: Number(bounceRaw[2]) })
+    : null;
+  const bounds = sceneBounds([...observed, ...fit, ...future, ...(bounce ? [bounce] : [])]);
+  const project = (point: Vec3) => projectWorld(point, bounds, rect.width, rect.height);
+
+  ctx.fillStyle = '#0f172a';
+  ctx.fillRect(0, 0, rect.width, rect.height);
+  drawPlotGrid(ctx, bounds, project);
+  drawPolyline(ctx, fit, project, '#fb923c', 4, []);
+  drawPolyline(ctx, future, project, '#38bdf8', 3, [9, 7]);
+  for (const point of observed) drawPoint(ctx, project(point), '#22c55e', 5);
+  drawPoint(ctx, project(world(selected.point)), '#facc15', 9);
+  if (bounce) drawDiamond(ctx, project(bounce), '#ef4444');
+  ctx.fillStyle = '#cbd5e1';
+  ctx.font = '12px ui-sans-serif, system-ui';
+  ctx.fillText('3D trajectory / fit / selected-history prediction', 14, 22);
+}
+
+function futureFromSelected(): Vec3[] {
+  if (!report || selectedIndex < 3) return [];
+  const history = report.frames.slice(0, selectedIndex + 1);
+  const anchor = history[history.length - 1];
+  const gravityRaw = report.fit_meta.gravity_display_mps2;
+  const gravity = Array.isArray(gravityRaw) && gravityRaw.length >= 3
+    ? { x: Number(gravityRaw[0]), y: Number(gravityRaw[1]), z: Number(gravityRaw[2]) }
+    : { x: 0, y: 0, z: -9.81 };
+  const anchorWorld = world(anchor.point);
+  const times = history.map((frame) => frame.timestamp - anchor.timestamp);
+  const points = history.map((frame) => world(frame.point));
+  const fitX = fitFixedGravity(times, points.map((point) => point.x), gravity.x);
+  const fitY = fitFixedGravity(times, points.map((point) => point.y), gravity.y);
+  const fitZ = fitFixedGravity(times, points.map((point) => point.z), gravity.z);
+  if (!fitX || !fitY || !fitZ) return [];
+  const output: Vec3[] = [];
+  for (let i = 0; i <= 70; i += 1) {
+    const t = i / 70;
+    output.push({
+      x: anchorWorld.x + fitX.slope * t + 0.5 * gravity.x * t * t,
+      y: anchorWorld.y + fitY.slope * t + 0.5 * gravity.y * t * t,
+      z: anchorWorld.z + fitZ.slope * t + 0.5 * gravity.z * t * t,
+    });
+  }
+  return output;
+}
+
+function fitFixedGravity(t: number[], y: number[], accel: number): { slope: number } | null {
+  const adjusted = y.map((value, index) => value - 0.5 * accel * t[index] * t[index]);
+  const n = t.length;
+  let st = 0;
+  let sy = 0;
+  let stt = 0;
+  let sty = 0;
+  for (let i = 0; i < n; i += 1) {
+    st += t[i];
+    sy += adjusted[i];
+    stt += t[i] * t[i];
+    sty += t[i] * adjusted[i];
+  }
+  const denom = n * stt - st * st;
+  if (Math.abs(denom) < 1e-9) return null;
+  return { slope: (n * sty - st * sy) / denom };
+}
+
+function world(point: Vec3): Vec3 {
+  return { x: point.x, y: point.z, z: -point.y };
+}
+
+function sceneBounds(points: Vec3[]) {
+  const min = { x: Infinity, y: Infinity, z: Infinity };
+  const max = { x: -Infinity, y: -Infinity, z: -Infinity };
+  for (const point of points.length ? points : [{ x: 0, y: 0, z: 0 }]) {
+    min.x = Math.min(min.x, point.x);
+    min.y = Math.min(min.y, point.y);
+    min.z = Math.min(min.z, point.z);
+    max.x = Math.max(max.x, point.x);
+    max.y = Math.max(max.y, point.y);
+    max.z = Math.max(max.z, point.z);
+  }
+  const center = { x: (min.x + max.x) * 0.5, y: (min.y + max.y) * 0.5, z: (min.z + max.z) * 0.5 };
+  return { min, max, center };
+}
+
+function projectWorld(point: Vec3, bounds: ReturnType<typeof sceneBounds>, width: number, height: number): Point2 {
+  const yaw = -0.68;
+  const pitch = 0.45;
+  const x = point.x - bounds.center.x;
+  const y = point.y - bounds.center.y;
+  const z = point.z - bounds.center.z;
+  const cy = Math.cos(yaw);
+  const sy = Math.sin(yaw);
+  const cp = Math.cos(pitch);
+  const sp = Math.sin(pitch);
+  const x1 = cy * x + sy * y;
+  const y1 = -sy * x + cy * y;
+  const z1 = cp * z - sp * y1;
+  const span = Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z, 1);
+  const scale = Math.min(width, height) * 0.72 / span;
+  return { x: width * 0.5 + x1 * scale, y: height * 0.56 - z1 * scale };
+}
+
+function drawPlotGrid(ctx: CanvasRenderingContext2D, bounds: ReturnType<typeof sceneBounds>, project: (point: Vec3) => Point2): void {
+  ctx.strokeStyle = 'rgba(203, 213, 225, .18)';
+  ctx.lineWidth = 1;
+  const z = bounds.min.z - 0.02;
+  for (let i = 0; i <= 5; i += 1) {
+    const x = bounds.min.x + (bounds.max.x - bounds.min.x) * i / 5;
+    line(ctx, project({ x, y: bounds.min.y, z }), project({ x, y: bounds.max.y, z }));
+    const y = bounds.min.y + (bounds.max.y - bounds.min.y) * i / 5;
+    line(ctx, project({ x: bounds.min.x, y, z }), project({ x: bounds.max.x, y, z }));
+  }
+}
+
+function drawPolyline(
+  ctx: CanvasRenderingContext2D,
+  points: Vec3[],
+  project: (point: Vec3) => Point2,
+  color: string,
+  width: number,
+  dash: number[],
+): void {
+  if (points.length < 2) return;
+  ctx.save();
+  ctx.strokeStyle = color;
+  ctx.lineWidth = width;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.setLineDash(dash);
+  ctx.beginPath();
+  points.forEach((point, index) => {
+    const projected = project(point);
+    if (index === 0) ctx.moveTo(projected.x, projected.y);
+    else ctx.lineTo(projected.x, projected.y);
+  });
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawPoint(ctx: CanvasRenderingContext2D, point: Point2, color: string, radius: number): void {
+  ctx.beginPath();
+  ctx.arc(point.x, point.y, radius, 0, Math.PI * 2);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = '#020617';
+  ctx.stroke();
+}
+
+function drawDiamond(ctx: CanvasRenderingContext2D, point: Point2, color: string): void {
+  ctx.save();
+  ctx.translate(point.x, point.y);
+  ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = color;
+  ctx.fillRect(-8, -8, 16, 16);
+  ctx.strokeStyle = '#020617';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(-8, -8, 16, 16);
+  ctx.restore();
+}
+
+function line(ctx: CanvasRenderingContext2D, a: Point2, b: Point2): void {
+  ctx.beginPath();
+  ctx.moveTo(a.x, a.y);
+  ctx.lineTo(b.x, b.y);
+  ctx.stroke();
+}
+
+function videoOptions(camera: string, selected: string): string {
+  if (!options) return '';
+  return options.videos
+    .filter((item) => !camera || item.camera === camera)
+    .map((item) => option(item.path, compactPath(item.path), selected))
+    .join('');
+}
+
+function option(value: string, label: string, selected: string): string {
+  return `<option value="${escapeHtml(value)}" ${value === selected ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+}
+
+function compactPath(value: string): string {
+  const parts = value.split('/');
+  if (parts.length <= 3) return value;
+  return `${parts.slice(0, 2).join('/')}/.../${parts.slice(-2).join('/')}`;
+}
+
+async function fetchJson<T>(url: string, init?: RequestInit): Promise<T> {
+  const response = await fetch(url, init);
+  const data = await response.json();
+  if (!response.ok || data.ok === false) throw new Error(data.message || response.statusText);
+  return data as T;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;');
+}

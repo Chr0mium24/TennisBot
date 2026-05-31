@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, statSync } from 'node:fs';
-import { readFile } from 'node:fs/promises';
-import { createServer, type ServerResponse } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { mkdir, readFile, readdir } from 'node:fs/promises';
+import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import net from 'node:net';
 import path from 'node:path';
 import process from 'node:process';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 
 type ServiceState = 'stopped' | 'starting' | 'running' | 'external' | 'exited' | 'error';
@@ -32,6 +34,48 @@ interface ManagedProcess {
   partial: string;
 }
 
+type TrajectoryJobState = 'queued' | 'running' | 'complete' | 'error' | 'cancelled';
+
+interface TrajectoryJob {
+  id: string;
+  state: TrajectoryJobState;
+  child: ChildProcess | null;
+  startedAt: number;
+  finishedAt: number | null;
+  exitCode: number | null;
+  signal: NodeJS.Signals | null;
+  progress: TrajectoryProgress;
+  lines: string[];
+  outputDir: string;
+  reportPath: string;
+  request: TrajectoryJobRequest;
+}
+
+interface TrajectoryProgress {
+  stage: string;
+  processed: number;
+  total: number;
+  matched: number;
+  message: string;
+}
+
+interface TrajectoryJobRequest {
+  leftVideo?: string;
+  rightVideo?: string;
+  calibration?: string;
+  leftModel?: string;
+  rightModel?: string;
+  confidence?: number;
+  classId?: number;
+  imgsz?: number;
+  device?: string;
+  frameStart?: number;
+  frameEnd?: number;
+  stride?: number;
+  maxFrames?: number;
+  select?: 'longest' | 'all' | 'range';
+}
+
 const MAX_LINES = 800;
 const STOP_TIMEOUT_MS = 2500;
 const FORCE_STOP_TIMEOUT_MS = 6500;
@@ -39,11 +83,14 @@ const APP_ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 const REPO_ROOT = path.resolve(APP_ROOT, '../..');
 const TENNISWEB_ROOT = path.join(REPO_ROOT, 'web', 'tennisweb');
 const STATIC_DIR = path.join(APP_ROOT, 'dist');
+const TRAJECTORY_RUNS_ROOT = path.join(REPO_ROOT, 'runs', 'trajectory_reports');
 const BUN_BIN = process.execPath;
 const DEV_PORT = 5175;
 const STATIC_PORT = 5174;
 const SERVE_STATIC = process.argv.includes('--static');
 const PORT = Number(process.env.TENNISBOT_WORKBENCH_PORT ?? (SERVE_STATIC ? STATIC_PORT : DEV_PORT));
+const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.mkv', '.avi', '.webm']);
+const MODEL_EXTENSIONS = new Set(['.pt', '.onnx', '.engine']);
 
 const services: ServiceDef[] = [
   {
@@ -122,6 +169,8 @@ const processes = new Map<string, ManagedProcess>(
   }]),
 );
 
+const trajectoryJobs = new Map<string, TrajectoryJob>();
+
 const routes = new Map<string, string[]>([
   ['sim-tennisweb', ['sim-web', 'sim-gazebo', 'sim-rosbridge']],
   ['yolo-annotator', ['yolo-annotator']],
@@ -132,7 +181,7 @@ const routes = new Map<string, string[]>([
 const server = createServer(async (req, res) => {
   const url = new URL(req.url ?? '/', `http://${req.headers.host ?? `127.0.0.1:${PORT}`}`);
   const response = url.pathname.startsWith('/api/')
-    ? await handleApi(url)
+    ? await handleApi(url, req)
     : SERVE_STATIC
       ? await serveStatic(url.pathname)
       : json({ ok: false, message: 'Workbench API is running. Use Vite dev server for the UI.' }, 404);
@@ -145,10 +194,37 @@ server.listen(PORT, '127.0.0.1', () => {
 process.on('SIGINT', () => void shutdown(0));
 process.on('SIGTERM', () => void shutdown(0));
 
-async function handleApi(url: URL): Promise<Response> {
+async function handleApi(url: URL, req: IncomingMessage): Promise<Response> {
   try {
     if (url.pathname === '/api/status') {
       return json({ routes: await routeStatuses(), services: await serviceStatuses() });
+    }
+
+    if (url.pathname === '/api/trajectory/options') {
+      return json({ ok: true, ...(await trajectoryOptions()) });
+    }
+
+    if (url.pathname === '/api/trajectory/jobs' && req.method === 'POST') {
+      const body = await readJsonBody<TrajectoryJobRequest>(req);
+      return json({ ok: true, job: await startTrajectoryJob(body) });
+    }
+
+    const trajectoryJobAction = url.pathname.match(/^\/api\/trajectory\/jobs\/([^/]+)(?:\/(cancel|logs))?$/);
+    if (trajectoryJobAction) {
+      const [, id, action] = trajectoryJobAction;
+      if (action === 'cancel') return json({ ok: true, job: cancelTrajectoryJob(id) });
+      if (action === 'logs') return json(trajectoryJobLogs(id));
+      return json({ ok: true, job: trajectoryJobPayload(requireTrajectoryJob(id)) });
+    }
+
+    const trajectoryReport = url.pathname.match(/^\/api\/trajectory\/reports\/([^/]+)$/);
+    if (trajectoryReport) {
+      const [, id] = trajectoryReport;
+      return json({ ok: true, report: await readTrajectoryReport(id) });
+    }
+
+    if (url.pathname === '/api/trajectory/video') {
+      return serveTrajectoryVideo(url, req);
     }
 
     const serviceAction = url.pathname.match(/^\/api\/services\/([^/]+)\/(start|stop|restart|logs)$/);
@@ -168,6 +244,356 @@ async function handleApi(url: URL): Promise<Response> {
   } catch (error) {
     return json({ ok: false, message: error instanceof Error ? error.message : String(error) }, 500);
   }
+}
+
+async function trajectoryOptions() {
+  const [videos, calibrations, models] = await Promise.all([
+    listVideos(),
+    listFiles(path.join(REPO_ROOT, 'data', 'calibration'), new Set(['.json'])),
+    listModelFiles(),
+  ]);
+  const pairs = videoPairs(videos);
+  return {
+    videos,
+    pairs,
+    calibrations,
+    models,
+    defaults: {
+      pairId: pairs[0]?.id ?? '',
+      leftVideo: pairs[0]?.left?.path ?? videos.find((item) => item.camera === 'cam1')?.path ?? '',
+      rightVideo: pairs[0]?.right?.path ?? videos.find((item) => item.camera === 'cam2')?.path ?? '',
+      calibration: calibrations.find((item) => item.path.includes('current_stereo'))?.path ?? calibrations[0]?.path ?? '',
+      leftModel: preferredModel(models, 'cam1'),
+      rightModel: preferredModel(models, 'cam2'),
+      confidence: 0.25,
+      classId: 0,
+      stride: 1,
+    },
+  };
+}
+
+async function listVideos() {
+  const root = path.join(REPO_ROOT, 'data', 'raw', 'stereo_sessions');
+  const files = await listFiles(root, VIDEO_EXTENSIONS);
+  return files
+    .map((file) => ({
+      ...file,
+      camera: cameraFromStem(file.stem),
+      session: sessionFromStem(file.stem),
+      label: `${sessionFromStem(file.stem)} ${cameraFromStem(file.stem)}`.trim(),
+    }))
+    .sort((a, b) => b.path.localeCompare(a.path));
+}
+
+async function listModelFiles() {
+  const candidates = [
+    ...(await listFiles(path.join(REPO_ROOT, 'yolo', 'models'), MODEL_EXTENSIONS)),
+    ...(await listFiles(path.join(REPO_ROOT, 'yolo', 'runs', 'training'), MODEL_EXTENSIONS)),
+  ];
+  const unique = new Map(candidates.map((item) => [item.path, item]));
+  return Array.from(unique.values()).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+async function listFiles(root: string, extensions: Set<string>) {
+  if (!existsSync(root)) return [];
+  const output: Array<{
+    path: string;
+    name: string;
+    stem: string;
+    bytes: number;
+    mtimeMs: number;
+  }> = [];
+
+  async function visit(dir: string) {
+    const entries = await readdir(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const absolute = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        await visit(absolute);
+        continue;
+      }
+      if (!entry.isFile() || !extensions.has(path.extname(entry.name).toLowerCase())) continue;
+      const stats = statSync(absolute);
+      output.push({
+        path: path.relative(REPO_ROOT, absolute).split(path.sep).join('/'),
+        name: entry.name,
+        stem: path.basename(entry.name, path.extname(entry.name)),
+        bytes: stats.size,
+        mtimeMs: stats.mtimeMs,
+      });
+    }
+  }
+
+  await visit(root);
+  return output;
+}
+
+function videoPairs(videos: Awaited<ReturnType<typeof listVideos>>) {
+  const groups = new Map<string, { id: string; session: string; left: (typeof videos)[number] | null; right: (typeof videos)[number] | null }>();
+  for (const video of videos) {
+    const session = video.session;
+    if (!session) continue;
+    const group = groups.get(session) ?? { id: session, session, left: null, right: null };
+    if (video.camera === 'cam1') group.left = video;
+    if (video.camera === 'cam2') group.right = video;
+    groups.set(session, group);
+  }
+  return Array.from(groups.values())
+    .filter((group) => group.left && group.right)
+    .sort((a, b) => b.session.localeCompare(a.session));
+}
+
+function cameraFromStem(stem: string) {
+  if (/_cam1(?:$|_)/.test(stem) || stem === 'left') return 'cam1';
+  if (/_cam2(?:$|_)/.test(stem) || stem === 'right') return 'cam2';
+  return '';
+}
+
+function sessionFromStem(stem: string) {
+  if (stem === 'left' || stem === 'right') return 'board_test_001';
+  return stem.replace(/_cam[12].*$/, '');
+}
+
+function preferredModel(
+  models: Awaited<ReturnType<typeof listModelFiles>>,
+  camera: 'cam1' | 'cam2',
+) {
+  return (
+    models.find((model) => model.path.includes(`_${camera}/weights/best.pt`))?.path
+    ?? models.find((model) => model.path.includes(`${camera}`) && model.path.endsWith('/best.pt'))?.path
+    ?? models.find((model) => model.path === 'yolo/models/yolo/best.pt')?.path
+    ?? models[0]?.path
+    ?? ''
+  );
+}
+
+async function startTrajectoryJob(body: TrajectoryJobRequest) {
+  const request = normalizeTrajectoryRequest(body);
+  const id = `${timestampSlug()}_${safeSlug(path.basename(request.leftVideo ?? 'trajectory'))}_${randomUUID().slice(0, 8)}`;
+  const outputDir = path.join(TRAJECTORY_RUNS_ROOT, id);
+  await mkdir(outputDir, { recursive: true });
+
+  const args = [
+    'run',
+    'python',
+    'scripts/eval/run_stereo_video_trajectory_report.py',
+    '--left-video',
+    request.leftVideo!,
+    '--right-video',
+    request.rightVideo!,
+    '--calibration',
+    request.calibration!,
+    '--left-model',
+    request.leftModel!,
+    '--right-model',
+    request.rightModel!,
+    '--output-dir',
+    path.relative(REPO_ROOT, outputDir),
+    '--confidence',
+    String(request.confidence ?? 0.25),
+    '--class-id',
+    String(request.classId ?? 0),
+    '--stride',
+    String(request.stride ?? 1),
+    '--frame-start',
+    String(request.frameStart ?? 0),
+    '--select',
+    request.select ?? 'longest',
+  ];
+  if ((request.frameEnd ?? 0) > 0) args.push('--frame-end', String(request.frameEnd));
+  if ((request.maxFrames ?? 0) > 0) args.push('--max-frames', String(request.maxFrames));
+  if ((request.imgsz ?? 0) > 0) args.push('--imgsz', String(request.imgsz));
+  if (request.device) args.push('--device', request.device);
+
+  const job: TrajectoryJob = {
+    id,
+    state: 'running',
+    child: null,
+    startedAt: Date.now(),
+    finishedAt: null,
+    exitCode: null,
+    signal: null,
+    progress: {
+      stage: 'queued',
+      processed: 0,
+      total: 0,
+      matched: 0,
+      message: 'queued',
+    },
+    lines: [`$ uv ${args.map(shellQuote).join(' ')}`],
+    outputDir,
+    reportPath: path.join(outputDir, 'report.json'),
+    request,
+  };
+  trajectoryJobs.set(id, job);
+
+  const child = spawn('uv', args, {
+    cwd: REPO_ROOT,
+    detached: true,
+    env: buildEnv({ cleanEnv: true } as ServiceDef),
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  job.child = child;
+  appendTrajectoryLine(job, `[workbench] started pid ${child.pid}`);
+  child.stdout?.on('data', (chunk) => appendTrajectoryChunk(job, chunk));
+  child.stderr?.on('data', (chunk) => appendTrajectoryChunk(job, chunk));
+  child.on('error', (error) => {
+    job.state = 'error';
+    job.child = null;
+    job.finishedAt = Date.now();
+    appendTrajectoryLine(job, `[workbench] failed to start: ${error.message}`);
+  });
+  child.on('exit', (code, signal) => {
+    job.child = null;
+    job.exitCode = code;
+    job.signal = signal;
+    job.finishedAt = Date.now();
+    if (job.state !== 'cancelled') job.state = code === 0 ? 'complete' : 'error';
+    appendTrajectoryLine(job, `[workbench] exited code=${code ?? '-'} signal=${signal ?? '-'}`);
+  });
+
+  return trajectoryJobPayload(job);
+}
+
+function normalizeTrajectoryRequest(body: TrajectoryJobRequest): Required<Pick<TrajectoryJobRequest, 'leftVideo' | 'rightVideo' | 'calibration' | 'leftModel' | 'rightModel'>> & TrajectoryJobRequest {
+  const leftVideo = requireRelativeFile(body.leftVideo, VIDEO_EXTENSIONS, ['data/raw/stereo_sessions']);
+  const rightVideo = requireRelativeFile(body.rightVideo, VIDEO_EXTENSIONS, ['data/raw/stereo_sessions']);
+  const calibration = requireRelativeFile(body.calibration, new Set(['.json']), ['data/calibration']);
+  const leftModel = requireRelativeFile(body.leftModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
+  const rightModel = requireRelativeFile(body.rightModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
+  return {
+    ...body,
+    leftVideo,
+    rightVideo,
+    calibration,
+    leftModel,
+    rightModel,
+    confidence: clampNumber(body.confidence, 0.01, 0.99, 0.25),
+    classId: Math.trunc(clampNumber(body.classId, -1, 1000, 0)),
+    imgsz: Math.trunc(clampNumber(body.imgsz, 0, 4096, 0)),
+    frameStart: Math.trunc(clampNumber(body.frameStart, 0, 1_000_000, 0)),
+    frameEnd: Math.trunc(clampNumber(body.frameEnd, 0, 1_000_000, 0)),
+    stride: Math.trunc(clampNumber(body.stride, 1, 120, 1)),
+    maxFrames: Math.trunc(clampNumber(body.maxFrames, 0, 100_000, 0)),
+    select: body.select ?? 'longest',
+  };
+}
+
+function requireRelativeFile(
+  requested: string | undefined,
+  extensions: Set<string>,
+  allowedRoots: string[],
+) {
+  if (!requested) throw new Error('missing file path');
+  const normalized = requested.replace(/\\/g, '/').replace(/^\/+/, '');
+  const absolute = path.resolve(REPO_ROOT, normalized);
+  if (!absolute.startsWith(REPO_ROOT + path.sep)) throw new Error(`path escapes repo: ${requested}`);
+  const relative = path.relative(REPO_ROOT, absolute).split(path.sep).join('/');
+  if (!allowedRoots.some((root) => relative === root || relative.startsWith(`${root}/`))) {
+    throw new Error(`path is outside allowed roots: ${requested}`);
+  }
+  if (!extensions.has(path.extname(relative).toLowerCase())) throw new Error(`unsupported file type: ${requested}`);
+  if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`file does not exist: ${requested}`);
+  return relative;
+}
+
+function clampNumber(value: unknown, min: number, max: number, fallback: number) {
+  const number = typeof value === 'number' ? value : Number(value);
+  if (!Number.isFinite(number)) return fallback;
+  return Math.min(max, Math.max(min, number));
+}
+
+function trajectoryJobPayload(job: TrajectoryJob) {
+  return {
+    id: job.id,
+    state: job.state,
+    progress: job.progress,
+    startedAt: job.startedAt,
+    finishedAt: job.finishedAt,
+    exitCode: job.exitCode,
+    signal: job.signal,
+    outputDir: path.relative(REPO_ROOT, job.outputDir).split(path.sep).join('/'),
+    reportReady: existsSync(job.reportPath),
+    request: job.request,
+    lastLine: job.lines.at(-1) ?? '',
+  };
+}
+
+function requireTrajectoryJob(id: string) {
+  const job = trajectoryJobs.get(id);
+  if (!job) throw new Error(`Unknown trajectory job: ${id}`);
+  return job;
+}
+
+function cancelTrajectoryJob(id: string) {
+  const job = requireTrajectoryJob(id);
+  if (job.child) {
+    killProcessGroup(job.child, 'SIGINT');
+    job.child = null;
+  }
+  job.state = 'cancelled';
+  job.finishedAt = Date.now();
+  appendTrajectoryLine(job, '[workbench] cancelled');
+  return trajectoryJobPayload(job);
+}
+
+function trajectoryJobLogs(id: string) {
+  const job = requireTrajectoryJob(id);
+  return { ok: true, id: job.id, lines: job.lines.slice(-300) };
+}
+
+async function readTrajectoryReport(id: string) {
+  const job = requireTrajectoryJob(id);
+  if (!existsSync(job.reportPath)) throw new Error(`Report is not ready for job: ${id}`);
+  return JSON.parse(await readFile(job.reportPath, 'utf-8'));
+}
+
+function appendTrajectoryChunk(job: TrajectoryJob, chunk: Buffer | string) {
+  for (const line of sanitizeLog(String(chunk)).replace(/\r/g, '\n').split('\n')) {
+    if (line) appendTrajectoryLine(job, line);
+  }
+}
+
+function appendTrajectoryLine(job: TrajectoryJob, line: string) {
+  job.lines.push(line.replace(/\t/g, '  '));
+  if (job.lines.length > MAX_LINES) job.lines.splice(0, job.lines.length - MAX_LINES);
+  const progress = line.match(/^PROGRESS_JSON\s+(.+)$/);
+  if (!progress) return;
+  try {
+    job.progress = JSON.parse(progress[1]) as TrajectoryProgress;
+  } catch {
+    // Keep the raw log line; the next progress line will repair the structured state.
+  }
+}
+
+async function serveTrajectoryVideo(url: URL, req: IncomingMessage): Promise<Response> {
+  const requested = url.searchParams.get('path') ?? '';
+  const relative = requireRelativeFile(requested, VIDEO_EXTENSIONS, ['data/raw/stereo_sessions']);
+  const absolute = path.join(REPO_ROOT, relative);
+  const stats = statSync(absolute);
+  const range = req.headers.range;
+  const headers = new Headers({
+    'Content-Type': videoMimeType(absolute),
+    'Accept-Ranges': 'bytes',
+    'Cache-Control': 'no-store',
+  });
+
+  if (range) {
+    const parsed = range.match(/bytes=(\d*)-(\d*)/);
+    if (parsed) {
+      const start = parsed[1] ? Number(parsed[1]) : 0;
+      const end = parsed[2] ? Math.min(Number(parsed[2]), stats.size - 1) : stats.size - 1;
+      headers.set('Content-Range', `bytes ${start}-${end}/${stats.size}`);
+      headers.set('Content-Length', String(end - start + 1));
+      return new Response(Readable.toWeb(createReadStream(absolute, { start, end })) as ReadableStream, {
+        status: 206,
+        headers,
+      });
+    }
+  }
+
+  headers.set('Content-Length', String(stats.size));
+  return new Response(Readable.toWeb(createReadStream(absolute)) as ReadableStream, { headers });
 }
 
 async function serviceStatuses() {
@@ -464,6 +890,9 @@ async function waitForExit(proc: ManagedProcess, timeoutMs: number) {
 }
 
 async function shutdown(exitCode: number) {
+  for (const job of trajectoryJobs.values()) {
+    if (job.child) killProcessGroup(job.child, 'SIGINT');
+  }
   await Promise.all(services.map((service) => stopService(service)));
   server.close();
   process.exit(exitCode);
@@ -485,6 +914,48 @@ function json(payload: unknown, status = 200): Response {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+function readJsonBody<T>(req: IncomingMessage): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk) => chunks.push(Buffer.from(chunk)));
+    req.on('end', () => {
+      const text = Buffer.concat(chunks).toString('utf-8').trim();
+      if (!text) {
+        resolve({} as T);
+        return;
+      }
+      try {
+        resolve(JSON.parse(text) as T);
+      } catch (error) {
+        reject(error);
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function timestampSlug() {
+  const date = new Date();
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return [
+    date.getFullYear(),
+    pad(date.getMonth() + 1),
+    pad(date.getDate()),
+    '_',
+    pad(date.getHours()),
+    pad(date.getMinutes()),
+    pad(date.getSeconds()),
+  ].join('');
+}
+
+function safeSlug(value: string) {
+  return value
+    .replace(/\.[^.]+$/, '')
+    .replace(/[^a-zA-Z0-9_-]+/g, '_')
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 48) || 'trajectory';
 }
 
 async function serveStatic(pathname: string): Promise<Response> {
@@ -526,6 +997,23 @@ function mimeType(filePath: string): string {
       return 'image/svg+xml';
     case '.json':
       return 'application/json; charset=utf-8';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
+function videoMimeType(filePath: string): string {
+  switch (path.extname(filePath).toLowerCase()) {
+    case '.mp4':
+      return 'video/mp4';
+    case '.webm':
+      return 'video/webm';
+    case '.mov':
+      return 'video/quicktime';
+    case '.mkv':
+      return 'video/x-matroska';
+    case '.avi':
+      return 'video/x-msvideo';
     default:
       return 'application/octet-stream';
   }
