@@ -1,21 +1,21 @@
-const $ = (id) => {
+// src/live.ts
+var $ = (id) => {
   const element = document.getElementById(id);
-  if (!element) throw new Error(`Missing element: ${id}`);
+  if (!element)
+    throw new Error(`Missing element: ${id}`);
   return element;
 };
-
-const canvas = $("trajectoryCanvas");
-const ctx = canvas.getContext("2d");
-if (!ctx) throw new Error("Canvas is not available");
-
-let lastStatus = null;
-
+var canvas = $("trajectoryCanvas");
+var ctx = canvas.getContext("2d");
+if (!ctx)
+  throw new Error("Canvas is not available");
+var lastStatus = null;
 async function apiPost(url) {
-  const response = await fetch(url, {method: "POST"});
+  const response = await fetch(url, { method: "POST" });
   const data = await response.json();
-  if (!data.ok) throw new Error(data.message || response.statusText);
+  if (!data.ok)
+    throw new Error(data.message || response.statusText);
 }
-
 async function startTracking() {
   try {
     await apiPost("/api/tracking/start");
@@ -24,7 +24,6 @@ async function startTracking() {
     setMessage(error instanceof Error ? error.message : String(error), "error");
   }
 }
-
 async function stopTracking() {
   try {
     await apiPost("/api/tracking/stop");
@@ -33,10 +32,9 @@ async function stopTracking() {
     setMessage(error instanceof Error ? error.message : String(error), "error");
   }
 }
-
 async function fetchStatus() {
   try {
-    const response = await fetch("/api/tracking/status", {cache: "no-store"});
+    const response = await fetch("/api/tracking/status", { cache: "no-store" });
     const status = await response.json();
     lastStatus = status;
     renderStatus(status);
@@ -45,21 +43,18 @@ async function fetchStatus() {
     setMessage(error instanceof Error ? error.message : String(error), "error");
   }
 }
-
 function renderStatus(status) {
-  const dotClass = status.active ? (status.healthy ? "live" : "warn") : "";
+  const dotClass = status.active ? status.healthy ? "live" : "warn" : "";
   $("statusDot").className = "status-dot " + dotClass;
-  $("statusText").textContent = status.active ? (status.healthy ? "跟踪中" : "等待") : "未启动";
+  $("statusText").textContent = status.active ? status.healthy ? "跟踪中" : "等待" : "未启动";
   $("coordFrame").textContent = status.coordinate_frame || "rectified_left_camera";
   setMessage(status.message || "tracking stopped", status.healthy ? "live" : status.active ? "" : "error");
   $("btnStart").toggleAttribute("disabled", status.active);
   $("btnStop").toggleAttribute("disabled", !status.active);
-
   $("frameId").textContent = status.frame_id === null ? "-" : String(status.frame_id);
   $("fps").textContent = status.fps.toFixed(2);
   $("latency").textContent = status.latency_ms.toFixed(1) + " ms";
   $("match").textContent = status.matched ? `${status.left_detections}/${status.right_detections}` : "-";
-
   if (status.state) {
     $("position").textContent = formatVec(status.state.position_m);
     $("velocity").textContent = formatVec(status.state.velocity_mps);
@@ -71,31 +66,25 @@ function renderStatus(status) {
     $("speed").textContent = "-";
     $("confidence").textContent = "-";
   }
-
   $("epipolar").textContent = status.observation ? status.observation.epipolar_error_px.toFixed(2) + " px" : "-";
   $("reprojection").textContent = status.observation ? status.observation.reprojection_error_px.toFixed(2) + " px" : "-";
-  $("prediction").textContent = status.prediction
-    ? `${status.prediction.horizon_sec.toFixed(2)}s -> ${formatVec(status.prediction.future_position_m)}`
-    : "-";
+  $("prediction").textContent = status.prediction ? `${status.prediction.horizon_sec.toFixed(2)}s -> ${formatVec(status.prediction.future_position_m)}` : "-";
 }
-
 function setMessage(text, state) {
   const message = $("message");
   message.textContent = text;
   message.className = "message " + state;
 }
-
 function formatVec(point) {
   return `x=${point.x.toFixed(2)}, y=${point.y.toFixed(2)}, z=${point.z.toFixed(2)}`;
 }
-
 function refreshFrameImages() {
-  if (!lastStatus?.active) return;
+  if (!lastStatus?.active)
+    return;
   const stamp = Date.now();
   $("leftFrame").src = `/api/tracking/frame/left?t=${stamp}`;
   $("rightFrame").src = `/api/tracking/frame/right?t=${stamp}`;
 }
-
 function resizeCanvas() {
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
@@ -104,47 +93,45 @@ function resizeCanvas() {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   draw(lastStatus);
 }
-
 function draw(status) {
   const rect = canvas.getBoundingClientRect();
   ctx.clearRect(0, 0, rect.width, rect.height);
   ctx.fillStyle = "#0b0f17";
   ctx.fillRect(0, 0, rect.width, rect.height);
-
   const gutter = 18;
   const chartGap = 18;
   const chartWidth = (rect.width - gutter * 2 - chartGap) / 2;
   const chartHeight = rect.height - gutter * 2;
-  const topRect = {x: gutter, y: gutter, w: chartWidth, h: chartHeight};
-  const sideRect = {x: gutter + chartWidth + chartGap, y: gutter, w: chartWidth, h: chartHeight};
-
-  drawChart(status, topRect, "Top view", "X right", "Z forward", point => [point.x, point.z]);
-  drawChart(status, sideRect, "Side view", "Z forward", "Height -Y", point => [point.z, -point.y]);
+  const topRect = { x: gutter, y: gutter, w: chartWidth, h: chartHeight };
+  const sideRect = { x: gutter + chartWidth + chartGap, y: gutter, w: chartWidth, h: chartHeight };
+  drawChart(status, topRect, "Top view", "X right", "Z forward", (point) => [point.x, point.z]);
+  drawChart(status, sideRect, "Side view", "Z forward", "Height -Y", (point) => [point.z, -point.y]);
 }
-
 function drawChart(status, rect, title, xLabel, yLabel, project) {
   const trail = status?.trail_m || [];
   const future = status?.prediction?.future_points_m || [];
   const current = status?.state?.position_m || null;
   const observed = status?.observation?.position_m || null;
   const all = [...trail, ...future];
-  if (current) all.push(current);
-  if (observed) all.push(observed);
-
+  if (current)
+    all.push(current);
+  if (observed)
+    all.push(observed);
   const bounds = bounds2(all.map(project));
   drawGrid(rect, title, xLabel, yLabel);
   drawPolyline(trail, rect, bounds, project, "#2dd4bf", false);
   drawPolyline(future, rect, bounds, project, "#60a5fa", true);
-  if (observed) drawPoint(observed, rect, bounds, project, "#22c55e", 5);
-  if (current) drawPoint(current, rect, bounds, project, "#facc15", 7);
+  if (observed)
+    drawPoint(observed, rect, bounds, project, "#22c55e", 5);
+  if (current)
+    drawPoint(current, rect, bounds, project, "#facc15", 7);
 }
-
 function drawGrid(rect, title, xLabel, yLabel) {
   ctx.save();
   ctx.strokeStyle = "rgba(226, 232, 240, .16)";
   ctx.lineWidth = 1;
   ctx.strokeRect(rect.x, rect.y, rect.w, rect.h);
-  for (let i = 1; i < 5; i++) {
+  for (let i = 1;i < 5; i++) {
     const x = rect.x + rect.w * i / 5;
     const y = rect.y + rect.h * i / 5;
     ctx.beginPath();
@@ -163,25 +150,27 @@ function drawGrid(rect, title, xLabel, yLabel) {
   ctx.fillText(yLabel, rect.x + 12, rect.y + 42);
   ctx.restore();
 }
-
 function drawPolyline(points, rect, bounds, project, color, dashed) {
-  if (points.length < 2) return;
+  if (points.length < 2)
+    return;
   ctx.save();
   ctx.strokeStyle = color;
   ctx.lineWidth = 3;
   ctx.lineJoin = "round";
   ctx.lineCap = "round";
-  if (dashed) ctx.setLineDash([8, 7]);
+  if (dashed)
+    ctx.setLineDash([8, 7]);
   ctx.beginPath();
   points.forEach((point, index) => {
     const [x, y] = mapPoint(project(point), rect, bounds);
-    if (index === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
+    if (index === 0)
+      ctx.moveTo(x, y);
+    else
+      ctx.lineTo(x, y);
   });
   ctx.stroke();
   ctx.restore();
 }
-
 function drawPoint(point, rect, bounds, project, color, radius) {
   const [x, y] = mapPoint(project(point), rect, bounds);
   ctx.save();
@@ -194,9 +183,9 @@ function drawPoint(point, rect, bounds, project, color, radius) {
   ctx.stroke();
   ctx.restore();
 }
-
 function bounds2(points) {
-  if (!points.length) return {x: -1, y: -1, w: 2, h: 2};
+  if (!points.length)
+    return { x: -1, y: -1, w: 2, h: 2 };
   let minX = Infinity;
   let maxX = -Infinity;
   let minY = Infinity;
@@ -211,15 +200,13 @@ function bounds2(points) {
   const height = Math.max(maxY - minY, 0.5);
   const padX = Math.max(width * 0.12, 0.1);
   const padY = Math.max(height * 0.12, 0.1);
-  return {x: minX - padX, y: minY - padY, w: width + padX * 2, h: height + padY * 2};
+  return { x: minX - padX, y: minY - padY, w: width + padX * 2, h: height + padY * 2 };
 }
-
 function mapPoint(point, rect, bounds) {
-  const x = rect.x + ((point[0] - bounds.x) / bounds.w) * rect.w;
-  const y = rect.y + rect.h - ((point[1] - bounds.y) / bounds.h) * rect.h;
+  const x = rect.x + (point[0] - bounds.x) / bounds.w * rect.w;
+  const y = rect.y + rect.h - (point[1] - bounds.y) / bounds.h * rect.h;
   return [x, y];
 }
-
 $("btnStart").addEventListener("click", () => void startTracking());
 $("btnStop").addEventListener("click", () => void stopTracking());
 window.addEventListener("resize", resizeCanvas);
