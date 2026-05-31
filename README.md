@@ -39,7 +39,6 @@ scripts/                     标定、采集、评估和流水线脚本
 docs/                        工作流说明
 data/raw/                    本地采集数据和打包数据，Git 忽略
 runs/                        本地运行输出，Git 忽略
-third_party/                 外部项目 checkout，Git 忽略
 ```
 
 ## YOLO 标注
