@@ -6,7 +6,7 @@ import pytest
 
 from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
 from boardweb.config import CharucoConfig, TrackingConfig
-from boardweb.live_tracking import _predict_camera_frame, build_tracking_capture_pipeline
+from boardweb.live_tracking import _predict_camera_frame, _target_from_state, build_tracking_capture_pipeline
 from boardweb.models import Mode
 from boardweb.pipeline import (
     CalibrationFrameAnalyzer,
@@ -143,6 +143,41 @@ def test_camera_frame_prediction_uses_configured_gravity_vector() -> None:
     assert prediction.future_position_m.y == pytest.approx(7.0)
     assert prediction.future_position_m.z == pytest.approx(2.75)
     assert len(prediction.future_points_m) == 3
+
+
+def test_tracking_target_maps_landing_to_gazebo_axes() -> None:
+    state = BallState3D(
+        frame_id=7,
+        timestamp=123.0,
+        x=0.5,
+        y=-1.0,
+        z=2.0,
+        vx=0.2,
+        vy=0.0,
+        vz=0.4,
+        confidence=0.9,
+        source="test",
+        last_observation_age_ms=0.0,
+        tracking_status="tracked",
+        is_predicted_only=False,
+        position_covariance=0.0,
+        velocity_covariance=0.0,
+    )
+    cfg = TrackingConfig(
+        gravity_camera_mps2=(0.0, 10.0, 0.0),
+        target_landing_axis="y",
+        target_landing_value_m=0.0,
+        target_gazebo_x_axis="z",
+        target_gazebo_y_axis="x",
+    )
+
+    target = _target_from_state(state, cfg)
+
+    assert target is not None
+    assert target.time_to_target_sec == pytest.approx((0.2) ** 0.5, abs=1e-4)
+    assert target.gazebo_position_m.x == pytest.approx(2.0 + 0.4 * target.time_to_target_sec, abs=1e-4)
+    assert target.gazebo_position_m.y == pytest.approx(0.5 + 0.2 * target.time_to_target_sec, abs=1e-4)
+    assert target.topic == "/omni3_api/target"
 
 
 def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:

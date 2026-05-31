@@ -41,6 +41,7 @@ yolo/dataset_backup_20260528_002512/*
 yolo/dataset_new_*/
 yolo/dataset/frame_manifest.csv
 yolo/dataset/splits/
+yolo/dataset/**/*.cache
 yolo/exports/
 yolo/runs/
 yolo/.venv-yolo-cu128/
@@ -48,6 +49,7 @@ yolo/.venv-yolo-cu128/
 # External references checked out locally.
 third_party/
 references/TennisProject/
+TennisWeb/
 
 # Local hardware experiments.
 kernel_work/

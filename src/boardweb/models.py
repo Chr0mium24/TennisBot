@@ -14,6 +14,12 @@ class Mode(str, Enum):
     TRACKING = "tracking"
 
 
+class TrackingSource(str, Enum):
+    CAMERA = "camera"
+    UPLOAD = "upload"
+    SIMULATION = "simulation"
+
+
 class CameraStatus(BaseModel):
     name: str
     pid: int | None = None
@@ -44,6 +50,17 @@ class CommandResponse(BaseModel):
 
 class FileBatchRequest(BaseModel):
     filenames: list[str]
+
+
+class TrackingStartRequest(BaseModel):
+    source: TrackingSource = TrackingSource.CAMERA
+    upload_id: str | None = None
+
+
+class TrackingUploadResponse(CommandResponse):
+    upload_id: str | None = None
+    left_filename: str | None = None
+    right_filename: str | None = None
 
 
 class CalibrationCameraStatus(BaseModel):
@@ -113,10 +130,22 @@ class TrackingPrediction3D(BaseModel):
     future_points_m: list[Vector3] = Field(default_factory=list)
 
 
+class TrackingTarget3D(BaseModel):
+    frame_id: int
+    timestamp: float
+    camera_position_m: Vector3
+    gazebo_position_m: Vector3
+    time_to_target_sec: float
+    topic: str
+    target_frame_id: str
+
+
 class TrackingStatusResponse(BaseModel):
     active: bool = False
     healthy: bool = False
     message: str = "tracking stopped"
+    source: TrackingSource | None = None
+    upload_id: str | None = None
     coordinate_frame: str = "rectified_left_camera"
     frame_id: int | None = None
     timestamp: float | None = None
@@ -133,4 +162,5 @@ class TrackingStatusResponse(BaseModel):
     observation: TrackingObservation3D | None = None
     state: TrackingState3D | None = None
     prediction: TrackingPrediction3D | None = None
+    target: TrackingTarget3D | None = None
     trail_m: list[Vector3] = Field(default_factory=list)

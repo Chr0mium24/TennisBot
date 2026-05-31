@@ -3,6 +3,7 @@ from __future__ import annotations
 import logging
 import math
 import os
+import re
 import threading
 import time
 from collections import deque
@@ -18,8 +19,10 @@ try:
         TrackingDetection2D,
         TrackingObservation3D,
         TrackingPrediction3D,
+        TrackingSource,
         TrackingState3D,
         TrackingStatusResponse,
+        TrackingTarget3D,
         Vector3,
     )
 except ModuleNotFoundError:
@@ -28,8 +31,10 @@ except ModuleNotFoundError:
         TrackingDetection2D,
         TrackingObservation3D,
         TrackingPrediction3D,
+        TrackingSource,
         TrackingState3D,
         TrackingStatusResponse,
+        TrackingTarget3D,
         Vector3,
     )
 from tennisbotcv.detectors import DetectorSpec, build_detector
@@ -54,6 +59,9 @@ def _default_app_root() -> Path:
 
 APP_ROOT = APP_ROOT or _default_app_root()
 
+_AXIS_INDEX = {"x": 0, "y": 1, "z": 2}
+_UPLOAD_ID_RE = re.compile(r"^[A-Za-z0-9_-]+$")
+
 
 class LiveTrackingManager:
     def __init__(self, config: BoardConfig, on_exit: Callable[[], None] | None = None) -> None:
@@ -62,19 +70,30 @@ class LiveTrackingManager:
         self._lock = threading.Lock()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
+        self._source = TrackingSource.CAMERA
+        self._upload_id: str | None = None
         self._status = self._stopped_status("tracking stopped")
         self._frames: dict[str, bytes] = {}
 
-    def start(self) -> str:
+    def start(self, source: TrackingSource | str = TrackingSource.CAMERA, upload_id: str | None = None) -> str:
+        source = TrackingSource(source)
+        if source == TrackingSource.SIMULATION:
+            raise ValueError("Simulation mode runs in the TennisWeb frontend")
+        if source == TrackingSource.UPLOAD and not upload_id:
+            raise ValueError("upload_id is required for uploaded video tracking")
         with self._lock:
             if self._thread is not None and self._thread.is_alive():
                 return "Tracking already running"
             self._stop_event.clear()
             self._frames = {}
+            self._source = source
+            self._upload_id = upload_id
             self._status = TrackingStatusResponse(
                 active=True,
                 healthy=False,
                 message="tracking starting",
+                source=source,
+                upload_id=upload_id,
                 calibration_path=str(_resolve_repo_path(self._config.tracking.calibration_path)),
                 model_path=str(_resolve_repo_path(self._config.tracking.yolo_model_path)),
             )
@@ -105,6 +124,9 @@ class LiveTrackingManager:
         capture_left: cv2.VideoCapture | None = None
         capture_right: cv2.VideoCapture | None = None
         should_release_mode = True
+        with self._lock:
+            source = self._source
+            upload_id = self._upload_id
         try:
             cfg = self._config.tracking
             calibration_path = _resolve_repo_path(cfg.calibration_path)
@@ -116,8 +138,11 @@ class LiveTrackingManager:
 
             calibration = StereoCalibration.load(calibration_path)
             target_size = _capture_size(cfg, calibration)
-            capture_left = _open_capture(self._config.cameras[0], self._config.pipeline.fps, target_size, cfg)
-            capture_right = _open_capture(self._config.cameras[1], self._config.pipeline.fps, target_size, cfg)
+            if source == TrackingSource.UPLOAD:
+                capture_left, capture_right = _open_upload_capture_pair(self._config, upload_id)
+            else:
+                capture_left = _open_capture(self._config.cameras[0], self._config.pipeline.fps, target_size, cfg)
+                capture_right = _open_capture(self._config.cameras[1], self._config.pipeline.fps, target_size, cfg)
 
             left_map_x, left_map_y, right_map_x, right_map_y = calibration.build_rectify_maps()
             detector_spec = _detector_spec(cfg, model_path)
@@ -146,6 +171,8 @@ class LiveTrackingManager:
                     active=True,
                     healthy=True,
                     message="tracking running",
+                    source=source,
+                    upload_id=upload_id,
                     coordinate_frame="rectified_left_camera",
                     calibration_path=str(calibration_path),
                     model_path=str(model_path),
@@ -158,6 +185,16 @@ class LiveTrackingManager:
                 ok_left, left = capture_left.read()
                 ok_right, right = capture_right.read()
                 if not ok_left or not ok_right or left is None or right is None:
+                    if source == TrackingSource.UPLOAD:
+                        self._set_status(
+                            self._done_status(
+                                "uploaded video finished",
+                                source=source,
+                                upload_id=upload_id,
+                                frame_id=frame_id,
+                            )
+                        )
+                        break
                     self._set_status(self._error_status("camera frame read failed", frame_id))
                     time.sleep(0.2)
                     continue
@@ -175,6 +212,7 @@ class LiveTrackingManager:
                 observation = _build_observation(calibration, match) if match is not None else None
                 state = estimator.update(observation, timestamp, frame_id)
                 prediction = _predict_camera_frame(state, cfg)
+                target = _target_from_state(state, cfg)
                 if state is not None:
                     trail.append(_vec3((state.x, state.y, state.z)))
 
@@ -195,6 +233,8 @@ class LiveTrackingManager:
                         active=True,
                         healthy=True,
                         message="tracking running",
+                        source=source,
+                        upload_id=upload_id,
                         coordinate_frame="rectified_left_camera",
                         frame_id=frame_id,
                         timestamp=timestamp,
@@ -211,6 +251,7 @@ class LiveTrackingManager:
                         observation=_observation_model(observation, match) if observation is not None and match else None,
                         state=_state_model(state),
                         prediction=prediction,
+                        target=target,
                         trail_m=list(trail),
                     )
                 )
@@ -246,6 +287,8 @@ class LiveTrackingManager:
             active=False,
             healthy=False,
             message=message,
+            source=self._source,
+            upload_id=self._upload_id,
             calibration_path=str(_resolve_repo_path(cfg.calibration_path)),
             model_path=str(_resolve_repo_path(cfg.yolo_model_path)),
         )
@@ -256,6 +299,28 @@ class LiveTrackingManager:
             active=False,
             healthy=False,
             message=message,
+            source=self._source,
+            upload_id=self._upload_id,
+            updated_at=time.time(),
+            calibration_path=str(_resolve_repo_path(cfg.calibration_path)),
+            model_path=str(_resolve_repo_path(cfg.yolo_model_path)),
+        )
+
+    def _done_status(
+        self,
+        message: str,
+        source: TrackingSource,
+        upload_id: str | None,
+        frame_id: int | None,
+    ) -> TrackingStatusResponse:
+        cfg = self._config.tracking
+        return TrackingStatusResponse(
+            active=False,
+            healthy=True,
+            message=message,
+            source=source,
+            upload_id=upload_id,
+            frame_id=frame_id,
             updated_at=time.time(),
             calibration_path=str(_resolve_repo_path(cfg.calibration_path)),
             model_path=str(_resolve_repo_path(cfg.yolo_model_path)),
@@ -336,6 +401,72 @@ def _predict_camera_frame(state: BallState3D | None, cfg: TrackingConfig) -> Tra
     )
 
 
+def _target_from_state(state: BallState3D | None, cfg: TrackingConfig) -> TrackingTarget3D | None:
+    if state is None:
+        return None
+
+    p0 = np.array([state.x, state.y, state.z], dtype=np.float64)
+    v0 = np.array([state.vx, state.vy, state.vz], dtype=np.float64)
+    gravity = np.array(cfg.gravity_camera_mps2, dtype=np.float64)
+    axis = _axis_index(cfg.target_landing_axis)
+    t = _solve_axis_plane_time(
+        p0[axis],
+        v0[axis],
+        0.5 * gravity[axis],
+        cfg.target_landing_value_m,
+        max_time=max(0.05, float(cfg.target_max_time_sec)),
+    )
+    if t is None:
+        return None
+
+    camera_point = p0 + v0 * t + 0.5 * gravity * t * t
+    gazebo_x = _axis_value(camera_point, cfg.target_gazebo_x_axis) * cfg.target_gazebo_x_scale + cfg.target_gazebo_x_offset_m
+    gazebo_y = _axis_value(camera_point, cfg.target_gazebo_y_axis) * cfg.target_gazebo_y_scale + cfg.target_gazebo_y_offset_m
+    return TrackingTarget3D(
+        frame_id=state.frame_id,
+        timestamp=state.timestamp,
+        camera_position_m=_vec3(camera_point),
+        gazebo_position_m=_vec3((gazebo_x, gazebo_y, 0.0)),
+        time_to_target_sec=round(float(t), 4),
+        topic=cfg.target_topic,
+        target_frame_id=cfg.target_frame_id,
+    )
+
+
+def _solve_axis_plane_time(
+    position: float,
+    velocity: float,
+    accel_half: float,
+    plane_value: float,
+    max_time: float,
+) -> float | None:
+    c = float(position - plane_value)
+    b = float(velocity)
+    a = float(accel_half)
+    candidates: list[float] = []
+    if abs(a) < 1e-9:
+        if abs(b) > 1e-9:
+            candidates.append(-c / b)
+    else:
+        discriminant = b * b - 4.0 * a * c
+        if discriminant >= 0.0:
+            sqrt_d = math.sqrt(discriminant)
+            candidates.extend(((-b - sqrt_d) / (2.0 * a), (-b + sqrt_d) / (2.0 * a)))
+    positive = [value for value in candidates if 0.01 <= value <= max_time]
+    return min(positive) if positive else None
+
+
+def _axis_index(axis: str) -> int:
+    value = axis.lower()
+    if value not in _AXIS_INDEX:
+        raise ValueError(f"axis must be one of x, y, z: {axis}")
+    return _AXIS_INDEX[value]
+
+
+def _axis_value(point: np.ndarray, axis: str) -> float:
+    return float(point[_axis_index(axis)])
+
+
 def _detector_spec(cfg: TrackingConfig, model_path: Path) -> DetectorSpec:
     return DetectorSpec(
         confidence_threshold=cfg.confidence_threshold,
@@ -369,6 +500,28 @@ def _open_capture(
         capture.release()
         raise RuntimeError(f"Cannot open tracking camera {cam.name}: {device}")
     return capture
+
+
+def _open_upload_capture_pair(config: BoardConfig, upload_id: str | None) -> tuple[cv2.VideoCapture, cv2.VideoCapture]:
+    left_path, right_path = _upload_pair_paths(config, upload_id)
+    left = cv2.VideoCapture(str(left_path))
+    right = cv2.VideoCapture(str(right_path))
+    if left.isOpened() and right.isOpened():
+        return left, right
+    left.release()
+    right.release()
+    raise RuntimeError(f"Cannot open uploaded stereo videos: {left_path.name}, {right_path.name}")
+
+
+def _upload_pair_paths(config: BoardConfig, upload_id: str | None) -> tuple[Path, Path]:
+    if not upload_id or not _UPLOAD_ID_RE.match(upload_id):
+        raise RuntimeError("Invalid tracking upload id")
+    upload_dir = _resolve_repo_path(config.snapshot_dir) / "tracking_uploads" / upload_id
+    left_candidates = sorted(upload_dir.glob("left.*"))
+    right_candidates = sorted(upload_dir.glob("right.*"))
+    if not left_candidates or not right_candidates:
+        raise RuntimeError(f"Uploaded stereo pair not found: {upload_id}")
+    return left_candidates[0], right_candidates[0]
 
 
 def _capture_size(cfg: TrackingConfig, calibration: StereoCalibration) -> tuple[int, int]:

@@ -3,13 +3,14 @@ from __future__ import annotations
 import logging
 import subprocess
 import tempfile
+import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -25,7 +26,10 @@ try:
         RecordingsResponse,
         RecordingInfo,
         StatusResponse,
+        TrackingSource,
+        TrackingStartRequest,
         TrackingStatusResponse,
+        TrackingUploadResponse,
     )
     from boardweb.live_tracking import LiveTrackingManager
     from boardweb.pipeline import PREVIEW_BOUNDARY, ProcessManager
@@ -41,7 +45,10 @@ except ModuleNotFoundError:
         RecordingsResponse,
         RecordingInfo,
         StatusResponse,
+        TrackingSource,
+        TrackingStartRequest,
         TrackingStatusResponse,
+        TrackingUploadResponse,
     )
     from pipeline import PREVIEW_BOUNDARY, ProcessManager
 
@@ -93,6 +100,14 @@ async def live_tracking() -> HTMLResponse:
     return HTMLResponse(content="<h1>TennisBot Live Tracking</h1><p>No live.html found</p>")
 
 
+@app.get("/tennisweb", response_class=HTMLResponse)
+async def tennisweb() -> HTMLResponse:
+    tennisweb_path = STATIC_DIR / "tennisweb" / "index.html"
+    if tennisweb_path.exists():
+        return HTMLResponse(content=tennisweb_path.read_text(encoding="utf-8"))
+    return HTMLResponse(content="<h1>TennisWeb</h1><p>No TennisWeb build found</p>")
+
+
 @app.get("/api/status", response_model=StatusResponse)
 async def get_status() -> StatusResponse:
     cameras = [manager.camera_status(cam) for cam in BOARD_CONFIG.cameras]
@@ -105,10 +120,13 @@ async def get_status() -> StatusResponse:
 
 
 @app.post("/api/tracking/start", response_model=CommandResponse)
-async def tracking_start() -> CommandResponse:
+async def tracking_start(req: TrackingStartRequest | None = None) -> CommandResponse:
     try:
+        req = req or TrackingStartRequest()
+        if req.source == TrackingSource.SIMULATION:
+            return CommandResponse(ok=False, message="Simulation mode runs in the TennisWeb frontend")
         manager.start_tracking()
-        message = tracker.start()
+        message = tracker.start(source=req.source, upload_id=req.upload_id)
         return CommandResponse(ok=True, message=message)
     except Exception as exc:
         logger.exception("Failed to start live tracking")
@@ -130,6 +148,33 @@ async def tracking_stop() -> CommandResponse:
 @app.get("/api/tracking/status", response_model=TrackingStatusResponse)
 async def tracking_status() -> TrackingStatusResponse:
     return tracker.status()
+
+
+@app.post("/api/tracking/upload", response_model=TrackingUploadResponse)
+async def tracking_upload(
+    left: UploadFile = File(...),
+    right: UploadFile = File(...),
+) -> TrackingUploadResponse:
+    upload_id = datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8]
+    upload_dir = BOARD_CONFIG.snapshot_dir / "tracking_uploads" / upload_id
+    upload_dir.mkdir(parents=True, exist_ok=True)
+    left_path = upload_dir / f"left{_safe_upload_suffix(left.filename)}"
+    right_path = upload_dir / f"right{_safe_upload_suffix(right.filename)}"
+    try:
+        await _save_upload(left, left_path)
+        await _save_upload(right, right_path)
+        return TrackingUploadResponse(
+            ok=True,
+            message="Uploaded stereo video pair",
+            upload_id=upload_id,
+            left_filename=left.filename,
+            right_filename=right.filename,
+        )
+    except Exception as exc:
+        logger.exception("Failed to upload tracking videos")
+        for path in (left_path, right_path):
+            path.unlink(missing_ok=True)
+        return TrackingUploadResponse(ok=False, message=str(exc))
 
 
 @app.get("/api/tracking/frame/{side}")
@@ -413,6 +458,20 @@ def _normalize_zip_format(zip_format: str) -> str:
     if value not in {"h264", "mp4"}:
         raise HTTPException(status_code=400, detail="format must be h264 or mp4")
     return value
+
+
+def _safe_upload_suffix(filename: str | None) -> str:
+    suffix = Path(filename or "").suffix.lower()
+    return suffix if suffix in {".mp4", ".mov", ".mkv", ".avi", ".h264"} else ".mp4"
+
+
+async def _save_upload(upload: UploadFile, path: Path) -> None:
+    with path.open("wb") as dst:
+        while True:
+            chunk = await upload.read(1024 * 1024)
+            if not chunk:
+                break
+            dst.write(chunk)
 
 
 def _write_zip_entry(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:

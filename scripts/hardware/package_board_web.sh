@@ -9,6 +9,12 @@ OUT_DIR=${1:-"$REPO_ROOT/dist/board_web_rk3576"}
 OUT_PARENT=$(dirname "$OUT_DIR")
 OUT_NAME=$(basename "$OUT_DIR")
 
+if command -v bun >/dev/null 2>&1 && [ -f "$REPO_ROOT/src/boardweb/frontend/package.json" ]; then
+    (cd "$REPO_ROOT/src/boardweb/frontend" && bun run build)
+else
+    echo "warning: bun not found; using existing boardweb static assets" >&2
+fi
+
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 

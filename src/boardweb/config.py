@@ -9,6 +9,17 @@ def _env_path(name: str, default: str) -> Path:
     return Path(os.environ.get(name, default))
 
 
+def _env_float(name: str, default: float) -> float:
+    raw = os.environ.get(name)
+    if raw is None or raw == "":
+        return default
+    return float(raw)
+
+
+def _env_str(name: str, default: str) -> str:
+    return os.environ.get(name, default)
+
+
 @dataclass(frozen=True)
 class CameraConfig:
     name: str
@@ -83,6 +94,18 @@ class TrackingConfig:
     prediction_samples: int = 28
     gravity_camera_mps2: tuple[float, float, float] = (0.0, 9.81, 0.0)
     trail_points: int = 80
+
+    target_topic: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_TOPIC", "/omni3_api/target"))
+    target_frame_id: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_FRAME_ID", "world"))
+    target_landing_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_LANDING_AXIS", "y"))
+    target_landing_value_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_LANDING_VALUE_M", 0.0))
+    target_max_time_sec: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_MAX_TIME_SEC", 4.0))
+    target_gazebo_x_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_X_AXIS", "z"))
+    target_gazebo_y_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_Y_AXIS", "x"))
+    target_gazebo_x_scale: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_X_SCALE", 1.0))
+    target_gazebo_y_scale: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_Y_SCALE", 1.0))
+    target_gazebo_x_offset_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_X_OFFSET_M", 0.0))
+    target_gazebo_y_offset_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_Y_OFFSET_M", 0.0))
 
 
 @dataclass(frozen=True)

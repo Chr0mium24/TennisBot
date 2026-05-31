@@ -9,13 +9,14 @@ dependencies = [
     "numpy>=2.0.0",
     "opencv-python>=4.13.0.92",
     "pydantic>=2.0.0",
+    "python-multipart>=0.0.29",
     "ultralytics>=8.4.46",
     "uvicorn>=0.34.0",
 ]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
-norecursedirs = ["kernel_work"]
+norecursedirs = ["kernel_work", "TennisWeb"]
 
 [dependency-groups]
 dev = [
