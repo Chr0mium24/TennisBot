@@ -61,17 +61,17 @@ bun run dev
 
 注意：YOLO 标注器和 Charuco 帧对复核默认端口都是 `8765`，不能同时占用同一个端口；需要同时运行时给其中一个传 `--port`。
 
-## 本机独立 TennisWeb
+## 本机仿真 TennisWeb
 
-当前机器上保留的独立 TennisWeb 项目在仓库外：
+本机仿真 TennisWeb 已迁入当前仓库：
 
 | 路径 | 默认访问方式 | 说明 |
 | --- | --- | --- |
-| `/home/cr/Codes/TennisWeb/` | `cd /home/cr/Codes/TennisWeb && bun run dev`，默认 `http://localhost:5173/` | 仓库外的独立项目路径 |
+| `web/tennisweb/` | `cd web/tennisweb && bun run dev`，默认 `http://localhost:5173/` | 本机 ROS/Gazebo 仿真前端 |
 
-根目录 `TennisWeb/` 已删除；`.gitignore` 仍保留该路径，防止以后临时 checkout 被误提交。
+根目录 `TennisWeb/` 已删除；`.gitignore` 仍保留该路径，防止以后临时 checkout 被误提交。旧的仓库外 `/home/cr/Codes/TennisWeb/` 可作为历史来源参考，但当前正式源码在 `web/tennisweb/`。
 
-这个独立 TennisWeb 是完整的 React/Three/Vite 可视化与 ROS2/Gazebo 联动前端，保留浏览器侧自动/手动发球和仿真联动流程。板端 `/tennisweb` 是真实相机版本，去掉了浏览器侧发球模拟，改为调用板端 `/api/tracking/*` 和上传双目视频。两边应该通过 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene` 保持协议、坐标和场景同步。
+这个 TennisWeb 是完整的 React/Three/Vite 可视化与 ROS2/Gazebo 联动前端，保留浏览器侧自动/手动发球和仿真联动流程。板端 `/tennisweb` 是真实相机版本，去掉了浏览器侧发球模拟，改为调用板端 `/api/tracking/*` 和上传双目视频。两边通过 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene` 共享协议、坐标、ROS topic、rosbridge 封装、球场和小车 3D 场景。
 
 ## 数量总结
 
@@ -79,7 +79,7 @@ bun run dev
 
 - 板端 Web：5 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`。
 - 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
-- 本机独立 TennisWeb：1 个仓库外独立应用，路径是 `/home/cr/Codes/TennisWeb/`。
+- 本机仿真 TennisWeb：1 个仓库内 Bun/Vite 应用，路径是 `web/tennisweb/`。
 
 按“仓库里的 HTML 文件”计数：
 
@@ -90,10 +90,8 @@ bun run dev
 - `board/static/tennisweb/index.html`
 - `board/frontend/tennisweb/index.html`
 - `web/yolo-annotator/index.html`
+- `web/tennisweb/index.html`
 
 其中 `board/frontend/tennisweb/index.html` 是 Vite 源码入口，`board/static/tennisweb/index.html` 是它的构建产物；它们对应同一个真实接球页面。
 
-不计入受 git 跟踪 HTML 文件的本机路径：
-
-- `/home/cr/Codes/TennisWeb/index.html`
-- `/home/cr/Codes/TennisWeb/dist/index.html`
+不计入受 git 跟踪 HTML 文件的本机路径：旧的 `/home/cr/Codes/TennisWeb/` 外部 checkout。

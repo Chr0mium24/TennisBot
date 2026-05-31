@@ -6,6 +6,25 @@ export interface Vector3 {
 
 export type PlainVector = Vector3;
 
+export type LaunchEdge = 'near' | 'far' | 'left' | 'right';
+
+export interface LaunchParams {
+  edge: LaunchEdge;
+  edgePosition: number;
+  speed: number;
+  direction: number;
+  launchHeight: number;
+}
+
+export interface RobotCameraMountDef {
+  id: string;
+  label: string;
+  fov: number;
+  yaw: number;
+  pitch: number;
+  position: [number, number, number];
+}
+
 export type CatchAttemptStatus = 'idle' | 'tracking' | 'caught' | 'missed';
 
 export interface CatchAttempt {

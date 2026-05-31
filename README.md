@@ -28,7 +28,7 @@ uv run pytest
 
 ```text
 board/                       板端完整项目：后端、前端、静态产物、部署和硬件脚本
-web/                         本机浏览器工具入口和独立 TennisWeb 接入说明
+web/                         本机浏览器工具和仿真 TennisWeb
 yolo/                        YOLO 数据集、标注、训练配置、模型权重和打包工作区
 packages/
   tennisbotcv/               Python 双目、检测、三维轨迹核心包

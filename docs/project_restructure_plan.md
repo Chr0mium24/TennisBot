@@ -7,10 +7,10 @@
 当前仓库里有三类东西混在一起：
 
 - 板端完整应用：FastAPI 后端、相机管线、板端静态页面、板端 React/Three 真实接球页、RK3576 部署脚本、硬件配置脚本。
-- 本机 Web 应用和工具：独立 TennisWeb 仿真前端、YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
+- 本机 Web 应用和工具：仓库内 TennisWeb 仿真前端、YOLO 标注器、Charuco 帧对复核、轨迹 HTML 报告。
 - 共享算法库和训练/评估脚本：`tennisbotcv` 双目、检测、状态估计、轨迹预测等核心逻辑，以及 YOLO 数据集脚本。
 
-最容易失控的点是：板端 `/tennisweb` 和本机独立 TennisWeb 都有 3D 网球场景、小车模型、轨迹、ROS/Gazebo 通信，但一个面对真实相机/上传视频，一个面对浏览器仿真/Gazebo。如果继续复制组件和协议，两边会慢慢漂移。
+最容易失控的点是：板端 `/tennisweb` 和本机仿真 TennisWeb 都有 3D 网球场景、小车模型、轨迹、ROS/Gazebo 通信，但一个面对真实相机/上传视频，一个面对浏览器仿真/Gazebo。如果继续复制组件和协议，两边会慢慢漂移。
 
 ## 重构目标
 
@@ -113,7 +113,7 @@ docs/
 
 `web` 是本机 Web 项目集合，包含：
 
-- 独立 TennisWeb：完整仿真和 ROS/Gazebo 联动前端。
+- TennisWeb：完整仿真和 ROS/Gazebo 联动前端。
 - YOLO 标注器：本机数据标注工具。
 - Charuco 帧对复核：本机标定图人工复核工具。
 - 轨迹报告：离线生成的交互式轨迹 HTML 查看器。
@@ -261,7 +261,7 @@ packages/tennis-contracts/src/coordinates.ts
 ### 第 0 阶段：冻结清单
 
 - 保持现有运行路径不变。
-- 文档列清楚板端页面、本机工具页、独立 TennisWeb、共享资产。
+- 文档列清楚板端页面、本机工具页、本机仿真 TennisWeb、共享资产。
 - 所有新改动继续 commit，保证随时可回退。
 
 ### 第 1 阶段：抽共享协议
@@ -294,8 +294,8 @@ packages/tennis-contracts/src/coordinates.ts
 ### 第 5 阶段：整理 web 项目
 
 - 把受 git 管理的本机工具逐步归到 `web/`。
-- 独立 TennisWeb 如果要纳入本仓库，先决定是 submodule、subtree 还是直接迁移源码。
-- 迁移前必须保留原有 `bun run dev`、`bun run build` 体验。
+- 本机仿真 TennisWeb 已直接迁入 `web/tennisweb/`，并作为 `@tennisbot/sim-tennisweb` workspace 运行。
+- 迁移后必须保留原有 `bun run dev`、`bun run build` 体验。
 
 ### 第 6 阶段：打包和 CI
 
@@ -304,24 +304,23 @@ packages/tennis-contracts/src/coordinates.ts
 - 增加最小验证命令：
   - `uv run pytest`
   - `cd board/frontend && bun run build`
-  - `cd /home/cr/Codes/TennisWeb && bun run build`（如果要验证仓库外独立仿真前端）
+  - `bun run build:sim-tennisweb`
   - shared package typecheck/test
 
 ## 风险和约束
 
 - 板端路径和 `/userdata/board_web` 部署脚本对现场使用很敏感，不能一次性大改。
-- 根目录 `TennisWeb/` 已删除，`.gitignore` 仍保留该路径用于防误提交；若独立 TennisWeb 要纳入本仓库，迁移前要先决定它是正式源码、submodule、subtree 还是继续作为外部本机 checkout。
+- 根目录 `TennisWeb/` 已删除，`.gitignore` 仍保留该路径用于防误提交；本机仿真 TennisWeb 的正式源码现在是 `web/tennisweb/`。
 - `position.z = time_to_target_sec` 是临时通信约定，抽共享包时必须先保留现状。
 - Python Pydantic 类型和 TS 类型必须有生成或测试约束，否则仍会漂移。
 - 共享场景包不要依赖板端 API，也不要依赖仿真发球逻辑，否则会把两个应用重新耦合回去。
 
-## 推荐先做的最小改动
+## 后续推荐最小改动
 
-下一步不建议直接搬目录。推荐先做：
+共享包和本机仿真迁入已经完成，后续推荐继续做：
 
-1. 继续把本机独立 TennisWeb 接入 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene`。
-2. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 `BoardTrackingStatus`。
-3. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
-4. 若独立 TennisWeb 要正式纳入本仓库，先决定 submodule、subtree 还是直接迁移源码。
+1. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 `BoardTrackingStatus`。
+2. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
+3. 把 `web/` 升级为统一本机工作台入口，统一 YOLO、标定复核、轨迹报告和仿真 TennisWeb。
 
-这一小步收益最大：先解决“同步漂移”问题，再慢慢整理目录。
+这一阶段的重点从“同步漂移”转为“类型生成”和“入口统一”。

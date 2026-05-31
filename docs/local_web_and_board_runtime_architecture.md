@@ -35,7 +35,7 @@ web/
   tennisweb/
 ```
 
-当前 `web/` 下已有的是本机工具入口和说明目录。后续可以把它升级为真正的 TypeScript/Bun 工作台，把各工具纳入统一导航。
+当前 `web/tennisweb/` 已是可运行的 TypeScript/Bun 仿真前端；其他本机工具仍以独立入口或说明目录存在。后续可以把 `web/` 升级为真正的统一工作台，把各工具纳入统一导航。
 
 本机工作台应包含：
 
@@ -198,7 +198,7 @@ camera-recorder.service       相机录制服务
 packages/
   tennis-contracts/   状态类型、坐标定义、ROS topic 约定
   tennis-ros/         rosbridge 发布订阅封装
-  tennis-scene/       React/Three 网球场景、小车、球场、轨迹组件
+  tennis-scene/       React/Three 网球场景、小车模型、球场、相机挂载、场景舞台
 ```
 
 差异保留在各自适配层：

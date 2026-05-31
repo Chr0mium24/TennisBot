@@ -59,6 +59,10 @@ function manualChunks(id: string) {
 export default defineConfig({
   base: '/static/tennisweb/',
   plugins: [react(), tailwindcss()],
+  optimizeDeps: {
+    exclude: ['@tennisbot/tennis-scene'],
+    include: ['@tennisbot/tennis-ros', 'roslib'],
+  },
   build: {
     outDir: '../../static/tennisweb',
     emptyOutDir: true,
