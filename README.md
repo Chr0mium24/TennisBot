@@ -179,7 +179,7 @@ bash scripts/data/record_board_stereo.sh /data/stereo/session_001
 
 ## 板端 Web 控制
 
-板端 Web 服务位于 `src/boardweb/`，根路径 `/` 是板端总览，录制页在 `/record`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。真实接球页在 `/tennisweb`，可以选择板端真实相机或上传双目视频，并把预测落点通过 rosbridge 发给小车。架构说明见 [docs/board_web_architecture.md](docs/board_web_architecture.md)。
+板端 Web 服务位于 `src/boardweb/`，根路径 `/` 是板端总览，录制页在 `/record`，用于低带宽预览、开始 / 停止录制、拍照、下载录制文件、MP4 转换和批量 ZIP 下载。实时跟踪页在 `/live`，会从双目相机在线读取画面、YOLO 检测网球、三角化出左相机 rectified 坐标系下的位置，并按配置的相机坐标重力向量外推预测轨迹。真实接球页在 `/tennisweb`，可以选择板端真实相机或上传双目视频，并把预测落点通过 rosbridge 发给小车。架构说明见 [docs/board_web_architecture.md](docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)。
 
 服务脚本：
 
