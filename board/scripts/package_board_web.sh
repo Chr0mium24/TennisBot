@@ -9,8 +9,8 @@ OUT_DIR=${1:-"$REPO_ROOT/dist/board_web_rk3576"}
 OUT_PARENT=$(dirname "$OUT_DIR")
 OUT_NAME=$(basename "$OUT_DIR")
 
-if command -v bun >/dev/null 2>&1 && [ -f "$REPO_ROOT/src/boardweb/frontend/package.json" ]; then
-    (cd "$REPO_ROOT/src/boardweb/frontend" && bun run build)
+if command -v bun >/dev/null 2>&1 && [ -f "$REPO_ROOT/board/frontend/package.json" ]; then
+    (cd "$REPO_ROOT/board/frontend" && bun run build)
 else
     echo "warning: bun not found; using existing boardweb static assets" >&2
 fi
@@ -18,10 +18,10 @@ fi
 rm -rf "$OUT_DIR"
 mkdir -p "$OUT_DIR"
 
-cp "$REPO_ROOT"/src/boardweb/*.py "$OUT_DIR"/
-cp -R "$REPO_ROOT/src/boardweb/static" "$OUT_DIR/static"
-cp -R "$REPO_ROOT/src/tennisbotcv" "$OUT_DIR/tennisbotcv"
-cp "$REPO_ROOT/scripts/hardware/board_web_svc.sh" "$OUT_DIR/board_web_svc.sh"
+cp "$REPO_ROOT"/board/backend/*.py "$OUT_DIR"/
+cp -R "$REPO_ROOT/board/static" "$OUT_DIR/static"
+cp -R "$REPO_ROOT/packages/tennisbotcv/src/tennisbotcv" "$OUT_DIR/tennisbotcv"
+cp "$REPO_ROOT/board/scripts/board_web_svc.sh" "$OUT_DIR/board_web_svc.sh"
 
 mkdir -p "$OUT_DIR/models/yolo" "$OUT_DIR/data/calibration"
 if [ -f "$REPO_ROOT/models/yolo/best.pt" ]; then

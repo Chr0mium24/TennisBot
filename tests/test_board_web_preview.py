@@ -4,17 +4,17 @@ from io import BytesIO
 import cv2
 import pytest
 
-from boardweb.app import app as board_app
-from boardweb.config import BoardConfig, CameraConfig, PipelineConfig
-from boardweb.config import CharucoConfig, TrackingConfig
-from boardweb.live_tracking import (
+from board.backend.app import app as board_app
+from board.backend.config import BoardConfig, CameraConfig, PipelineConfig
+from board.backend.config import CharucoConfig, TrackingConfig
+from board.backend.live_tracking import (
     _FirstLandingTargetGate,
     _predict_camera_frame,
     _target_from_state,
     build_tracking_capture_pipeline,
 )
-from boardweb.models import Mode
-from boardweb.pipeline import (
+from board.backend.models import Mode
+from board.backend.pipeline import (
     CalibrationFrameAnalyzer,
     PREVIEW_BOUNDARY,
     ProcessManager,
@@ -28,8 +28,8 @@ from tennisbotcv.stereo_types import BallObservation3D, BallState3D
 
 def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
     route_paths = {getattr(route, "path", None) for route in board_app.routes}
-    root_html = Path("src/boardweb/static/index.html").read_text(encoding="utf-8")
-    record_html = Path("src/boardweb/static/record.html").read_text(encoding="utf-8")
+    root_html = Path("board/static/index.html").read_text(encoding="utf-8")
+    record_html = Path("board/static/record.html").read_text(encoding="utf-8")
 
     assert "/" in route_paths
     assert "/record" in route_paths

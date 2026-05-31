@@ -25,7 +25,7 @@ package-dir = {"" = "packages/tennisbotcv/src"}
 where = ["packages/tennisbotcv/src"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src", "packages/tennisbotcv/src"]
+pythonpath = [".", "src", "packages/tennisbotcv/src"]
 norecursedirs = ["kernel_work", "TennisWeb"]
 
 [dependency-groups]
