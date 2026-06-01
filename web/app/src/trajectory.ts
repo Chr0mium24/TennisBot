@@ -54,6 +54,7 @@ interface TrajectoryConfig {
   stride: number;
   maxFrames: number;
   select: 'longest' | 'all' | 'range';
+  preprocessMode: 'raw' | 'outlier' | 'kalman';
 }
 
 interface TrajectoryJob {
@@ -229,6 +230,14 @@ export function renderTrajectoryPanel(): string {
             ${option('range', '帧范围', cfg.select)}
           </select>
         </label>
+        <label>
+          <span>预处理</span>
+          <select data-traj-field="preprocessMode">
+            ${option('kalman', '卡尔曼 + 剔除跳点', cfg.preprocessMode)}
+            ${option('outlier', '只剔除跳点', cfg.preprocessMode)}
+            ${option('raw', '原始三角化点', cfg.preprocessMode)}
+          </select>
+        </label>
         <div class="trajectory-run-actions">
           <button class="primary-link" data-traj-run ${busy ? 'disabled' : ''}>运行识别</button>
           ${job && job.state === 'running' ? `<button class="secondary-link" data-traj-cancel ${busy ? 'disabled' : ''}>取消</button>` : ''}
@@ -343,6 +352,7 @@ function configFromDefaults(payload: TrajectoryOptions): TrajectoryConfig {
     stride: payload.defaults.stride,
     maxFrames: 0,
     select: 'longest',
+    preprocessMode: 'kalman',
   };
 }
 

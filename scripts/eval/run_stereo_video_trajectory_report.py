@@ -28,6 +28,7 @@ from stereo_yolo_labels_trajectory import (  # noqa: E402
     add_velocities,
     build_fit,
     consecutive_runs,
+    preprocess_trajectory_rows,
     write_fit_csv,
     write_residual_csv,
     write_trajectory_csv,
@@ -83,6 +84,7 @@ def main() -> int:
     write_trajectory_csv(all_csv, rows)
 
     selected_rows = select_rows(rows, args.select, args.frame_start, args.frame_end)
+    selected_rows, preprocess_summary = preprocess_trajectory_rows(selected_rows, args, fps)
     selected_csv = output_dir / "trajectory_yolo_video_main.csv"
     write_trajectory_csv(selected_csv, selected_rows)
 
@@ -106,6 +108,7 @@ def main() -> int:
             "processed_frames": processed,
             "valid_triangulated_frames": len(rows),
             "selected_frames": [int(row["frame_id"]) for row in selected_rows],
+            "preprocess": preprocess_summary,
         }
     )
     fit_json.write_text(json.dumps(fit_summary, indent=2), encoding="utf-8")
@@ -177,6 +180,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--radius-sigma-px", type=float, default=12.0)
     parser.add_argument("--disable-radius-constraint", action="store_true")
     parser.add_argument("--optimizer-max-nfev", type=int, default=2500)
+    parser.add_argument("--preprocess-mode", choices=["raw", "outlier", "kalman"], default="kalman")
+    parser.add_argument("--outlier-mad-threshold", type=float, default=4.5)
+    parser.add_argument("--outlier-max-speed-mps", type=float, default=65.0)
+    parser.add_argument("--kalman-position-sigma-m", type=float, default=0.04)
+    parser.add_argument("--kalman-accel-sigma-mps2", type=float, default=35.0)
     return parser.parse_args()
 
 
@@ -414,6 +422,7 @@ def build_report(
         "bounce_frame": fit_summary.get("bounce_frame"),
         "bounce_timestamp": fit_summary.get("bounce_timestamp"),
         "bounce_position_camera_m": fit_summary.get("bounce_position_camera_m"),
+        "preprocess": fit_summary.get("preprocess"),
     }
     return {
         "version": 1,
@@ -433,6 +442,7 @@ def build_report(
             "frame_end": args.frame_end,
             "stride": args.stride,
             "select": args.select,
+            "preprocess_mode": args.preprocess_mode,
         },
         "frames": [report_frame(row) for row in rows],
         "fit": [report_fit(row) for row in fit_rows],

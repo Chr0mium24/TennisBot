@@ -129,6 +129,7 @@ def main() -> int:
     write_trajectory_csv(all_csv, rows)
 
     selected_rows = select_rows(rows, args)
+    selected_rows, preprocess_summary = preprocess_trajectory_rows(selected_rows, args, fps)
     selected_csv = output_dir / "trajectory_yolo_labels_main.csv"
     write_trajectory_csv(selected_csv, selected_rows)
 
@@ -152,6 +153,7 @@ def main() -> int:
             "common_labeled_frames": len(common_frames),
             "valid_triangulated_frames": len(rows),
             "selected_frames": [int(row["frame_id"]) for row in selected_rows],
+            "preprocess": preprocess_summary,
         }
     )
     fit_json.write_text(json.dumps(fit_summary, indent=2), encoding="utf-8")
@@ -183,6 +185,7 @@ def main() -> int:
             "fit_csv": str(fit_csv),
             "fit_json": str(fit_json),
             "fit_mode": args.fit_mode,
+            "preprocess": preprocess_summary,
             "bounce_frame": fit_summary.get("bounce_frame"),
         },
     }
@@ -230,6 +233,11 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--radius-sigma-px", type=float, default=12.0)
     parser.add_argument("--disable-radius-constraint", action="store_true")
     parser.add_argument("--optimizer-max-nfev", type=int, default=2500)
+    parser.add_argument("--preprocess-mode", choices=["raw", "outlier", "kalman"], default="kalman")
+    parser.add_argument("--outlier-mad-threshold", type=float, default=4.5)
+    parser.add_argument("--outlier-max-speed-mps", type=float, default=65.0)
+    parser.add_argument("--kalman-position-sigma-m", type=float, default=0.04)
+    parser.add_argument("--kalman-accel-sigma-mps2", type=float, default=35.0)
     return parser.parse_args()
 
 
@@ -353,6 +361,296 @@ def add_velocities(rows: list[dict[str, object]], fps: float) -> None:
             row["vy3d"] = round(float(velocity[1]), 6)
             row["vz3d"] = round(float(velocity[2]), 6)
             row["speed_mps"] = round(float(np.linalg.norm(velocity)), 6)
+
+
+def preprocess_trajectory_rows(
+    rows: list[dict[str, object]],
+    args: argparse.Namespace,
+    fps: float,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    mode = getattr(args, "preprocess_mode", "kalman")
+    copied = [dict(row) for row in rows]
+    summary: dict[str, object] = {
+        "mode": mode,
+        "input_points": len(rows),
+        "output_points": len(copied),
+        "removed_points": 0,
+        "removed_frames": [],
+        "kalman_applied": False,
+    }
+    if mode == "raw" or len(copied) < 3:
+        add_velocities(copied, fps)
+        return copied, summary
+
+    filtered, outlier_summary = remove_extreme_trajectory_points(
+        copied,
+        mad_threshold=float(getattr(args, "outlier_mad_threshold", 4.5)),
+        max_speed_mps=float(getattr(args, "outlier_max_speed_mps", 65.0)),
+    )
+    summary.update(outlier_summary)
+
+    required_points = required_preprocess_points(args)
+    if len(filtered) < required_points:
+        summary["outlier_filter_fallback"] = (
+            f"kept original selection because filtering left {len(filtered)} points; "
+            f"{required_points} are required for the selected fit"
+        )
+        filtered = copied
+        summary["output_points"] = len(filtered)
+        summary["removed_points"] = 0
+        summary["removed_frames"] = []
+
+    if mode == "kalman" and len(filtered) >= 3:
+        filtered, kalman_summary = smooth_rows_with_kalman(
+            filtered,
+            gravity_mps2=float(getattr(args, "gravity_mps2", 9.81)),
+            position_sigma_m=float(getattr(args, "kalman_position_sigma_m", 0.04)),
+            accel_sigma_mps2=float(getattr(args, "kalman_accel_sigma_mps2", 35.0)),
+        )
+        summary.update(kalman_summary)
+
+    add_velocities(filtered, fps)
+    summary["output_points"] = len(filtered)
+    return filtered, summary
+
+
+def required_preprocess_points(args: argparse.Namespace) -> int:
+    fit_mode = getattr(args, "fit_mode", "fixed-gravity-bounce")
+    if fit_mode in {"piecewise-bounce", "fixed-gravity-bounce"}:
+        return max(6, int(getattr(args, "min_bounce_side_points", 5)) * 2)
+    if fit_mode == "reprojection-single":
+        return 4
+    return 3
+
+
+def remove_extreme_trajectory_points(
+    rows: list[dict[str, object]],
+    *,
+    mad_threshold: float,
+    max_speed_mps: float,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    keep_frames = {int(row["frame_id"]) for row in rows}
+    local_scores = local_prediction_scores(rows)
+
+    finite_scores = np.array([score for score in local_scores.values() if math.isfinite(score)], dtype=np.float64)
+    if finite_scores.size:
+        median = float(np.median(finite_scores))
+        mad = float(np.median(np.abs(finite_scores - median)))
+        robust_sigma = 1.4826 * mad
+        local_threshold = max(0.18, median + max(0.0, mad_threshold) * max(robust_sigma, 1e-9))
+    else:
+        median = 0.0
+        robust_sigma = 0.0
+        local_threshold = 0.18
+
+    for run in consecutive_runs(rows):
+        for index, row in enumerate(run):
+            frame_id = int(row["frame_id"])
+            score = local_scores.get(frame_id, 0.0)
+            previous_score = local_scores.get(int(run[index - 1]["frame_id"]), 0.0) if index > 0 else 0.0
+            next_score = local_scores.get(int(run[index + 1]["frame_id"]), 0.0) if index + 1 < len(run) else 0.0
+            if (
+                math.isfinite(score)
+                and score > local_threshold
+                and score >= previous_score
+                and score >= next_score
+            ):
+                keep_frames.discard(frame_id)
+
+    for run in consecutive_runs(rows):
+        for left, right in zip(run, run[1:], strict=False):
+            dt = float(right["timestamp"]) - float(left["timestamp"])
+            if dt <= 1e-9:
+                continue
+            speed = float(np.linalg.norm(row_point(right) - row_point(left)) / dt)
+            if speed <= max_speed_mps:
+                continue
+            remove = worse_measurement_row(left, right, local_scores)
+            keep_frames.discard(int(remove["frame_id"]))
+
+    filtered = [row for row in rows if int(row["frame_id"]) in keep_frames]
+    removed_frames = [int(row["frame_id"]) for row in rows if int(row["frame_id"]) not in keep_frames]
+    return filtered, {
+        "outlier_filter": {
+            "method": "local linear residual MAD plus maximum inter-frame speed",
+            "mad_threshold": float(mad_threshold),
+            "max_speed_mps": float(max_speed_mps),
+            "local_residual_median_m": round(median, 6),
+            "local_residual_sigma_m": round(robust_sigma, 6),
+            "local_residual_threshold_m": round(local_threshold, 6),
+        },
+        "removed_points": len(removed_frames),
+        "removed_frames": removed_frames,
+        "output_points": len(filtered),
+    }
+
+
+def local_prediction_scores(rows: list[dict[str, object]]) -> dict[int, float]:
+    scores = {int(row["frame_id"]): 0.0 for row in rows}
+    for run in consecutive_runs(rows):
+        if len(run) < 3:
+            continue
+        for index in range(1, len(run) - 1):
+            prev_row = run[index - 1]
+            row = run[index]
+            next_row = run[index + 1]
+            t0 = float(prev_row["timestamp"])
+            t1 = float(row["timestamp"])
+            t2 = float(next_row["timestamp"])
+            span = t2 - t0
+            if span <= 1e-9:
+                continue
+            alpha = (t1 - t0) / span
+            predicted = row_point(prev_row) * (1.0 - alpha) + row_point(next_row) * alpha
+            scores[int(row["frame_id"])] = float(np.linalg.norm(row_point(row) - predicted))
+    return scores
+
+
+def worse_measurement_row(
+    left: dict[str, object],
+    right: dict[str, object],
+    local_scores: dict[int, float],
+) -> dict[str, object]:
+    left_key = int(left["frame_id"])
+    right_key = int(right["frame_id"])
+    left_score = (
+        local_scores.get(left_key, 0.0),
+        float(left.get("reprojection_error_px") or 0.0),
+        -float(left.get("confidence") or 0.0),
+    )
+    right_score = (
+        local_scores.get(right_key, 0.0),
+        float(right.get("reprojection_error_px") or 0.0),
+        -float(right.get("confidence") or 0.0),
+    )
+    return left if left_score >= right_score else right
+
+
+def smooth_rows_with_kalman(
+    rows: list[dict[str, object]],
+    *,
+    gravity_mps2: float,
+    position_sigma_m: float,
+    accel_sigma_mps2: float,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    times = np.array([float(row["timestamp"]) for row in rows], dtype=np.float64)
+    measurements = np.array([row_point(row) for row in rows], dtype=np.float64)
+    smoothed = rts_smooth_positions(
+        times,
+        measurements,
+        gravity_camera=np.array([0.0, float(gravity_mps2), 0.0], dtype=np.float64),
+        position_sigma_m=max(1e-4, position_sigma_m),
+        accel_sigma_mps2=max(1e-4, accel_sigma_mps2),
+    )
+    output = [dict(row) for row in rows]
+    deltas = np.linalg.norm(smoothed - measurements, axis=1)
+    for row, point in zip(output, smoothed, strict=True):
+        row["x3d"] = round(float(point[0]), 6)
+        row["y3d"] = round(float(point[1]), 6)
+        row["z3d"] = round(float(point[2]), 6)
+    return output, {
+        "kalman_applied": True,
+        "kalman": {
+            "model": "constant-velocity state with gravity control and RTS smoothing",
+            "position_sigma_m": float(position_sigma_m),
+            "accel_sigma_mps2": float(accel_sigma_mps2),
+            "gravity_camera_mps2": [0.0, float(gravity_mps2), 0.0],
+            "mean_position_adjustment_m": round(float(np.mean(deltas)), 6),
+            "max_position_adjustment_m": round(float(np.max(deltas)), 6),
+        },
+    }
+
+
+def rts_smooth_positions(
+    times: np.ndarray,
+    measurements: np.ndarray,
+    *,
+    gravity_camera: np.ndarray,
+    position_sigma_m: float,
+    accel_sigma_mps2: float,
+) -> np.ndarray:
+    n = len(measurements)
+    state = np.zeros(6, dtype=np.float64)
+    state[:3] = measurements[0]
+    if n > 1:
+        dt0 = max(float(times[1] - times[0]), 1e-3)
+        state[3:] = (measurements[1] - measurements[0]) / dt0 - 0.5 * gravity_camera * dt0
+    covariance = np.diag([position_sigma_m**2] * 3 + [25.0] * 3).astype(np.float64)
+    measurement_model = np.zeros((3, 6), dtype=np.float64)
+    measurement_model[:, :3] = np.eye(3)
+    measurement_cov = np.eye(3, dtype=np.float64) * position_sigma_m**2
+
+    filtered_states: list[np.ndarray] = []
+    filtered_covariances: list[np.ndarray] = []
+    predicted_states: list[np.ndarray] = []
+    predicted_covariances: list[np.ndarray] = []
+    transitions: list[np.ndarray] = []
+
+    for index, measurement in enumerate(measurements):
+        if index == 0:
+            predicted_state = state.copy()
+            predicted_cov = covariance.copy()
+            transition = np.eye(6, dtype=np.float64)
+        else:
+            dt = max(float(times[index] - times[index - 1]), 1e-3)
+            transition, control, process_cov = kalman_motion_matrices(dt, gravity_camera, accel_sigma_mps2)
+            predicted_state = transition @ state + control
+            predicted_cov = transition @ covariance @ transition.T + process_cov
+
+        innovation = measurement - measurement_model @ predicted_state
+        innovation_cov = measurement_model @ predicted_cov @ measurement_model.T + measurement_cov
+        gain = predicted_cov @ measurement_model.T @ np.linalg.inv(innovation_cov)
+        state = predicted_state + gain @ innovation
+        covariance = (np.eye(6, dtype=np.float64) - gain @ measurement_model) @ predicted_cov
+
+        predicted_states.append(predicted_state)
+        predicted_covariances.append(predicted_cov)
+        filtered_states.append(state.copy())
+        filtered_covariances.append(covariance.copy())
+        transitions.append(transition)
+
+    smoothed_states = [state.copy() for state in filtered_states]
+    smoothed_covariances = [cov.copy() for cov in filtered_covariances]
+    for index in range(n - 2, -1, -1):
+        transition = transitions[index + 1]
+        gain = filtered_covariances[index] @ transition.T @ np.linalg.inv(predicted_covariances[index + 1])
+        smoothed_states[index] = filtered_states[index] + gain @ (smoothed_states[index + 1] - predicted_states[index + 1])
+        smoothed_covariances[index] = (
+            filtered_covariances[index]
+            + gain @ (smoothed_covariances[index + 1] - predicted_covariances[index + 1]) @ gain.T
+        )
+    return np.array([state[:3] for state in smoothed_states], dtype=np.float64)
+
+
+def kalman_motion_matrices(
+    dt: float,
+    gravity_camera: np.ndarray,
+    accel_sigma_mps2: float,
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    transition = np.eye(6, dtype=np.float64)
+    transition[:3, 3:] = np.eye(3) * dt
+    control = np.zeros(6, dtype=np.float64)
+    control[:3] = 0.5 * gravity_camera * dt * dt
+    control[3:] = gravity_camera * dt
+    q = accel_sigma_mps2**2
+    block = np.array(
+        [
+            [0.25 * dt**4, 0.5 * dt**3],
+            [0.5 * dt**3, dt**2],
+        ],
+        dtype=np.float64,
+    ) * q
+    process_cov = np.zeros((6, 6), dtype=np.float64)
+    for axis in range(3):
+        process_cov[axis, axis] = block[0, 0]
+        process_cov[axis, axis + 3] = block[0, 1]
+        process_cov[axis + 3, axis] = block[1, 0]
+        process_cov[axis + 3, axis + 3] = block[1, 1]
+    return transition, control, process_cov
+
+
+def row_point(row: dict[str, object]) -> np.ndarray:
+    return np.array([float(row["x3d"]), float(row["y3d"]), float(row["z3d"])], dtype=np.float64)
 
 
 def select_rows(rows: list[dict[str, object]], args: argparse.Namespace) -> list[dict[str, object]]:

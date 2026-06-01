@@ -74,6 +74,7 @@ interface TrajectoryJobRequest {
   stride?: number;
   maxFrames?: number;
   select?: 'longest' | 'all' | 'range';
+  preprocessMode?: 'raw' | 'outlier' | 'kalman';
 }
 
 const MAX_LINES = 800;
@@ -91,6 +92,7 @@ const SERVE_STATIC = process.argv.includes('--static');
 const PORT = Number(process.env.TENNISBOT_WORKBENCH_PORT ?? (SERVE_STATIC ? STATIC_PORT : DEV_PORT));
 const VIDEO_EXTENSIONS = new Set(['.mp4', '.mov', '.mkv', '.avi', '.webm']);
 const MODEL_EXTENSIONS = new Set(['.pt', '.onnx', '.engine']);
+const PREPROCESS_MODES = ['raw', 'outlier', 'kalman'] as const;
 
 const services: ServiceDef[] = [
   {
@@ -399,6 +401,8 @@ async function startTrajectoryJob(body: TrajectoryJobRequest) {
     String(request.frameStart ?? 0),
     '--select',
     request.select ?? 'longest',
+    '--preprocess-mode',
+    request.preprocessMode ?? 'kalman',
   ];
   if ((request.frameEnd ?? 0) > 0) args.push('--frame-end', String(request.frameEnd));
   if ((request.maxFrames ?? 0) > 0) args.push('--max-frames', String(request.maxFrames));
@@ -476,7 +480,12 @@ function normalizeTrajectoryRequest(body: TrajectoryJobRequest): Required<Pick<T
     stride: Math.trunc(clampNumber(body.stride, 1, 120, 1)),
     maxFrames: Math.trunc(clampNumber(body.maxFrames, 0, 100_000, 0)),
     select: body.select ?? 'longest',
+    preprocessMode: normalizeChoice(body.preprocessMode, PREPROCESS_MODES, 'kalman'),
   };
+}
+
+function normalizeChoice<T extends string>(value: unknown, choices: readonly T[], fallback: T): T {
+  return choices.includes(value as T) ? (value as T) : fallback;
 }
 
 function requireRelativeFile(
