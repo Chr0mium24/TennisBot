@@ -454,6 +454,7 @@ def build_report(
             "preprocess_mode": args.preprocess_mode,
             "max_reprojection_error_px": args.max_reprojection_error_px,
         },
+        "all_frames": [report_frame(row) for row in all_rows],
         "frames": [report_frame(row) for row in rows],
         "fit": [report_fit(row) for row in fit_rows],
         "fit_meta": fit_summary,

@@ -582,11 +582,55 @@ button:disabled {
 
 .trajectory-progress div,
 .trajectory-summary,
-.trajectory-frame-readout {
+.trajectory-frame-readout,
+.trajectory-layer-toggles {
   display: flex;
   gap: 8px;
   align-items: center;
   flex-wrap: wrap;
+}
+
+.trajectory-layer-toggles {
+  gap: 10px;
+}
+
+.trajectory-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--tw-soft);
+  border: 1px solid var(--tw-line);
+  border-radius: 999px;
+  color: var(--tw-text);
+  font-size: .78rem;
+  font-weight: 780;
+}
+
+.trajectory-toggle input {
+  margin: 0;
+  accent-color: var(--tw-accent);
+}
+
+.trajectory-swatch {
+  width: 18px;
+  height: 0;
+  border-top-width: 3px;
+  border-top-style: solid;
+  border-radius: 999px;
+}
+
+.trajectory-swatch-all {
+  border-top-color: rgba(20, 83, 45, 0.42);
+}
+
+.trajectory-swatch-selected {
+  border-top-color: #16a34a;
+}
+
+.trajectory-swatch-fit {
+  border-top-color: #047857;
 }
 
 .trajectory-frame-title {

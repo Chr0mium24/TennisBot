@@ -117,6 +117,7 @@ interface TrajectoryReport {
     right: { path: string; width: number; height: number; fps: number; duration: number; frames: number };
   };
   inputs: Record<string, unknown>;
+  all_frames: TrajectoryFrame[];
   frames: TrajectoryFrame[];
   fit: TrajectoryFitPoint[];
   fit_meta: Record<string, unknown>;
@@ -126,6 +127,7 @@ interface TrajectoryReport {
 type SceneBounds = ReturnType<typeof sceneBounds>;
 
 interface TrajectoryDerived {
+  allObserved: Vec3[];
   observed: Vec3[];
   fit: Vec3[];
   bounce: Vec3 | null;
@@ -151,6 +153,11 @@ let plotYaw = -0.68;
 let plotPitch = 0.45;
 let plotZoom = 1;
 let draggingPlot: { x: number; y: number } | null = null;
+let plotLayers = {
+  allObserved: true,
+  selectedObserved: true,
+  fit: true,
+};
 
 export function renderTrajectoryPanel(): string {
   if (!options) {
@@ -284,6 +291,13 @@ export function wireTrajectoryPanel(root: HTMLElement, rerender: () => void): vo
     field.addEventListener('change', () => {
       updateConfigField(field);
       rerender();
+    });
+  });
+  root.querySelectorAll<HTMLInputElement>('[data-traj-layer]').forEach((field) => {
+    field.addEventListener('change', () => {
+      const key = field.dataset.trajLayer as keyof typeof plotLayers;
+      plotLayers[key] = field.checked;
+      drawTrajectoryView();
     });
   });
 
@@ -466,6 +480,7 @@ async function loadReport(jobId: string): Promise<void> {
 }
 
 function deriveReport(nextReport: TrajectoryReport): TrajectoryDerived {
+  const allObserved = (nextReport.all_frames?.length ? nextReport.all_frames : nextReport.frames).map((frame) => world(frame.point));
   const observed = nextReport.frames.map((frame) => world(frame.point));
   const fit = nextReport.fit.map((item) => world(item.point));
   const bounceRaw = nextReport.fit_meta.bounce_position_camera_m;
@@ -473,10 +488,11 @@ function deriveReport(nextReport: TrajectoryReport): TrajectoryDerived {
     ? world({ x: Number(bounceRaw[0]), y: Number(bounceRaw[1]), z: Number(bounceRaw[2]) })
     : null;
   return {
+    allObserved,
     observed,
     fit,
     bounce,
-    bounds: sceneBounds([...observed, ...fit, ...(bounce ? [bounce] : [])]),
+    bounds: sceneBounds([...allObserved, ...observed, ...fit, ...(bounce ? [bounce] : [])]),
     frameTimes: nextReport.frames.map((frame) => frame.timestamp),
   };
 }
@@ -493,14 +509,34 @@ function renderNoReport(): string {
 function renderReport(selected: TrajectoryFrame | undefined): string {
   if (!report || !selected) return renderNoReport();
   const maxIndex = Math.max(0, report.frames.length - 1);
+  const allCount = Number(report.summary.valid_triangulated_frames ?? report.all_frames?.length ?? report.frames.length);
+  const selectedCount = report.frames.length;
   return `
     <section class="trajectory-report">
       <div class="trajectory-summary">
-        <span>valid ${Number(report.summary.selected_frames ?? report.frames.length)}</span>
+        <span>all ${allCount}</span>
+        <span>fit ${selectedCount}</span>
         <span>match ${Number(report.summary.match_rate ?? 0).toFixed(3)}</span>
         <span>g ${Number(report.summary.gravity_mps2 ?? 9.81).toFixed(2)}</span>
         <span>bounce ${report.summary.bounce_frame ?? '-'}</span>
         <code>${escapeHtml(String(report.outputs.dir ?? ''))}</code>
+      </div>
+      <div class="trajectory-layer-toggles">
+        <label class="trajectory-toggle">
+          <input type="checkbox" data-traj-layer="allObserved" ${plotLayers.allObserved ? 'checked' : ''}>
+          <span class="trajectory-swatch trajectory-swatch-all"></span>
+          <span>完整观测</span>
+        </label>
+        <label class="trajectory-toggle">
+          <input type="checkbox" data-traj-layer="selectedObserved" ${plotLayers.selectedObserved ? 'checked' : ''}>
+          <span class="trajectory-swatch trajectory-swatch-selected"></span>
+          <span>拟合输入</span>
+        </label>
+        <label class="trajectory-toggle">
+          <input type="checkbox" data-traj-layer="fit" ${plotLayers.fit ? 'checked' : ''}>
+          <span class="trajectory-swatch trajectory-swatch-fit"></span>
+          <span>拟合曲线</span>
+        </label>
       </div>
       <div class="trajectory-view-grid">
         ${videoPane('left', report.videos.left.path)}
@@ -647,9 +683,14 @@ function drawPlot(selected: TrajectoryFrame): void {
   ctx.fillStyle = '#dbe7d1';
   ctx.fillRect(0, 0, rect.width, rect.height);
   drawPlotGrid(ctx, bounds, project);
-  drawPolyline(ctx, plot.fit, project, '#047857', 4, []);
+  if (plotLayers.fit) drawPolyline(ctx, plot.fit, project, '#047857', 4, []);
   drawPolyline(ctx, future, project, '#0e7490', 3, [9, 7]);
-  for (const point of plot.observed) drawPoint(ctx, project(point), '#16a34a', 5);
+  if (plotLayers.allObserved) {
+    for (const point of plot.allObserved) drawPoint(ctx, project(point), 'rgba(20, 83, 45, 0.42)', 4);
+  }
+  if (plotLayers.selectedObserved) {
+    for (const point of plot.observed) drawPoint(ctx, project(point), '#16a34a', 5);
+  }
   drawPoint(ctx, project(world(selected.point)), '#f59e0b', 9);
   if (plot.bounce) drawDiamond(ctx, project(plot.bounce), '#b91c1c');
   ctx.fillStyle = '#1c2a1f';
