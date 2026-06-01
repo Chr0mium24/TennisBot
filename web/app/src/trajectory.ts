@@ -406,15 +406,54 @@ async function loadTrajectoryOptions(rerender: () => void): Promise<void> {
   errorMessage = '';
   rerender();
   try {
-    const payload = await fetchJson<TrajectoryOptions>('/api/trajectory/options');
-    options = payload;
-    config = configFromDefaults(payload);
+    const payload = await fetchJson<Partial<TrajectoryOptions>>('/api/trajectory/options');
+    options = normalizeTrajectoryOptions(payload);
+    config = configFromDefaults(options);
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : String(error);
   } finally {
     loadingOptions = false;
     rerender();
   }
+}
+
+function normalizeTrajectoryOptions(payload: Partial<TrajectoryOptions>): TrajectoryOptions {
+  const videos = payload.videos ?? [];
+  const pairs = payload.pairs ?? [];
+  const calibrations = payload.calibrations ?? [];
+  const models = payload.models ?? [];
+  const labelRoots = payload.labelRoots ?? [];
+  const defaults = payload.defaults ?? {
+    pairId: '',
+    leftVideo: '',
+    rightVideo: '',
+    calibration: '',
+    leftModel: '',
+    rightModel: '',
+    labelRoot: '',
+    confidence: 0.25,
+    classId: 0,
+    stride: 1,
+  };
+  return {
+    videos,
+    pairs,
+    calibrations,
+    models,
+    labelRoots,
+    defaults: {
+      pairId: defaults.pairId ?? pairs[0]?.id ?? '',
+      leftVideo: defaults.leftVideo ?? pairs[0]?.left?.path ?? videos.find((item) => item.camera === 'cam1')?.path ?? '',
+      rightVideo: defaults.rightVideo ?? pairs[0]?.right?.path ?? videos.find((item) => item.camera === 'cam2')?.path ?? '',
+      calibration: defaults.calibration ?? calibrations[0]?.path ?? '',
+      leftModel: defaults.leftModel ?? models[0]?.path ?? '',
+      rightModel: defaults.rightModel ?? models[0]?.path ?? '',
+      labelRoot: defaults.labelRoot ?? labelRoots[0]?.path ?? 'yolo/dataset/labels',
+      confidence: defaults.confidence ?? 0.25,
+      classId: defaults.classId ?? 0,
+      stride: defaults.stride ?? 1,
+    },
+  };
 }
 
 function configFromDefaults(payload: TrajectoryOptions): TrajectoryConfig {
