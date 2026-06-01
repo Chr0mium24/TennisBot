@@ -616,15 +616,10 @@ function drawOverlay(side: 'left' | 'right', detection: PixelDetection, sourceWi
   const w = detection.w * scale;
   const h = detection.h * scale;
   ctx.strokeStyle = '#f59e0b';
-  ctx.fillStyle = '#f59e0b';
   ctx.lineWidth = 3;
-  ctx.strokeRect(x - w * 0.5, y - h * 0.5, w, h);
   ctx.beginPath();
-  ctx.arc(x, y, Math.max(5, Math.min(18, Math.max(w, h) * 0.35)), 0, Math.PI * 2);
+  ctx.arc(x, y, Math.max(6, Math.min(24, Math.max(w, h) * 0.55)), 0, Math.PI * 2);
   ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(x, y, 4, 0, Math.PI * 2);
-  ctx.fill();
 }
 
 function drawPlot(selected: TrajectoryFrame): void {
