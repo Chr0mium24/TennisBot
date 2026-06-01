@@ -35,6 +35,7 @@ function App() {
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
+  const [showReplayTrajectory, setShowReplayTrajectory] = useState(true);
   const widePreviewRef = useRef<HTMLDivElement>(null);
   const telePreviewRef = useRef<HTMLDivElement>(null);
   const wideVideoRef = useRef<HTMLVideoElement>(null);
@@ -183,6 +184,8 @@ function App() {
             cameraRigOffset={cameraRigOffset}
             lockRobot={cameraInputMode === 'real-video'}
             videoReplay={cameraInputMode === 'real-video' ? videoPrediction : null}
+            selectedReplay={selectedReplay}
+            showReplayTrajectory={showReplayTrajectory}
             onAutoServe={(nextParams: LaunchParams) => {
               setParams(nextParams);
               setLaunchTick((value) => value + 1);
@@ -264,6 +267,8 @@ function App() {
           onVideoCommit={commitVideoTime}
           videoPrediction={videoPrediction}
           selectedReplay={selectedReplay}
+          showReplayTrajectory={showReplayTrajectory}
+          onShowReplayTrajectoryChange={setShowReplayTrajectory}
         />
       </div>
     </main>

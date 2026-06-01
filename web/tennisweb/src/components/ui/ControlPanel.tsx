@@ -39,6 +39,8 @@ interface ControlPanelProps {
   onVideoCommit: (value: number) => void;
   videoPrediction: VideoReplayPrediction;
   selectedReplay: LocalTrajectoryReplay | null;
+  showReplayTrajectory: boolean;
+  onShowReplayTrajectoryChange: (value: boolean) => void;
 }
 
 export function ControlPanel({
@@ -66,6 +68,8 @@ export function ControlPanel({
   onVideoCommit,
   videoPrediction,
   selectedReplay,
+  showReplayTrajectory,
+  onShowReplayTrajectoryChange,
 }: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
@@ -221,6 +225,21 @@ export function ControlPanel({
                   ))}
                 </select>
               </Field>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <label className="flex items-center justify-between gap-3 text-sm cursor-pointer">
+                  <div>
+                    <div className="font-semibold text-stone-900">显示回放轨迹</div>
+                    <p className="mt-1 text-stone-500">在 3D 场景中绘制全部回放帧轨迹线，方便对齐外参。</p>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={showReplayTrajectory}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => onShowReplayTrajectoryChange(event.target.checked)}
+                    className="h-5 w-5 accent-emerald-700"
+                  />
+                </label>
+              </div>
 
               <div className="rounded-md border border-stone-200 bg-white p-4">
                 <div className="flex items-center justify-between gap-3">

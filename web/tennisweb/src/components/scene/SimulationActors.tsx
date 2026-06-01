@@ -26,6 +26,7 @@ import type {
   GazeboPose,
   CameraFeedObs,
   CameraRigOffset,
+  LocalTrajectoryReplay,
   TrackingObservation,
   VideoReplayPrediction,
 } from '../../types';
@@ -48,6 +49,8 @@ interface SimulationActorsProps {
   cameraRigOffset: CameraRigOffset;
   lockRobot: boolean;
   videoReplay: VideoReplayPrediction | null;
+  selectedReplay: LocalTrajectoryReplay | null;
+  showReplayTrajectory: boolean;
   onAutoServe: (nextParams: LaunchParams) => void;
   onTelemetry: (data: TelemetryData) => void;
 }
@@ -60,6 +63,8 @@ export function SimulationActors({
   cameraRigOffset,
   lockRobot,
   videoReplay,
+  selectedReplay,
+  showReplayTrajectory,
   onAutoServe,
   onTelemetry,
 }: SimulationActorsProps) {
@@ -92,6 +97,21 @@ export function SimulationActors({
     syncTrajectory(trajectoryRef.current, simRef.current);
     lastTargetRef.current = { x: NaN, y: NaN, t: 0 };
   }, [params, launchTick]);
+
+  useEffect(() => {
+    if (!videoReplay) return;
+    const line = trajectoryRef.current;
+    if (!line) return;
+
+    if (showReplayTrajectory && selectedReplay?.frames.length) {
+      const points = selectedReplay.frames.map((f) => new THREE.Vector3(f.point.x, f.point.y, f.point.z));
+      line.geometry.dispose();
+      line.geometry = new THREE.BufferGeometry().setFromPoints(points);
+    } else {
+      line.geometry.dispose();
+      line.geometry = new THREE.BufferGeometry();
+    }
+  }, [videoReplay, showReplayTrajectory, selectedReplay]);
 
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
