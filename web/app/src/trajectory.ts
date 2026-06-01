@@ -666,10 +666,10 @@ function wireTrajectoryKeyboard(): void {
     if (control && control.id !== 'trajectoryFrameRange') return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      selectFrame(selectedIndex - 1, false);
+      selectFrame(selectedIndex - 1, true);
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      selectFrame(selectedIndex + 1, false);
+      selectFrame(selectedIndex + 1, true);
     }
   });
 }
