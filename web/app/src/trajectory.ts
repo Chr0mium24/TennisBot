@@ -26,6 +26,7 @@ interface TrajectoryOptions {
   pairs: VideoPair[];
   calibrations: FileOption[];
   models: FileOption[];
+  labelRoots: FileOption[];
   defaults: {
     pairId: string;
     leftVideo: string;
@@ -33,6 +34,7 @@ interface TrajectoryOptions {
     calibration: string;
     leftModel: string;
     rightModel: string;
+    labelRoot: string;
     confidence: number;
     classId: number;
     stride: number;
@@ -40,6 +42,8 @@ interface TrajectoryOptions {
 }
 
 interface TrajectoryConfig {
+  sourceMode: 'video' | 'labels';
+  labelRoot: string;
   pairId: string;
   leftVideo: string;
   rightVideo: string;
@@ -198,6 +202,13 @@ export function renderTrajectoryPanel(): string {
     <section class="trajectory-panel">
       <div class="trajectory-controls">
         <label>
+          <span>数据来源</span>
+          <select data-traj-field="sourceMode">
+            ${option('video', '视频 YOLO', cfg.sourceMode)}
+            ${option('labels', '现有 labels', cfg.sourceMode)}
+          </select>
+        </label>
+        <label>
           <span>视频对</span>
           <select data-traj-field="pairId">
             ${options.pairs.map((pair) => option(pair.id, pair.session, cfg.pairId)).join('')}
@@ -221,30 +232,47 @@ export function renderTrajectoryPanel(): string {
             ${options.calibrations.map((item) => option(item.path, compactPath(item.path), cfg.calibration)).join('')}
           </select>
         </label>
-        <label>
-          <span>cam1 模型</span>
-          <select data-traj-field="leftModel">
-            ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.leftModel)).join('')}
-          </select>
-        </label>
-        <label>
-          <span>cam2 模型</span>
-          <select data-traj-field="rightModel">
-            ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.rightModel)).join('')}
-          </select>
-        </label>
-        <label>
-          <span>置信度</span>
-          <input data-traj-field="confidence" type="number" min="0.01" max="0.99" step="0.01" value="${cfg.confidence}">
-        </label>
+        ${cfg.sourceMode === 'labels' ? `
+          <label>
+            <span>labels 根目录</span>
+            <select data-traj-field="labelRoot">
+              ${options.labelRoots.map((item) => option(item.path, compactPath(item.path), cfg.labelRoot)).join('')}
+            </select>
+          </label>
+        ` : ''}
+        ${cfg.sourceMode === 'video' ? `
+          <label>
+            <span>cam1 模型</span>
+            <select data-traj-field="leftModel">
+              ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.leftModel)).join('')}
+            </select>
+          </label>
+          <label>
+            <span>cam2 模型</span>
+            <select data-traj-field="rightModel">
+              ${options.models.map((item) => option(item.path, compactPath(item.path), cfg.rightModel)).join('')}
+            </select>
+          </label>
+          <label>
+            <span>置信度</span>
+            <input data-traj-field="confidence" type="number" min="0.01" max="0.99" step="0.01" value="${cfg.confidence}">
+          </label>
+        ` : `
+          <div class="trajectory-source-note">
+            <strong>labels 模式</strong>
+            <span>直接读取 yolo/dataset/labels/cam1 和 cam2 中与当前视频 stem 匹配的标注点。</span>
+          </div>
+        `}
         <label>
           <span>类别</span>
           <input data-traj-field="classId" type="number" min="-1" max="1000" step="1" value="${cfg.classId}">
         </label>
-        <label>
-          <span>步长</span>
-          <input data-traj-field="stride" type="number" min="1" max="120" step="1" value="${cfg.stride}">
-        </label>
+        ${cfg.sourceMode === 'video' ? `
+          <label>
+            <span>步长</span>
+            <input data-traj-field="stride" type="number" min="1" max="120" step="1" value="${cfg.stride}">
+          </label>
+        ` : ''}
         <label>
           <span>起始帧</span>
           <input data-traj-field="frameStart" type="number" min="0" step="1" value="${cfg.frameStart}">
@@ -257,10 +285,12 @@ export function renderTrajectoryPanel(): string {
           <span>最多帧</span>
           <input data-traj-field="maxFrames" type="number" min="0" step="1" value="${cfg.maxFrames}">
         </label>
-        <label>
-          <span>imgsz</span>
-          <input data-traj-field="imgsz" type="number" min="0" step="32" value="${cfg.imgsz}">
-        </label>
+        ${cfg.sourceMode === 'video' ? `
+          <label>
+            <span>imgsz</span>
+            <input data-traj-field="imgsz" type="number" min="0" step="32" value="${cfg.imgsz}">
+          </label>
+        ` : ''}
         <label>
           <span>片段</span>
           <select data-traj-field="select">
@@ -389,6 +419,8 @@ async function loadTrajectoryOptions(rerender: () => void): Promise<void> {
 
 function configFromDefaults(payload: TrajectoryOptions): TrajectoryConfig {
   return {
+    sourceMode: 'video',
+    labelRoot: payload.defaults.labelRoot,
     pairId: payload.defaults.pairId,
     leftVideo: payload.defaults.leftVideo,
     rightVideo: payload.defaults.rightVideo,
@@ -419,6 +451,14 @@ function updateConfigField(field: HTMLInputElement | HTMLSelectElement): void {
       config.leftVideo = pair.left.path;
       config.rightVideo = pair.right.path;
     }
+    return;
+  }
+  if (key === 'sourceMode') {
+    config.sourceMode = raw === 'labels' ? 'labels' : 'video';
+    return;
+  }
+  if (key === 'labelRoot') {
+    config.labelRoot = raw;
     return;
   }
   if (['confidence', 'maxReprojectionErrorPx'].includes(key)) {

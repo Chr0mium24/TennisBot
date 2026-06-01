@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
 import { mkdir, readFile, readdir } from 'node:fs/promises';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import net from 'node:net';
@@ -60,12 +60,14 @@ interface TrajectoryProgress {
 }
 
 interface TrajectoryJobRequest {
+  sourceMode?: 'video' | 'labels';
+  labelRoot?: string;
   leftVideo?: string;
   rightVideo?: string;
   calibration?: string;
   leftModel?: string;
   rightModel?: string;
-  confidence?: number;
+    confidence?: number;
   classId?: number;
   imgsz?: number;
   device?: string;
@@ -274,11 +276,14 @@ async function trajectoryOptions() {
   ]);
   const pairs = videoPairs(videos);
   const defaultPair = preferredVideoPair(pairs, 'session_20260515_094552');
+  const labelRoots = await listLabelRoots();
+  const defaultLabelRoot = preferredLabelRoot(labelRoots, defaultPair?.session ?? '');
   return {
     videos,
     pairs,
     calibrations,
     models,
+    labelRoots,
     defaults: {
       pairId: defaultPair?.id ?? '',
       leftVideo: defaultPair?.left?.path ?? videos.find((item) => item.camera === 'cam1')?.path ?? '',
@@ -286,6 +291,7 @@ async function trajectoryOptions() {
       calibration: calibrations.find((item) => item.path.includes('current_stereo'))?.path ?? calibrations[0]?.path ?? '',
       leftModel: preferredModel(models, 'cam1'),
       rightModel: preferredModel(models, 'cam2'),
+      labelRoot: defaultLabelRoot?.path ?? '',
       confidence: 0.25,
       classId: 0,
       stride: 1,
@@ -313,6 +319,26 @@ async function listModelFiles() {
   ];
   const unique = new Map(candidates.map((item) => [item.path, item]));
   return Array.from(unique.values()).sort((a, b) => a.path.localeCompare(b.path));
+}
+
+async function listLabelRoots() {
+  const roots = await listFiles(path.join(REPO_ROOT, 'yolo'), new Set(['.txt']));
+  const labels = new Map<string, { path: string; name: string; stem: string; bytes: number; mtimeMs: number }>();
+  for (const item of roots) {
+    const match = item.path.match(/^(yolo\/.+\/labels)\/cam[12]\/.+\.txt$/);
+    if (!match) continue;
+    const rootPath = match[1];
+    if (!labels.has(rootPath)) {
+      labels.set(rootPath, {
+        path: rootPath,
+        name: path.basename(rootPath),
+        stem: path.basename(rootPath),
+        bytes: 0,
+        mtimeMs: item.mtimeMs,
+      });
+    }
+  }
+  return Array.from(labels.values()).sort((a, b) => a.path.localeCompare(b.path));
 }
 
 async function listFiles(root: string, extensions: Set<string>) {
@@ -371,6 +397,33 @@ function preferredVideoPair(
   return pairs.find((pair) => pair.session === preferredSession) ?? pairs[0] ?? null;
 }
 
+function preferredLabelRoot(
+  labelRoots: Awaited<ReturnType<typeof listLabelRoots>>,
+  session: string,
+) {
+  if (session) {
+    const prefixCam1 = `${session}_cam1_frame_`;
+    const prefixCam2 = `${session}_cam2_frame_`;
+    const match = labelRoots.find((root) => {
+      const cam1 = path.join(REPO_ROOT, root.path, 'cam1');
+      const cam2 = path.join(REPO_ROOT, root.path, 'cam2');
+      return existsSync(cam1) && existsSync(cam2)
+        && directoryContainsPrefix(cam1, prefixCam1)
+        && directoryContainsPrefix(cam2, prefixCam2);
+    });
+    if (match) return match;
+  }
+  return labelRoots[0] ?? null;
+}
+
+function directoryContainsPrefix(dir: string, prefix: string) {
+  try {
+    return statSync(dir).isDirectory() && readdirSync(dir).some((name) => name.startsWith(prefix));
+  } catch {
+    return false;
+  }
+}
+
 function cameraFromStem(stem: string) {
   if (/_cam1(?:$|_)/.test(stem) || stem === 'left') return 'cam1';
   if (/_cam2(?:$|_)/.test(stem) || stem === 'right') return 'cam2';
@@ -401,28 +454,23 @@ async function startTrajectoryJob(body: TrajectoryJobRequest) {
   const outputDir = path.join(TRAJECTORY_RUNS_ROOT, id);
   await mkdir(outputDir, { recursive: true });
 
+  const script = request.sourceMode === 'labels'
+    ? 'scripts/eval/run_stereo_label_trajectory_report.py'
+    : 'scripts/eval/run_stereo_video_trajectory_report.py';
   const args = [
     'run',
     'python',
-    'scripts/eval/run_stereo_video_trajectory_report.py',
+    script,
     '--left-video',
     request.leftVideo!,
     '--right-video',
     request.rightVideo!,
     '--calibration',
     request.calibration!,
-    '--left-model',
-    request.leftModel!,
-    '--right-model',
-    request.rightModel!,
     '--output-dir',
     path.relative(REPO_ROOT, outputDir),
-    '--confidence',
-    String(request.confidence ?? 0.25),
     '--class-id',
     String(request.classId ?? 0),
-    '--stride',
-    String(request.stride ?? 1),
     '--frame-start',
     String(request.frameStart ?? 0),
     '--select',
@@ -432,10 +480,19 @@ async function startTrajectoryJob(body: TrajectoryJobRequest) {
     '--max-reprojection-error-px',
     String(request.maxReprojectionErrorPx ?? 20),
   ];
+  if (request.sourceMode !== 'labels') {
+    args.push('--left-model', request.leftModel!, '--right-model', request.rightModel!);
+    args.push('--confidence', String(request.confidence ?? 0.25));
+    args.push('--stride', String(request.stride ?? 1));
+  } else {
+    args.push('--left-labels', `${request.labelRoot}/cam1`, '--right-labels', `${request.labelRoot}/cam2`);
+  }
   if ((request.frameEnd ?? 0) > 0) args.push('--frame-end', String(request.frameEnd));
   if ((request.maxFrames ?? 0) > 0) args.push('--max-frames', String(request.maxFrames));
-  if ((request.imgsz ?? 0) > 0) args.push('--imgsz', String(request.imgsz));
-  if (request.device) args.push('--device', request.device);
+  if (request.sourceMode !== 'labels') {
+    if ((request.imgsz ?? 0) > 0) args.push('--imgsz', String(request.imgsz));
+    if (request.device) args.push('--device', request.device);
+  }
 
   const job: TrajectoryJob = {
     id,
@@ -487,14 +544,24 @@ async function startTrajectoryJob(body: TrajectoryJobRequest) {
   return trajectoryJobPayload(job);
 }
 
-function normalizeTrajectoryRequest(body: TrajectoryJobRequest): Required<Pick<TrajectoryJobRequest, 'leftVideo' | 'rightVideo' | 'calibration' | 'leftModel' | 'rightModel'>> & TrajectoryJobRequest {
+function normalizeTrajectoryRequest(body: TrajectoryJobRequest): TrajectoryJobRequest & Required<Pick<TrajectoryJobRequest, 'leftVideo' | 'rightVideo' | 'calibration'>> {
+  const sourceMode = body.sourceMode === 'labels' ? 'labels' : 'video';
   const leftVideo = requireRelativeFile(body.leftVideo, VIDEO_EXTENSIONS, ['data/raw/stereo_sessions']);
   const rightVideo = requireRelativeFile(body.rightVideo, VIDEO_EXTENSIONS, ['data/raw/stereo_sessions']);
   const calibration = requireRelativeFile(body.calibration, new Set(['.json']), ['data/calibration']);
-  const leftModel = requireRelativeFile(body.leftModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
-  const rightModel = requireRelativeFile(body.rightModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
+  const leftModel = sourceMode === 'labels'
+    ? undefined
+    : requireRelativeFile(body.leftModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
+  const rightModel = sourceMode === 'labels'
+    ? undefined
+    : requireRelativeFile(body.rightModel, MODEL_EXTENSIONS, ['yolo/models', 'yolo/runs/training']);
+  const labelRoot = sourceMode === 'labels'
+    ? requireLabelRoot(body.labelRoot)
+    : undefined;
   return {
     ...body,
+    sourceMode,
+    labelRoot,
     leftVideo,
     rightVideo,
     calibration,
@@ -532,6 +599,23 @@ function requireRelativeFile(
   }
   if (!extensions.has(path.extname(relative).toLowerCase())) throw new Error(`unsupported file type: ${requested}`);
   if (!existsSync(absolute) || !statSync(absolute).isFile()) throw new Error(`file does not exist: ${requested}`);
+  return relative;
+}
+
+function requireLabelRoot(requested: string | undefined) {
+  if (!requested) throw new Error('missing label root');
+  const normalized = requested.replace(/\\/g, '/').replace(/^\/+/, '');
+  const absolute = path.resolve(REPO_ROOT, normalized);
+  if (!absolute.startsWith(REPO_ROOT + path.sep)) throw new Error(`label root escapes repo: ${requested}`);
+  const relative = path.relative(REPO_ROOT, absolute).split(path.sep).join('/');
+  if (!(relative === 'yolo/labels' || relative.startsWith('yolo/'))) {
+    throw new Error(`label root is outside yolo/: ${requested}`);
+  }
+  const cam1 = path.join(absolute, 'cam1');
+  const cam2 = path.join(absolute, 'cam2');
+  if (!existsSync(cam1) || !statSync(cam1).isDirectory() || !existsSync(cam2) || !statSync(cam2).isDirectory()) {
+    throw new Error(`label root must contain cam1 and cam2 directories: ${requested}`);
+  }
   return relative;
 }
 

@@ -549,6 +549,29 @@ button:disabled {
   min-width: 0;
 }
 
+.trajectory-source-note {
+  display: grid;
+  align-content: center;
+  gap: 4px;
+  min-height: 82px;
+  padding: 10px 12px;
+  background: var(--tw-soft);
+  border: 1px solid var(--tw-line);
+  border-radius: 7px;
+}
+
+.trajectory-source-note strong {
+  color: var(--tw-text);
+  font-size: .8rem;
+  font-weight: 860;
+}
+
+.trajectory-source-note span {
+  color: var(--tw-muted);
+  font-size: .76rem;
+  line-height: 1.45;
+}
+
 .trajectory-controls label span {
   color: var(--tw-muted);
   font-size: .74rem;
