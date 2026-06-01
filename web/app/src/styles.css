@@ -49,17 +49,7 @@ button:disabled {
 
 .shell {
   display: grid;
-  grid-template-columns: 270px minmax(0, 1fr);
   min-height: 100vh;
-}
-
-.sidebar {
-  display: flex;
-  flex-direction: column;
-  gap: 24px;
-  padding: 22px;
-  background: var(--tw-ink);
-  color: #fbfcf8;
 }
 
 .brand,
@@ -77,6 +67,8 @@ button:disabled {
 }
 
 .brand h1,
+.topline h1,
+.standalone-head h1,
 .topline h2,
 .detail h3 {
   margin: 0;
@@ -88,12 +80,6 @@ button:disabled {
   line-height: 1.15;
 }
 
-.nav {
-  display: grid;
-  gap: 8px;
-}
-
-.nav button,
 .route-card,
 .service-title {
   border: 1px solid transparent;
@@ -101,26 +87,6 @@ button:disabled {
   text-align: left;
 }
 
-.nav button {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 9px;
-  min-height: 42px;
-  padding: 9px 10px;
-  background: transparent;
-  border-radius: 8px;
-  color: #e8efe3;
-  font-weight: 750;
-}
-
-.nav button:hover,
-.nav button.active {
-  background: #233327;
-  color: #ffffff;
-}
-
-.nav button span,
 .route-card span,
 .badge {
   display: inline-flex;
@@ -137,7 +103,6 @@ button:disabled {
   font-weight: 850;
 }
 
-.nav i,
 .route-card em,
 .status {
   min-height: 28px;
@@ -180,10 +145,13 @@ button:disabled {
   align-content: start;
   gap: 18px;
   min-width: 0;
+  width: min(1280px, 100%);
+  margin: 0 auto;
   padding: 22px;
 }
 
 .topline,
+.standalone-head,
 .detail,
 .log-head {
   display: flex;
@@ -192,18 +160,22 @@ button:disabled {
   gap: 14px;
 }
 
+.topline h1,
+.standalone-head h1,
 .topline h2 {
   margin-top: 4px;
   color: var(--tw-text);
   font-size: 1.35rem;
 }
 
+.app-grid,
 .route-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
   gap: 12px;
 }
 
+.app-card,
 .route-card {
   display: grid;
   gap: 10px;
@@ -215,6 +187,7 @@ button:disabled {
   box-shadow: var(--tw-shadow);
 }
 
+.app-card:hover,
 .route-card:hover,
 .route-card.active,
 .service-panel.selected {
@@ -222,6 +195,28 @@ button:disabled {
   box-shadow: 0 8px 18px rgb(19 32 24 / 10%);
 }
 
+.app-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.app-card h2 {
+  margin: 0;
+  color: var(--tw-text);
+  font-size: 1.05rem;
+}
+
+.app-card p {
+  min-height: 42px;
+  margin: 0;
+  color: var(--tw-muted);
+  font-size: .84rem;
+  line-height: 1.45;
+}
+
+.app-card code,
 .route-card strong {
   color: var(--tw-text);
   font-size: 1rem;
@@ -249,6 +244,7 @@ button:disabled {
   font-weight: 760;
 }
 
+.app-card code,
 .detail code,
 .service-panel code {
   display: block;
@@ -301,6 +297,40 @@ button:disabled {
 .services-panel {
   display: grid;
   gap: 12px;
+}
+
+.service-list {
+  display: grid;
+  gap: 7px;
+}
+
+.service-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  min-height: 30px;
+  padding: 6px 8px;
+  background: var(--tw-soft);
+  border: 1px solid var(--tw-line);
+  border-radius: 7px;
+  color: var(--tw-muted);
+  font-size: .76rem;
+  font-weight: 800;
+}
+
+.service-row strong {
+  overflow: hidden;
+  color: var(--tw-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.service-row small,
+.service-row em {
+  color: var(--tw-muted);
+  font-size: .72rem;
+  font-style: normal;
 }
 
 .service-panel {
@@ -454,6 +484,15 @@ button:disabled {
   background: var(--tw-panel);
   border: 1px solid var(--tw-line);
   border-radius: 7px;
+}
+
+.standalone-page {
+  display: grid;
+  gap: 14px;
+  width: min(1280px, 100%);
+  min-height: 100vh;
+  margin: 0 auto;
+  padding: 22px;
 }
 
 .trajectory-panel {
@@ -687,19 +726,12 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 
-  .sidebar {
-    padding: 16px;
-  }
-
-  .nav {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   .content {
     padding: 16px;
   }
 
   .topline,
+  .standalone-head,
   .detail {
     align-items: stretch;
     flex-direction: column;
