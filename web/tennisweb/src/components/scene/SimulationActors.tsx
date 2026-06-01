@@ -104,7 +104,14 @@ export function SimulationActors({
     if (!line) return;
 
     if (showReplayTrajectory && selectedReplay?.frames.length) {
-      const points = selectedReplay.frames.map((f) => new THREE.Vector3(f.point.x, f.point.y, f.point.z));
+      const frames = selectedReplay.frames;
+      const MAX_POINTS = 300;
+      const step = Math.max(1, Math.ceil(frames.length / MAX_POINTS));
+      const points: THREE.Vector3[] = [];
+      for (let i = 0; i < frames.length; i += step) {
+        const f = frames[i];
+        points.push(new THREE.Vector3(f.point.x, f.point.y, f.point.z));
+      }
       line.geometry.dispose();
       line.geometry = new THREE.BufferGeometry().setFromPoints(points);
     } else {
