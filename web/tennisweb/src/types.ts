@@ -96,6 +96,60 @@ export interface FallbackFeed {
   };
 }
 
+export type CameraInputMode = 'simulated' | 'real-video';
+
+export interface CameraRigOffset {
+  lateral: number;
+  height: number;
+}
+
+export interface LocalStereoVideoPair {
+  id: string;
+  label: string;
+  leftPath: string;
+  rightPath: string;
+  leftUrl: string;
+  rightUrl: string;
+}
+
+export interface LocalTrajectoryReplayFrame {
+  frameId: number;
+  timestamp: number;
+  point: PlainVector;
+  velocity: PlainVector | null;
+  confidence: number | null;
+  reprojectionErrorPx: number | null;
+}
+
+export interface LocalTrajectoryReplay {
+  id: string;
+  leftPath: string;
+  rightPath: string;
+  createdAt: string;
+  sourceMode: string;
+  selectedFrames: number;
+  matchRate: number | null;
+  fps: number | null;
+  bounceFrame: number | null;
+  bounceTimestamp: number | null;
+  bouncePosition: PlainVector | null;
+  frames: LocalTrajectoryReplayFrame[];
+}
+
+export interface VideoReplayPrediction {
+  active: boolean;
+  frameId: number | null;
+  timestamp: number;
+  point: PlainVector | null;
+  velocity: PlainVector | null;
+  predicted: PlainVector | null;
+  timeToLanding: number | null;
+  confidence: number | null;
+  reprojectionErrorPx: number | null;
+  matchRate: number | null;
+  sourceMode: string | null;
+}
+
 export type LaunchParamKey = keyof Pick<
   LaunchParams,
   'edgePosition' | 'speed' | 'direction' | 'launchHeight'

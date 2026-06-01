@@ -69,6 +69,7 @@ function formatTime(time: number | undefined): string {
 
 function formatCatchStatus(catchAttempt: CatchAttempt | null): string {
   if (!catchAttempt) return '--';
+  if (catchAttempt.status === 'idle') return '--';
   if (catchAttempt.status === 'caught') return '接到';
   if (catchAttempt.status === 'missed') return '未接到';
   return catchAttempt.arrivedAt === null ? '接球中' : '已到位';
@@ -91,6 +92,9 @@ function formatLeadTime(catchAttempt: CatchAttempt | null): string {
 
 function getStatus(telemetry: TelemetryData | null): string {
   if (!telemetry) return '等待观测';
+  if (telemetry.phase === 'video-replay') {
+    return telemetry.timeToLanding > 0 ? '视频回放预测中' : '视频已到预测落点';
+  }
   if (telemetry.catchAttempt.status === 'caught') return '本次已接到';
   if (telemetry.catchAttempt.status === 'missed') return '本次未接到';
   if (telemetry.phase === 'return') return '已接球，弹回中';

@@ -1,8 +1,17 @@
-import { useState } from 'react';
-import { Pause, Play, RotateCcw, SlidersHorizontal, Activity } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Pause, Play, RotateCcw, SlidersHorizontal, Activity, Video, Camera } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
+import { CameraRigReadout } from './CameraRigReadout.jsx';
 import { Field } from './Field.jsx';
-import type { LaunchParams, TelemetryData } from '../../types';
+import type {
+  CameraInputMode,
+  CameraRigOffset,
+  LaunchParams,
+  LocalStereoVideoPair,
+  LocalTrajectoryReplay,
+  TelemetryData,
+  VideoReplayPrediction,
+} from '../../types';
 import type { ChangeEvent } from 'react';
 
 interface ControlPanelProps {
@@ -15,6 +24,20 @@ interface ControlPanelProps {
   onParamChange: (key: string, value: number) => void;
   onLaunch: () => void;
   onReset: () => void;
+  cameraInputMode: CameraInputMode;
+  onCameraInputModeChange: (value: CameraInputMode) => void;
+  cameraRigOffset: CameraRigOffset;
+  onCameraRigOffsetChange: (value: CameraRigOffset) => void;
+  videoPairs: LocalStereoVideoPair[];
+  selectedVideoId: string;
+  onSelectedVideoIdChange: (value: string) => void;
+  videoPlaying: boolean;
+  onVideoPlayingChange: (value: boolean) => void;
+  videoDuration: number;
+  videoCurrentTime: number;
+  onVideoScrub: (value: number) => void;
+  videoPrediction: VideoReplayPrediction;
+  selectedReplay: LocalTrajectoryReplay | null;
 }
 
 export function ControlPanel({
@@ -27,12 +50,34 @@ export function ControlPanel({
   onParamChange,
   onLaunch,
   onReset,
+  cameraInputMode,
+  onCameraInputModeChange,
+  cameraRigOffset,
+  onCameraRigOffsetChange,
+  videoPairs,
+  selectedVideoId,
+  onSelectedVideoIdChange,
+  videoPlaying,
+  onVideoPlayingChange,
+  videoDuration,
+  videoCurrentTime,
+  onVideoScrub,
+  videoPrediction,
+  selectedReplay,
 }: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
     { id: 'tracking', label: '追踪', icon: Activity },
     { id: 'launch', label: '发射', icon: SlidersHorizontal },
+    { id: 'video', label: '视频', icon: Video },
   ];
+  const selectedVideo = useMemo(
+    () => videoPairs.find((pair) => pair.id === selectedVideoId) ?? videoPairs[0] ?? null,
+    [selectedVideoId, videoPairs],
+  );
+  const clampedDuration = Number.isFinite(videoDuration) ? videoDuration : 0;
+  const sliderMax = clampedDuration > 0 ? clampedDuration : 1;
+  const sliderValue = Math.min(videoCurrentTime, sliderMax);
 
   return (
     <aside className="control-panel flex h-[42vh] min-w-0 flex-col overflow-hidden bg-[#fbfcf8] lg:h-screen">
@@ -122,6 +167,166 @@ export function ControlPanel({
               </Field>
             </>
           ) : null}
+
+          {activeTab === 'video' ? (
+            <>
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                  <Camera size={16} />
+                  观测来源
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-2 rounded-md bg-stone-100 p-1">
+                  <button
+                    type="button"
+                    onClick={() => onCameraInputModeChange('simulated')}
+                    className={`inline-flex h-9 items-center justify-center rounded px-2 text-sm font-medium transition ${
+                      cameraInputMode === 'simulated'
+                        ? 'bg-white text-stone-950 shadow-sm'
+                        : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
+                    }`}
+                  >
+                    仿真相机
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onCameraInputModeChange('real-video')}
+                    className={`inline-flex h-9 items-center justify-center rounded px-2 text-sm font-medium transition ${
+                      cameraInputMode === 'real-video'
+                        ? 'bg-white text-stone-950 shadow-sm'
+                        : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
+                    }`}
+                  >
+                    真实视频
+                  </button>
+                </div>
+                <p className="mt-3 text-sm text-stone-500">
+                  真实视频模式下，主场景保留静止的小车与相机位姿，预览窗改为本机双目视频。
+                </p>
+              </div>
+
+              <Field label="视频对" value={selectedVideo?.label ?? '未发现'}>
+                <select
+                  value={selectedVideoId}
+                  onChange={(event: ChangeEvent<HTMLSelectElement>) => onSelectedVideoIdChange(event.target.value)}
+                  className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none transition focus:border-emerald-700"
+                  disabled={videoPairs.length === 0}
+                >
+                  {videoPairs.length === 0 ? <option value="">未找到本机双目视频</option> : null}
+                  {videoPairs.map((pair) => (
+                    <option key={pair.id} value={pair.id}>
+                      {pair.label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="text-sm font-semibold text-stone-900">视频回放</div>
+                    <p className="mt-1 text-sm text-stone-500">两个预览窗共用同一时间轴。</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onVideoPlayingChange(!videoPlaying)}
+                    className="inline-flex h-10 items-center justify-center gap-2 rounded-md border border-stone-300 bg-white px-3 text-sm font-semibold text-stone-800 transition hover:bg-stone-100"
+                    disabled={cameraInputMode !== 'real-video' || !selectedVideo}
+                  >
+                    {videoPlaying ? <Pause size={16} /> : <Play size={16} />}
+                    <span>{videoPlaying ? '暂停' : '播放'}</span>
+                  </button>
+                </div>
+                <div className="mt-4">
+                  <input
+                    type="range"
+                    min="0"
+                    max={sliderMax}
+                    step="0.01"
+                    value={sliderValue}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => onVideoScrub(Number(event.target.value))}
+                    className="w-full accent-emerald-700"
+                    disabled={cameraInputMode !== 'real-video' || clampedDuration <= 0}
+                  />
+                  <div className="mt-2 flex items-center justify-between text-xs text-stone-500">
+                    <span>{formatVideoTime(videoCurrentTime)}</span>
+                    <span>{formatVideoTime(clampedDuration)}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="text-sm font-semibold text-stone-900">实时预测</div>
+                <p className="mt-1 text-sm text-stone-500">
+                  播放视频时按照当前时间轴回放预计算轨迹，展示预计反弹点和剩余时间。
+                </p>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-stone-500">当前帧</dt>
+                  <dd className="text-right text-stone-900">{videoPrediction.frameId ?? '--'}</dd>
+                  <dt className="text-stone-500">剩余时间</dt>
+                  <dd className="text-right text-stone-900">{formatPredictionSeconds(videoPrediction.timeToLanding)}</dd>
+                  <dt className="text-stone-500">预计落点</dt>
+                  <dd className="text-right text-stone-900">{formatPredictionPoint(videoPrediction.predicted)}</dd>
+                  <dt className="text-stone-500">当前 3D 点</dt>
+                  <dd className="text-right text-stone-900">{formatPredictionVector(videoPrediction.point)}</dd>
+                  <dt className="text-stone-500">报告来源</dt>
+                  <dd className="text-right text-stone-900">{selectedReplay?.sourceMode ?? '--'}</dd>
+                  <dt className="text-stone-500">match rate</dt>
+                  <dd className="text-right text-stone-900">{formatRatio(videoPrediction.matchRate)}</dd>
+                </dl>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="text-sm font-semibold text-stone-900">相机位姿微调</div>
+                <p className="mt-1 text-sm text-stone-500">
+                  两个滑块同时平移双目挂载，方便把静止相机和真实视频视角对齐。
+                </p>
+                <Field label="横向偏移" value={`${cameraRigOffset.lateral.toFixed(2)} m`}>
+                  <input
+                    type="range"
+                    min="-0.8"
+                    max="0.8"
+                    step="0.01"
+                    value={cameraRigOffset.lateral}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onCameraRigOffsetChange({ ...cameraRigOffset, lateral: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="高度偏移" value={`${cameraRigOffset.height.toFixed(2)} m`}>
+                  <input
+                    type="range"
+                    min="-0.5"
+                    max="0.8"
+                    step="0.01"
+                    value={cameraRigOffset.height}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onCameraRigOffsetChange({ ...cameraRigOffset, height: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+              </div>
+
+              <CameraRigReadout offset={cameraRigOffset} />
+
+              {selectedVideo ? (
+                <div className="rounded-md border border-stone-200 bg-white p-4 text-sm text-stone-600">
+                  <div className="font-semibold text-stone-900">当前视频路径</div>
+                  <div className="mt-3 grid gap-2">
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-stone-400">cam1</div>
+                      <div className="break-all">{selectedVideo.leftPath}</div>
+                    </div>
+                    <div>
+                      <div className="text-xs uppercase tracking-wide text-stone-400">cam2</div>
+                      <div className="break-all">{selectedVideo.rightPath}</div>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
+            </>
+          ) : null}
         </div>
       </div>
 
@@ -188,4 +393,36 @@ export function ControlPanel({
       </div>
     </aside>
   );
+}
+
+function formatVideoTime(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '0:00';
+  const totalSeconds = Math.max(0, Math.floor(value));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${String(seconds).padStart(2, '0')}`;
+}
+
+function formatPredictionSeconds(value: number | null): string {
+  if (typeof value !== 'number') return '--';
+  return `${value.toFixed(2)} s`;
+}
+
+function formatPredictionPoint(
+  value: VideoReplayPrediction['predicted'],
+): string {
+  if (!value) return '--';
+  return `${value.x.toFixed(2)}, ${value.z.toFixed(2)} m`;
+}
+
+function formatPredictionVector(
+  value: VideoReplayPrediction['point'],
+): string {
+  if (!value) return '--';
+  return `${value.x.toFixed(2)}, ${value.y.toFixed(2)}, ${value.z.toFixed(2)}`;
+}
+
+function formatRatio(value: number | null): string {
+  if (typeof value !== 'number') return '--';
+  return value.toFixed(3);
 }

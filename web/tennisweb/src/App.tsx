@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Trophy, Radio } from 'lucide-react';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
@@ -6,7 +6,22 @@ import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
 import { createRandomServe } from './utils/randomServe.js';
 import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
-import type { LaunchParams, TelemetryData, FallbackFeed } from './types';
+import { localStereoVideos } from 'virtual:local-stereo-videos';
+import { localTrajectoryReplays } from 'virtual:local-trajectory-replays';
+import type {
+  CameraInputMode,
+  CameraRigOffset,
+  LaunchParams,
+  TelemetryData,
+  FallbackFeed,
+  LocalTrajectoryReplay,
+  VideoReplayPrediction,
+} from './types';
+
+const DEFAULT_CAMERA_RIG_OFFSET: CameraRigOffset = {
+  lateral: 0,
+  height: 0,
+};
 
 function App() {
   const [params, setParams] = useState<LaunchParams>(DEFAULT_PARAMS);
@@ -14,8 +29,16 @@ function App() {
   const [autoMode, setAutoMode] = useState(false);
   const [paused, setPaused] = useState(false);
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
+  const [cameraInputMode, setCameraInputMode] = useState<CameraInputMode>('simulated');
+  const [cameraRigOffset, setCameraRigOffset] = useState<CameraRigOffset>(DEFAULT_CAMERA_RIG_OFFSET);
+  const [selectedVideoId, setSelectedVideoId] = useState(localStereoVideos[0]?.id ?? '');
+  const [videoPlaying, setVideoPlaying] = useState(false);
+  const [videoCurrentTime, setVideoCurrentTime] = useState(0);
+  const [videoDuration, setVideoDuration] = useState(0);
   const widePreviewRef = useRef<HTMLDivElement>(null);
   const telePreviewRef = useRef<HTMLDivElement>(null);
+  const wideVideoRef = useRef<HTMLVideoElement>(null);
+  const teleVideoRef = useRef<HTMLVideoElement>(null);
 
   const updateParam = (key: string, value: number) => {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
@@ -33,8 +56,109 @@ function App() {
     setLaunchTick((value) => value + 1);
   };
 
+  const videoPairs = localStereoVideos;
+  const selectedVideo = useMemo(
+    () => videoPairs.find((pair) => pair.id === selectedVideoId) ?? videoPairs[0] ?? null,
+    [selectedVideoId, videoPairs],
+  );
+  const selectedReplay = useMemo(
+    () =>
+      localTrajectoryReplays.find(
+        (replay) =>
+          replay.leftPath === selectedVideo?.leftPath &&
+          replay.rightPath === selectedVideo?.rightPath,
+      ) ?? null,
+    [selectedVideo],
+  );
+  const videoPrediction = useMemo<VideoReplayPrediction>(() => {
+    if (!selectedReplay) {
+      return {
+        active: false,
+        frameId: null,
+        timestamp: videoCurrentTime,
+        point: null,
+        velocity: null,
+        predicted: null,
+        timeToLanding: null,
+        confidence: null,
+        reprojectionErrorPx: null,
+        matchRate: null,
+        sourceMode: null,
+      };
+    }
+
+    const currentFrame = findReplayFrame(selectedReplay, videoCurrentTime);
+    const predicted = selectedReplay.bouncePosition;
+    return {
+      active: Boolean(currentFrame && predicted),
+      frameId: currentFrame?.frameId ?? null,
+      timestamp: videoCurrentTime,
+      point: currentFrame?.point ?? null,
+      velocity: currentFrame?.velocity ?? null,
+      predicted,
+      timeToLanding:
+        typeof selectedReplay.bounceTimestamp === 'number'
+          ? Math.max(0, selectedReplay.bounceTimestamp - videoCurrentTime)
+          : null,
+      confidence: currentFrame?.confidence ?? null,
+      reprojectionErrorPx: currentFrame?.reprojectionErrorPx ?? null,
+      matchRate: selectedReplay.matchRate,
+      sourceMode: selectedReplay.sourceMode,
+    };
+  }, [selectedReplay, videoCurrentTime]);
+
+  useEffect(() => {
+    if (!selectedVideo && videoPairs[0]) setSelectedVideoId(videoPairs[0].id);
+  }, [selectedVideo, videoPairs]);
+
+  useEffect(() => {
+    if (cameraInputMode !== 'real-video') {
+      setVideoPlaying(false);
+      return;
+    }
+    const videos = [wideVideoRef.current, teleVideoRef.current].filter(
+      (video): video is HTMLVideoElement => Boolean(video),
+    );
+    if (videos.length === 0) return;
+
+    void Promise.all(
+      videos.map((video) => {
+        if (videoPlaying) return video.play().catch(() => undefined);
+        video.pause();
+        return Promise.resolve();
+      }),
+    );
+  }, [cameraInputMode, videoPlaying, selectedVideoId]);
+
+  useEffect(() => {
+    setVideoCurrentTime(0);
+    setVideoDuration(0);
+    setVideoPlaying(false);
+    for (const video of [wideVideoRef.current, teleVideoRef.current]) {
+      if (!video) continue;
+      video.pause();
+      video.currentTime = 0;
+    }
+  }, [selectedVideoId]);
+
+  const syncVideoTime = (value: number) => {
+    setVideoCurrentTime(value);
+    for (const video of [wideVideoRef.current, teleVideoRef.current]) {
+      if (!video) continue;
+      if (Math.abs(video.currentTime - value) > 0.05) {
+        video.currentTime = value;
+      }
+    }
+  };
+
+  const handleLoadedMetadata = (duration: number) => {
+    if (Number.isFinite(duration) && duration > 0) {
+      setVideoDuration((current) => (current > 0 ? Math.min(current, duration) : duration));
+    }
+  };
+
   const feeds = telemetry?.feeds ?? [];
-  const fallbackFeeds: FallbackFeed[] = getFallbackFeeds();
+  const fallbackFeeds: FallbackFeed[] = getFallbackFeeds(cameraRigOffset);
   const wideFeed = feeds.find((feed) => feed.id === 'wide') ?? fallbackFeeds.find((feed) => feed.id === 'wide');
   const teleFeed = feeds.find((feed) => feed.id === 'tele') ?? fallbackFeeds.find((feed) => feed.id === 'tele');
   const cameraPreviewFeeds = [wideFeed, teleFeed].filter(
@@ -45,35 +169,68 @@ function App() {
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
       <div className="grid min-h-screen max-w-[100vw] min-w-0 grid-cols-1 overflow-x-hidden lg:grid-cols-[minmax(0,1fr)_420px]">
         <section className="relative h-[58vh] min-w-0 overflow-hidden border-b border-stone-300 bg-[#dbe7d1] lg:h-screen lg:border-b-0 lg:border-r">
-      <TennisScene
-        params={params}
-        launchTick={launchTick}
-        autoMode={autoMode}
-        paused={paused}
-        cameraFeeds={cameraPreviewFeeds}
-        cameraPreviewTargets={{ wide: widePreviewRef, tele: telePreviewRef }}
-        onAutoServe={(nextParams: LaunchParams) => {
-          setParams(nextParams);
-          setLaunchTick((value) => value + 1);
-        }}
-        onTelemetry={setTelemetry}
-      />
+          <TennisScene
+            params={params}
+            launchTick={launchTick}
+            autoMode={autoMode}
+            paused={paused}
+            cameraFeeds={cameraPreviewFeeds}
+            cameraPreviewTargets={{ wide: widePreviewRef, tele: telePreviewRef }}
+            cameraRigOffset={cameraRigOffset}
+            lockRobot={cameraInputMode === 'real-video'}
+            videoReplay={cameraInputMode === 'real-video' ? videoPrediction : null}
+            onAutoServe={(nextParams: LaunchParams) => {
+              setParams(nextParams);
+              setLaunchTick((value) => value + 1);
+            }}
+            onTelemetry={setTelemetry}
+          />
           <div className="pointer-events-none absolute left-5 top-5 rounded-md border border-white/55 bg-white/78 px-4 py-3 shadow-sm backdrop-blur">
             <div className="flex items-center gap-2 text-sm font-semibold">
               <Trophy size={17} />
               网球全景模拟
             </div>
-            <p className="mt-1 text-xs text-stone-600">拖拽旋转，滚轮缩放，右键平移视角</p>
+            <p className="mt-1 text-xs text-stone-600">
+              {cameraInputMode === 'real-video' ? '主场景固定小车与相机位姿，左下角切到真实双目视频。' : '拖拽旋转，滚轮缩放，右键平移视角'}
+            </p>
           </div>
+
+          {cameraInputMode === 'real-video' ? (
+            <div className="pointer-events-none absolute right-5 top-5 rounded-md border border-white/55 bg-white/82 px-4 py-3 text-sm shadow-sm backdrop-blur">
+              <div className="font-semibold text-stone-900">实时落点预测</div>
+              <div className="mt-2 grid gap-1 text-xs text-stone-600">
+                <div>帧 {videoPrediction.frameId ?? '--'}</div>
+                <div>剩余 {formatSeconds(videoPrediction.timeToLanding)}</div>
+                <div>落点 {formatGroundPoint(videoPrediction.predicted)}</div>
+              </div>
+            </div>
+          ) : null}
 
           <div className="pointer-events-auto absolute left-5 bottom-5 flex w-[420px] flex-col gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-stone-600">
               <Radio size={14} />
-              摄像头预览
+              {cameraInputMode === 'real-video' ? '真实双目视频' : '摄像头预览'}
             </div>
             <div className="flex flex-col gap-2">
-              <CameraFeed ref={widePreviewRef} feed={wideFeed} />
-              <CameraFeed ref={telePreviewRef} feed={teleFeed} />
+              <CameraFeed
+                ref={widePreviewRef}
+                feed={wideFeed}
+                mode={cameraInputMode}
+                videoUrl={selectedVideo?.leftUrl}
+                videoRef={wideVideoRef}
+                onLoadedMetadata={handleLoadedMetadata}
+                onTimeUpdate={(time) => {
+                  if (cameraInputMode === 'real-video') setVideoCurrentTime(time);
+                }}
+              />
+              <CameraFeed
+                ref={telePreviewRef}
+                feed={teleFeed}
+                mode={cameraInputMode}
+                videoUrl={selectedVideo?.rightUrl}
+                videoRef={teleVideoRef}
+                onLoadedMetadata={handleLoadedMetadata}
+              />
             </div>
           </div>
         </section>
@@ -88,6 +245,20 @@ function App() {
           onParamChange={updateParam}
           onLaunch={launch}
           onReset={reset}
+          cameraInputMode={cameraInputMode}
+          onCameraInputModeChange={setCameraInputMode}
+          cameraRigOffset={cameraRigOffset}
+          onCameraRigOffsetChange={setCameraRigOffset}
+          videoPairs={videoPairs}
+          selectedVideoId={selectedVideo?.id ?? ''}
+          onSelectedVideoIdChange={setSelectedVideoId}
+          videoPlaying={videoPlaying}
+          onVideoPlayingChange={setVideoPlaying}
+          videoDuration={videoDuration}
+          videoCurrentTime={videoCurrentTime}
+          onVideoScrub={syncVideoTime}
+          videoPrediction={videoPrediction}
+          selectedReplay={selectedReplay}
         />
       </div>
     </main>
@@ -95,3 +266,29 @@ function App() {
 }
 
 export default App;
+
+function findReplayFrame(replay: LocalTrajectoryReplay, currentTime: number) {
+  if (!replay.frames.length) return null;
+  let nearest = replay.frames[0];
+  let nearestDelta = Math.abs(nearest.timestamp - currentTime);
+
+  for (const frame of replay.frames) {
+    const delta = Math.abs(frame.timestamp - currentTime);
+    if (delta < nearestDelta) {
+      nearest = frame;
+      nearestDelta = delta;
+    }
+  }
+
+  return nearestDelta <= 0.1 ? nearest : null;
+}
+
+function formatSeconds(value: number | null): string {
+  if (typeof value !== 'number') return '--';
+  return `${value.toFixed(2)} s`;
+}
+
+function formatGroundPoint(value: VideoReplayPrediction['predicted']): string {
+  if (!value) return '--';
+  return `${value.x.toFixed(2)}, ${value.z.toFixed(2)} m`;
+}

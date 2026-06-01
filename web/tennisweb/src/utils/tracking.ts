@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { CAMERA_MOUNTS } from '../constants/simulation.js';
 import { vectorToPlain } from './vector.js';
-import type { CameraMountDef, CameraPose, CameraProjection, CameraFeedObs, RobotState, TrackingObservation } from '../types.js';
+import type {
+  CameraMountDef,
+  CameraPose,
+  CameraProjection,
+  CameraFeedObs,
+  CameraRigOffset,
+  RobotState,
+  TrackingObservation,
+} from '../types.js';
 
 const ASPECT = 16 / 9;
 
@@ -9,9 +17,13 @@ export function getRobotStart(): RobotState {
   return { position: new THREE.Vector3(0, 0.0, -5.8), yaw: 0 };
 }
 
-export function observeBall(ballPosition: THREE.Vector3, robot: RobotState): TrackingObservation {
+export function observeBall(
+  ballPosition: THREE.Vector3,
+  robot: RobotState,
+  cameraRigOffset: CameraRigOffset = { lateral: 0, height: 0 },
+): TrackingObservation {
   const feeds = CAMERA_MOUNTS.map((mount) => {
-    const pose = getCameraPose(robot, mount);
+    const pose = getCameraPose(robot, mount, cameraRigOffset);
     const projection = projectToCamera(ballPosition, pose, mount.fov);
     return { ...mount, pose, projection } as CameraFeedObs;
   });
@@ -22,8 +34,16 @@ export function observeBall(ballPosition: THREE.Vector3, robot: RobotState): Tra
   };
 }
 
-export function getCameraPose(robot: RobotState, mount: CameraMountDef): CameraPose {
-  const mountPosition = new THREE.Vector3(...mount.position);
+export function getCameraPose(
+  robot: RobotState,
+  mount: CameraMountDef,
+  cameraRigOffset: CameraRigOffset = { lateral: 0, height: 0 },
+): CameraPose {
+  const mountPosition = new THREE.Vector3(
+    mount.position[0] + cameraRigOffset.lateral,
+    mount.position[1] + cameraRigOffset.height,
+    mount.position[2],
+  );
   const rotatedOffset = rotateY(mountPosition, robot.yaw);
   const yaw = robot.yaw + THREE.MathUtils.degToRad(mount.yaw);
   const pitch = -THREE.MathUtils.degToRad(mount.pitch);

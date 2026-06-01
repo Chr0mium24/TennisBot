@@ -14,7 +14,7 @@ import {
   startReturn,
   syncTrajectory,
 } from '../../utils/robotSimulation.js';
-import { observeBall } from '../../utils/tracking.js';
+import { getRobotStart, observeBall } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
 import { RobotCar } from '@tennisbot/tennis-scene';
 import { connect, publishTargetPose, subscribeRobotPose } from '@tennisbot/tennis-ros';
@@ -25,7 +25,9 @@ import type {
   TelemetryData,
   GazeboPose,
   CameraFeedObs,
+  CameraRigOffset,
   TrackingObservation,
+  VideoReplayPrediction,
 } from '../../types';
 
 extend({ Line: THREE.Line });
@@ -43,11 +45,24 @@ interface SimulationActorsProps {
   launchTick: number;
   autoMode: boolean;
   paused: boolean;
+  cameraRigOffset: CameraRigOffset;
+  lockRobot: boolean;
+  videoReplay: VideoReplayPrediction | null;
   onAutoServe: (nextParams: LaunchParams) => void;
   onTelemetry: (data: TelemetryData) => void;
 }
 
-export function SimulationActors({ params, launchTick, autoMode, paused, onAutoServe, onTelemetry }: SimulationActorsProps) {
+export function SimulationActors({
+  params,
+  launchTick,
+  autoMode,
+  paused,
+  cameraRigOffset,
+  lockRobot,
+  videoReplay,
+  onAutoServe,
+  onTelemetry,
+}: SimulationActorsProps) {
   const ballRef = useRef<THREE.Mesh>(null);
   const robotRef = useRef<THREE.Group>(null);
   const predictedRef = useRef<THREE.Mesh>(null);
@@ -62,6 +77,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
   const gazeboPoseRef = useRef<GazeboPose | null>(null);
   const lastTargetRef = useRef<{ x: number; y: number; t: number }>({ x: NaN, y: NaN, t: 0 });
   const lastTargetSentAt = useRef(0);
+  const staticRobot = useRef(getRobotStart());
 
   useEffect(() => {
     connect();
@@ -82,10 +98,43 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     if (sim.phaseStartedAt === 0) sim.phaseStartedAt = clock.elapsedTime;
 
     const gzPose = gazeboPoseRef.current;
-    if (gzPose) {
+    if (lockRobot) {
+      sim.robotPosition.copy(staticRobot.current.position);
+      sim.robotYaw = staticRobot.current.yaw;
+    } else if (gzPose) {
       const threePose = gazeboToThree(gzPose);
       sim.robotPosition.set(threePose.x, threePose.y, threePose.z);
       sim.robotYaw = threePose.yaw;
+    }
+
+    if (lockRobot && videoReplay) {
+      const replayBall = videoReplay.point ? new THREE.Vector3(videoReplay.point.x, videoReplay.point.y, videoReplay.point.z) : null;
+      const replayPredicted = videoReplay.predicted
+        ? new THREE.Vector3(videoReplay.predicted.x, videoReplay.predicted.y, videoReplay.predicted.z)
+        : null;
+      const replayVelocity = videoReplay.velocity
+        ? new THREE.Vector3(videoReplay.velocity.x, videoReplay.velocity.y, videoReplay.velocity.z)
+        : null;
+      const trackingObservation = replayBall
+        ? observeBall(replayBall, { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset)
+        : { feeds: observeBall(new THREE.Vector3(0, 0, 1000), { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset).feeds, estimatedBall: null };
+
+      updateObjects({
+        ballRef,
+        robotRef,
+        predictedRef,
+        estimateRef,
+        rayWideRef,
+        rayTeleRef,
+        ball: replayBall,
+        estimate: trackingObservation.estimatedBall ?? replayBall,
+        predicted: replayPredicted,
+        sim,
+        trackingObservation,
+      });
+
+      onTelemetry(createReplayTelemetry(sim, trackingObservation, replayBall, replayVelocity, replayPredicted, videoReplay));
+      return;
     }
 
     if (pausedRef.current) {
@@ -95,7 +144,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
       const trackingObservation = observeBall(state.position, {
         position: sim.robotPosition,
         yaw: sim.robotYaw,
-      });
+      }, cameraRigOffset);
       const trackingEnabled = sim.phase === 'serve';
       const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
       const predicted = trackingEnabled
@@ -148,7 +197,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     const trackingObservation = observeBall(state.position, {
       position: sim.robotPosition,
       yaw: sim.robotYaw,
-    });
+    }, cameraRigOffset);
     const trackingEnabled = sim.phase === 'serve';
     const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
     const predicted = trackingEnabled
@@ -159,7 +208,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     sim.robotSpeed = 0;
     markRobotArrival(sim, predicted, phaseTime);
 
-    if (trackingEnabled && predicted && gzPose) {
+    if (!lockRobot && trackingEnabled && predicted && gzPose) {
       const gzTarget = threeToGazebo({ x: predicted.x, z: predicted.z });
       const prev = lastTargetRef.current;
       const dt = clock.elapsedTime - lastTargetSentAt.current;
@@ -191,7 +240,7 @@ export function SimulationActors({ params, launchTick, autoMode, paused, onAutoS
     const cameraObservation = observeBall(state.position, {
       position: sim.robotPosition,
       yaw: sim.robotYaw,
-    });
+    }, cameraRigOffset);
 
     if (clock.elapsedTime - sim.lastTelemetryAt > 0.016) {
       sim.lastTelemetryAt = clock.elapsedTime;
@@ -243,9 +292,9 @@ interface UpdateObjectsParams {
   estimateRef: React.RefObject<THREE.Mesh | null>;
   rayWideRef: React.RefObject<THREE.Line | null>;
   rayTeleRef: React.RefObject<THREE.Line | null>;
-  ball: THREE.Vector3;
+  ball: THREE.Vector3 | null;
   estimate: THREE.Vector3 | null;
-  predicted: THREE.Vector3;
+  predicted: THREE.Vector3 | null;
   sim: SimState;
   trackingObservation: TrackingObservation;
 }
@@ -254,10 +303,16 @@ function updateObjects({
   ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef,
   ball, estimate, predicted, sim, trackingObservation,
 }: UpdateObjectsParams): void {
-  ballRef.current?.position.copy(ball);
+  if (ballRef.current) {
+    ballRef.current.visible = Boolean(ball);
+    if (ball) ballRef.current.position.copy(ball);
+  }
   robotRef.current?.position.copy(sim.robotPosition);
   robotRef.current?.rotation.set(0, sim.robotYaw, 0);
-  predictedRef.current?.position.set(predicted.x, 0.08, predicted.z);
+  if (predictedRef.current) {
+    predictedRef.current.visible = Boolean(predicted);
+    if (predicted) predictedRef.current.position.set(predicted.x, 0.08, predicted.z);
+  }
 
   if (estimateRef.current && estimate) {
     estimateRef.current.visible = true;
@@ -359,6 +414,58 @@ function createTelemetry(
       label: feed.label,
       fov: feed.fov,
       visible: sim.phase === 'serve' && feed.projection.visible,
+      x: feed.projection.x,
+      y: feed.projection.y,
+      depth: feed.projection.depth,
+      pose: {
+        position: vectorToPlain(feed.pose.position),
+        forward: vectorToPlain(feed.pose.forward),
+        up: vectorToPlain(feed.pose.up),
+      },
+    })),
+  };
+}
+
+function createReplayTelemetry(
+  sim: SimState,
+  observation: TrackingObservation,
+  point: THREE.Vector3 | null,
+  velocity: THREE.Vector3 | null,
+  predicted: THREE.Vector3 | null,
+  replay: VideoReplayPrediction,
+): TelemetryData {
+  return {
+    elapsed: replay.timestamp,
+    phase: 'video-replay',
+    autoMode: false,
+    landed: false,
+    caughtCount: sim.caughtCount,
+    catchAttempt: {
+      status: 'idle',
+      arrivedAt: null,
+      ballEventAt: null,
+      leadTime: null,
+      distance: null,
+    },
+    landingTime:
+      typeof replay.timeToLanding === 'number'
+        ? Number((replay.timestamp + replay.timeToLanding).toFixed(2))
+        : 0,
+    timeToLanding: typeof replay.timeToLanding === 'number' ? Number(replay.timeToLanding.toFixed(2)) : 0,
+    ball: vectorToPlain(point),
+    estimate: vectorToPlain(observation.estimatedBall),
+    predicted: vectorToPlain(predicted),
+    observedVelocity: vectorToPlain(velocity),
+    car: {
+      position: vectorToPlain(sim.robotPosition),
+      yaw: Number(THREE.MathUtils.radToDeg(sim.robotYaw).toFixed(1)),
+      speed: 0,
+    },
+    feeds: observation.feeds.map((feed) => ({
+      id: feed.id,
+      label: feed.label,
+      fov: feed.fov,
+      visible: feed.projection.visible,
       x: feed.projection.x,
       y: feed.projection.y,
       depth: feed.projection.depth,

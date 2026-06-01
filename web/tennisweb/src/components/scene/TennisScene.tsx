@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { TennisSceneStage } from '@tennisbot/tennis-scene';
 import { SimulationActors } from './SimulationActors.jsx';
 import type { RefObject } from 'react';
-import type { LaunchParams, PlainVector, TelemetryData } from '../../types';
+import type { CameraRigOffset, LaunchParams, PlainVector, TelemetryData, VideoReplayPrediction } from '../../types';
 
 interface CameraPreviewFeed {
   id?: string;
@@ -23,6 +23,9 @@ interface TennisSceneProps {
   paused: boolean;
   cameraFeeds: CameraPreviewFeed[];
   cameraPreviewTargets: Record<string, RefObject<HTMLDivElement | null>>;
+  cameraRigOffset: CameraRigOffset;
+  lockRobot: boolean;
+  videoReplay: VideoReplayPrediction | null;
   onAutoServe: (nextParams: LaunchParams) => void;
   onTelemetry: (data: TelemetryData) => void;
 }
@@ -34,6 +37,9 @@ export function TennisScene({
   paused,
   cameraFeeds,
   cameraPreviewTargets,
+  cameraRigOffset,
+  lockRobot,
+  videoReplay,
   onAutoServe,
   onTelemetry,
 }: TennisSceneProps) {
@@ -44,6 +50,9 @@ export function TennisScene({
         launchTick={launchTick}
         autoMode={autoMode}
         paused={paused}
+        cameraRigOffset={cameraRigOffset}
+        lockRobot={lockRobot}
+        videoReplay={videoReplay}
         onAutoServe={onAutoServe}
         onTelemetry={onTelemetry}
       />

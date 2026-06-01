@@ -1,6 +1,7 @@
 import { forwardRef } from 'react';
 import { Radio } from 'lucide-react';
-import type { PlainVector } from '../../types';
+import type { CameraInputMode, PlainVector } from '../../types';
+import type { RefObject } from 'react';
 
 interface FeedPose {
   position: PlainVector | null;
@@ -20,6 +21,11 @@ interface FeedData {
 
 interface CameraFeedProps {
   feed: FeedData | undefined;
+  mode: CameraInputMode;
+  videoUrl?: string;
+  videoRef?: RefObject<HTMLVideoElement | null>;
+  onLoadedMetadata?: (duration: number) => void;
+  onTimeUpdate?: (time: number) => void;
 }
 
 function formatImageCoord(value: number | undefined | null): string {
@@ -31,7 +37,12 @@ function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
 }
 
-export const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(function CameraFeed({ feed }, ref) {
+export const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(function CameraFeed(
+  { feed, mode, videoUrl, videoRef, onLoadedMetadata, onTimeUpdate },
+  ref,
+) {
+  const isVideoMode = mode === 'real-video';
+
   return (
     <div
       className="w-full min-w-0 overflow-hidden rounded-md border border-stone-200 bg-transparent shadow-sm"
@@ -42,13 +53,42 @@ export const CameraFeed = forwardRef<HTMLDivElement, CameraFeedProps>(function C
           <Radio size={14} />
           {feed?.label ?? '相机'}
         </span>
-        <span className="text-stone-300">{feed?.fov ?? 0}°</span>
+        <span className="text-stone-300">{isVideoMode ? '真实视频' : `${feed?.fov ?? 0}°`}</span>
       </div>
-      <div ref={ref} className="aspect-video overflow-hidden bg-transparent" />
+      {isVideoMode ? (
+        <div className="aspect-video overflow-hidden bg-black">
+          {videoUrl ? (
+            <video
+              ref={videoRef}
+              src={videoUrl}
+              muted
+              playsInline
+              preload="metadata"
+              className="h-full w-full object-cover"
+              onLoadedMetadata={(event) => onLoadedMetadata?.(event.currentTarget.duration)}
+              onTimeUpdate={(event) => onTimeUpdate?.(event.currentTarget.currentTime)}
+            />
+          ) : (
+            <div className="flex h-full items-center justify-center text-sm text-stone-400">未选择视频</div>
+          )}
+        </div>
+      ) : (
+        <div ref={ref} className="aspect-video overflow-hidden bg-transparent" />
+      )}
       <div className="grid grid-cols-3 gap-2 bg-stone-950 px-3 py-2 text-xs text-stone-300">
-        <span>u {formatImageCoord(feed?.x)}</span>
-        <span>v {formatImageCoord(feed?.y)}</span>
-        <span>{feed?.visible && typeof feed.depth === 'number' ? `${feed.depth.toFixed(1)}m` : '未追踪'}</span>
+        {isVideoMode ? (
+          <>
+            <span>pose x {feed?.pose?.position?.x?.toFixed(2) ?? '--'}</span>
+            <span>pose y {feed?.pose?.position?.y?.toFixed(2) ?? '--'}</span>
+            <span>{videoUrl ? '本机视频' : '未就绪'}</span>
+          </>
+        ) : (
+          <>
+            <span>u {formatImageCoord(feed?.x)}</span>
+            <span>v {formatImageCoord(feed?.y)}</span>
+            <span>{feed?.visible && typeof feed.depth === 'number' ? `${feed.depth.toFixed(1)}m` : '未追踪'}</span>
+          </>
+        )}
       </div>
     </div>
   );
