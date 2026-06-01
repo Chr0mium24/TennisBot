@@ -505,7 +505,8 @@ button:disabled {
 .trajectory-error,
 .trajectory-progress,
 .trajectory-report,
-.trajectory-controls {
+.trajectory-controls,
+.trajectory-diagnostics {
   background: #ffffff;
   border: 1px solid var(--tw-line);
   border-radius: 8px;
@@ -688,6 +689,84 @@ button:disabled {
   display: grid;
   gap: 12px;
   padding: 14px;
+}
+
+.trajectory-diagnostics {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.trajectory-diagnostics-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.trajectory-diagnostics-head strong {
+  color: var(--tw-text);
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.trajectory-diagnostics-reason {
+  margin: 0;
+  color: var(--tw-text);
+  font-size: .9rem;
+  line-height: 1.5;
+}
+
+.trajectory-diagnostics-table {
+  overflow: auto;
+  border: 1px solid var(--tw-line);
+  border-radius: 8px;
+}
+
+.trajectory-diagnostics-table table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .82rem;
+}
+
+.trajectory-diagnostics-table th,
+.trajectory-diagnostics-table td {
+  padding: 9px 10px;
+  border-bottom: 1px solid var(--tw-line);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.trajectory-diagnostics-table th {
+  background: var(--tw-soft);
+  color: var(--tw-muted);
+  font-size: .75rem;
+  font-weight: 850;
+}
+
+.trajectory-log-details {
+  border: 1px solid var(--tw-line);
+  border-radius: 8px;
+  background: var(--tw-soft);
+  padding: 10px 12px;
+}
+
+.trajectory-log-details summary {
+  cursor: pointer;
+  color: var(--tw-text);
+  font-size: .82rem;
+  font-weight: 840;
+}
+
+.trajectory-log-details pre {
+  margin: 10px 0 0;
+  overflow: auto;
+  color: #253422;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  font-size: .78rem;
+  line-height: 1.45;
+  white-space: pre-wrap;
 }
 
 .trajectory-view-grid {

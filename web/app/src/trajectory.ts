@@ -73,6 +73,25 @@ interface TrajectoryJob {
   lastLine: string;
 }
 
+interface TrajectoryDiagnostics {
+  jobId: string;
+  state: JobState;
+  exitCode: number | null;
+  outputDir: string;
+  summary: {
+    allFrames: number;
+    filteredFrames: number;
+    threshold: number;
+    withinThresholdFrames: number;
+    longestRun: number;
+    requiredFitPoints: number;
+  };
+  topFrames: TrajectoryFrame[];
+  keptFrames: TrajectoryFrame[];
+  lastLines: string[];
+  reason: string;
+}
+
 interface TrajectoryFrame {
   frameId: number;
   timestamp: number;
@@ -141,6 +160,7 @@ let config: TrajectoryConfig | null = null;
 let job: TrajectoryJob | null = null;
 let report: TrajectoryReport | null = null;
 let derived: TrajectoryDerived | null = null;
+let diagnostics: TrajectoryDiagnostics | null = null;
 let selectedIndex = 0;
 let busy = false;
 let errorMessage = '';
@@ -418,6 +438,7 @@ async function runTrajectoryJob(rerender: () => void): Promise<void> {
   errorMessage = '';
   report = null;
   derived = null;
+  diagnostics = null;
   selectedIndex = 0;
   stopTrajectoryPolling();
   rerender();
@@ -465,6 +486,7 @@ async function pollTrajectoryJob(rerender: () => void): Promise<void> {
     const payload = await fetchJson<{ job: TrajectoryJob }>(`/api/trajectory/jobs/${encodeURIComponent(job.id)}`);
     job = payload.job;
     if (job.reportReady && job.state === 'complete') await loadReport(job.id);
+    if (job.state === 'error') await loadDiagnostics(job.id);
   } catch (error) {
     errorMessage = error instanceof Error ? error.message : String(error);
   } finally {
@@ -477,7 +499,13 @@ async function loadReport(jobId: string): Promise<void> {
   const payload = await fetchJson<{ report: TrajectoryReport }>(`/api/trajectory/reports/${encodeURIComponent(jobId)}`);
   report = payload.report;
   derived = deriveReport(report);
+  diagnostics = null;
   selectedIndex = Math.min(selectedIndex, Math.max(0, report.frames.length - 1));
+}
+
+async function loadDiagnostics(jobId: string): Promise<void> {
+  const payload = await fetchJson<{ diagnostics: TrajectoryDiagnostics }>(`/api/trajectory/jobs/${encodeURIComponent(jobId)}/diagnostics`);
+  diagnostics = payload.diagnostics;
 }
 
 function deriveReport(nextReport: TrajectoryReport): TrajectoryDerived {
@@ -499,10 +527,62 @@ function deriveReport(nextReport: TrajectoryReport): TrajectoryDerived {
 }
 
 function renderNoReport(): string {
+  if (diagnostics) return renderDiagnostics();
   return `
     <section class="trajectory-empty">
       <strong>轨迹报告</strong>
       <span>选择本机 cam1/cam2 视频后运行识别。</span>
+    </section>
+  `;
+}
+
+function renderDiagnostics(): string {
+  if (!diagnostics) return '';
+  return `
+    <section class="trajectory-diagnostics">
+      <div class="trajectory-diagnostics-head">
+        <strong>拟合失败诊断</strong>
+        <code>${escapeHtml(diagnostics.outputDir)}</code>
+      </div>
+      <div class="trajectory-summary">
+        <span>all ${diagnostics.summary.allFrames}</span>
+        <span>fit ${diagnostics.summary.filteredFrames}</span>
+        <span>under ${diagnostics.summary.withinThresholdFrames}/${diagnostics.summary.threshold}px</span>
+        <span>run ${diagnostics.summary.longestRun}</span>
+      </div>
+      <p class="trajectory-diagnostics-reason">${escapeHtml(diagnostics.reason)}</p>
+      <div class="trajectory-diagnostics-table">
+        <table>
+          <thead>
+            <tr>
+              <th>frame</th>
+              <th>time</th>
+              <th>reproj</th>
+              <th>epi</th>
+              <th>conf</th>
+              <th>cam1</th>
+              <th>cam2</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${diagnostics.topFrames.map((frame) => `
+              <tr>
+                <td>${frame.frameId}</td>
+                <td>${frame.timestamp.toFixed(3)}s</td>
+                <td>${frame.reprojectionErrorPx.toFixed(2)}</td>
+                <td>${frame.epipolarErrorPx.toFixed(2)}</td>
+                <td>${frame.confidence.toFixed(3)}</td>
+                <td>${frame.left.x.toFixed(1)}, ${frame.left.y.toFixed(1)}</td>
+                <td>${frame.right.x.toFixed(1)}, ${frame.right.y.toFixed(1)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+      <details class="trajectory-log-details">
+        <summary>最后日志</summary>
+        <pre>${escapeHtml(diagnostics.lastLines.join('\n'))}</pre>
+      </details>
     </section>
   `;
 }

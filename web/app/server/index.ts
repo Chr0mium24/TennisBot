@@ -78,6 +78,17 @@ interface TrajectoryJobRequest {
   maxReprojectionErrorPx?: number;
 }
 
+interface DiagnosticFrame {
+  frameId: number;
+  timestamp: number;
+  left: { x: number; y: number; w: number; h: number };
+  right: { x: number; y: number; w: number; h: number };
+  point: { x: number; y: number; z: number };
+  epipolarErrorPx: number;
+  reprojectionErrorPx: number;
+  confidence: number;
+}
+
 const MAX_LINES = 800;
 const STOP_TIMEOUT_MS = 2500;
 const FORCE_STOP_TIMEOUT_MS = 6500;
@@ -218,6 +229,12 @@ async function handleApi(url: URL, req: IncomingMessage): Promise<Response> {
       if (action === 'cancel') return json({ ok: true, job: cancelTrajectoryJob(id) });
       if (action === 'logs') return json(trajectoryJobLogs(id));
       return json({ ok: true, job: trajectoryJobPayload(requireTrajectoryJob(id)) });
+    }
+
+    const trajectoryDiagnostics = url.pathname.match(/^\/api\/trajectory\/jobs\/([^/]+)\/diagnostics$/);
+    if (trajectoryDiagnostics) {
+      const [, id] = trajectoryDiagnostics;
+      return json({ ok: true, diagnostics: await readTrajectoryDiagnostics(id) });
     }
 
     const trajectoryReport = url.pathname.match(/^\/api\/trajectory\/reports\/([^/]+)$/);
@@ -567,6 +584,114 @@ async function readTrajectoryReport(id: string) {
   const job = requireTrajectoryJob(id);
   if (!existsSync(job.reportPath)) throw new Error(`Report is not ready for job: ${id}`);
   return JSON.parse(await readFile(job.reportPath, 'utf-8'));
+}
+
+async function readTrajectoryDiagnostics(id: string) {
+  const job = requireTrajectoryJob(id);
+  const allCsv = path.join(job.outputDir, 'trajectory_yolo_video_all.csv');
+  const filteredCsv = path.join(job.outputDir, 'trajectory_yolo_video_main.csv');
+  const allFrames = existsSync(allCsv) ? await readTrajectoryCsv(allCsv) : [];
+  const filteredFrames = existsSync(filteredCsv) ? await readTrajectoryCsv(filteredCsv) : [];
+  const threshold = job.request.maxReprojectionErrorPx ?? 20;
+  const withinThreshold = allFrames.filter((frame) => frame.reprojectionErrorPx <= threshold);
+  const topFrames = [...allFrames]
+    .sort((a, b) => b.reprojectionErrorPx - a.reprojectionErrorPx)
+    .slice(0, 12);
+  const longestRun = longestConsecutiveFrameRun(allFrames);
+  const requiredFitPoints = 10;
+  const summary = {
+    allFrames: allFrames.length,
+    filteredFrames: filteredFrames.length,
+    threshold,
+    withinThresholdFrames: withinThreshold.length,
+    longestRun,
+    requiredFitPoints,
+  };
+  return {
+    jobId: job.id,
+    state: job.state,
+    exitCode: job.exitCode,
+    outputDir: path.relative(REPO_ROOT, job.outputDir).split(path.sep).join('/'),
+    summary,
+    topFrames,
+    keptFrames: filteredFrames.slice(0, 80),
+    lastLines: job.lines.slice(-40),
+    reason: buildTrajectoryDiagnosticReason(summary),
+  };
+}
+
+async function readTrajectoryCsv(csvPath: string): Promise<DiagnosticFrame[]> {
+  const text = await readFile(csvPath, 'utf-8');
+  const lines = text.split(/\r?\n/).filter(Boolean);
+  if (lines.length <= 1) return [];
+  const header = lines[0].split(',');
+  const rows: DiagnosticFrame[] = [];
+  for (const line of lines.slice(1)) {
+    const cells = line.split(',');
+    if (cells.length !== header.length) continue;
+    const row = Object.fromEntries(header.map((key, index) => [key, cells[index]]));
+    rows.push({
+      frameId: Number(row.frame_id),
+      timestamp: Number(row.timestamp),
+      left: {
+        x: Number(row.left_x),
+        y: Number(row.left_y),
+        w: Number(row.left_w),
+        h: Number(row.left_h),
+      },
+      right: {
+        x: Number(row.right_x),
+        y: Number(row.right_y),
+        w: Number(row.right_w),
+        h: Number(row.right_h),
+      },
+      point: {
+        x: Number(row.x3d),
+        y: Number(row.y3d),
+        z: Number(row.z3d),
+      },
+      epipolarErrorPx: Number(row.epipolar_error_px),
+      reprojectionErrorPx: Number(row.reprojection_error_px),
+      confidence: Number(row.confidence),
+    });
+  }
+  return rows;
+}
+
+function longestConsecutiveFrameRun(frames: DiagnosticFrame[]) {
+  let best = 0;
+  let current = 0;
+  let previous: number | null = null;
+  for (const frame of [...frames].sort((a, b) => a.frameId - b.frameId)) {
+    if (previous === null || frame.frameId === previous + 1) current += 1;
+    else current = 1;
+    previous = frame.frameId;
+    if (current > best) best = current;
+  }
+  return best;
+}
+
+function buildTrajectoryDiagnosticReason(summary: {
+  allFrames: number;
+  filteredFrames: number;
+  threshold: number;
+  withinThresholdFrames: number;
+  longestRun: number;
+  requiredFitPoints: number;
+}) {
+  if (summary.allFrames === 0) {
+    return '没有形成任何有效的双目三角化点。';
+  }
+  if (summary.filteredFrames === 0) {
+    return `检测到了双目点，但重投影过滤后没有留下可拟合点。当前阈值为 ${summary.threshold}px。`;
+  }
+  if (summary.filteredFrames < summary.requiredFitPoints) {
+    return `过滤后只剩 ${summary.filteredFrames} 个点，少于反弹拟合通常需要的 ${summary.requiredFitPoints} 个点。`;
+  }
+  if (summary.longestRun < summary.requiredFitPoints) {
+    return `连续轨迹太短，最长只形成 ${summary.longestRun} 帧连续段，不足以稳定估计反弹。`;
+  }
+  return '检测点已生成，但分布或质量不足以完成当前拟合。';
 }
 
 function appendTrajectoryChunk(job: TrajectoryJob, chunk: Buffer | string) {
