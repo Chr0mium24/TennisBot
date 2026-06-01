@@ -36,6 +36,7 @@ interface ControlPanelProps {
   videoDuration: number;
   videoCurrentTime: number;
   onVideoScrub: (value: number) => void;
+  onVideoCommit: (value: number) => void;
   videoPrediction: VideoReplayPrediction;
   selectedReplay: LocalTrajectoryReplay | null;
 }
@@ -62,6 +63,7 @@ export function ControlPanel({
   videoDuration,
   videoCurrentTime,
   onVideoScrub,
+  onVideoCommit,
   videoPrediction,
   selectedReplay,
 }: ControlPanelProps) {
@@ -244,6 +246,8 @@ export function ControlPanel({
                     step="0.01"
                     value={sliderValue}
                     onChange={(event: ChangeEvent<HTMLInputElement>) => onVideoScrub(Number(event.target.value))}
+                    onMouseUp={(event: React.MouseEvent<HTMLInputElement>) => onVideoCommit(Number(event.currentTarget.value))}
+                    onTouchEnd={(event: React.TouchEvent<HTMLInputElement>) => onVideoCommit(Number(event.currentTarget.value))}
                     className="w-full accent-emerald-700"
                     disabled={cameraInputMode !== 'real-video' || clampedDuration <= 0}
                   />

@@ -143,6 +143,10 @@ function App() {
 
   const syncVideoTime = (value: number) => {
     setVideoCurrentTime(value);
+  };
+
+  const commitVideoTime = (value: number) => {
+    setVideoCurrentTime(value);
     for (const video of [wideVideoRef.current, teleVideoRef.current]) {
       if (!video) continue;
       if (Math.abs(video.currentTime - value) > 0.05) {
@@ -257,6 +261,7 @@ function App() {
           videoDuration={videoDuration}
           videoCurrentTime={videoCurrentTime}
           onVideoScrub={syncVideoTime}
+          onVideoCommit={commitVideoTime}
           videoPrediction={videoPrediction}
           selectedReplay={selectedReplay}
         />
@@ -268,16 +273,29 @@ function App() {
 export default App;
 
 function findReplayFrame(replay: LocalTrajectoryReplay, currentTime: number) {
-  if (!replay.frames.length) return null;
-  let nearest = replay.frames[0];
-  let nearestDelta = Math.abs(nearest.timestamp - currentTime);
+  const frames = replay.frames;
+  if (!frames.length) return null;
 
-  for (const frame of replay.frames) {
-    const delta = Math.abs(frame.timestamp - currentTime);
-    if (delta < nearestDelta) {
-      nearest = frame;
-      nearestDelta = delta;
+  let lo = 0;
+  let hi = frames.length - 1;
+  while (lo < hi) {
+    const mid = Math.floor((lo + hi) / 2);
+    if (frames[mid].timestamp < currentTime) {
+      lo = mid + 1;
+    } else {
+      hi = mid;
     }
+  }
+
+  let nearest = frames[lo];
+  let nearestDelta = Math.abs(nearest.timestamp - currentTime);
+  if (lo > 0) {
+    const delta = Math.abs(frames[lo - 1].timestamp - currentTime);
+    if (delta < nearestDelta) { nearest = frames[lo - 1]; nearestDelta = delta; }
+  }
+  if (lo + 1 < frames.length) {
+    const delta = Math.abs(frames[lo + 1].timestamp - currentTime);
+    if (delta < nearestDelta) { nearest = frames[lo + 1]; nearestDelta = delta; }
   }
 
   return nearestDelta <= 0.1 ? nearest : null;
