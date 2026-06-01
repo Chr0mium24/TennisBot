@@ -98,8 +98,10 @@ export function SimulationActors({
     lastTargetRef.current = { x: NaN, y: NaN, t: 0 };
   }, [params, launchTick]);
 
+  const inReplayMode = videoReplay !== null;
+
   useEffect(() => {
-    if (!videoReplay) return;
+    if (!inReplayMode) return;
     const line = trajectoryRef.current;
     if (!line) return;
 
@@ -118,7 +120,7 @@ export function SimulationActors({
       line.geometry.dispose();
       line.geometry = new THREE.BufferGeometry();
     }
-  }, [videoReplay, showReplayTrajectory, selectedReplay]);
+  }, [inReplayMode, showReplayTrajectory, selectedReplay]);
 
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
