@@ -245,8 +245,6 @@ def run_detection_and_triangulation(
         right_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_start)
         frame_id = frame_start
         while frame_id <= frame_end:
-            left_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_id)
-            right_cap.set(cv2.CAP_PROP_POS_FRAMES, frame_id)
             left_ok, left_frame = left_cap.read()
             right_ok, right_frame = right_cap.read()
             if not left_ok or not right_ok:
@@ -266,6 +264,16 @@ def run_detection_and_triangulation(
             processed += 1
             if processed == 1 or processed % 5 == 0:
                 emit_progress("detecting", processed, total, len(rows), f"frame {frame_id}")
+            skipped = 0
+            for _ in range(stride - 1):
+                if frame_id + skipped + 1 > frame_end:
+                    break
+                left_ok = left_cap.grab()
+                right_ok = right_cap.grab()
+                if not left_ok or not right_ok:
+                    frame_id = frame_end + 1
+                    break
+                skipped += 1
             frame_id += stride
     finally:
         left_cap.release()

@@ -122,11 +122,22 @@ interface TrajectoryReport {
   outputs: Record<string, unknown>;
 }
 
+type SceneBounds = ReturnType<typeof sceneBounds>;
+
+interface TrajectoryDerived {
+  observed: Vec3[];
+  fit: Vec3[];
+  bounce: Vec3 | null;
+  bounds: SceneBounds;
+  frameTimes: number[];
+}
+
 let options: TrajectoryOptions | null = null;
 let loadingOptions = false;
 let config: TrajectoryConfig | null = null;
 let job: TrajectoryJob | null = null;
 let report: TrajectoryReport | null = null;
+let derived: TrajectoryDerived | null = null;
 let selectedIndex = 0;
 let busy = false;
 let errorMessage = '';
@@ -385,6 +396,7 @@ async function runTrajectoryJob(rerender: () => void): Promise<void> {
   busy = true;
   errorMessage = '';
   report = null;
+  derived = null;
   selectedIndex = 0;
   stopTrajectoryPolling();
   rerender();
@@ -443,7 +455,24 @@ async function pollTrajectoryJob(rerender: () => void): Promise<void> {
 async function loadReport(jobId: string): Promise<void> {
   const payload = await fetchJson<{ report: TrajectoryReport }>(`/api/trajectory/reports/${encodeURIComponent(jobId)}`);
   report = payload.report;
+  derived = deriveReport(report);
   selectedIndex = Math.min(selectedIndex, Math.max(0, report.frames.length - 1));
+}
+
+function deriveReport(nextReport: TrajectoryReport): TrajectoryDerived {
+  const observed = nextReport.frames.map((frame) => world(frame.point));
+  const fit = nextReport.fit.map((item) => world(item.point));
+  const bounceRaw = nextReport.fit_meta.bounce_position_camera_m;
+  const bounce = Array.isArray(bounceRaw) && bounceRaw.length >= 3
+    ? world({ x: Number(bounceRaw[0]), y: Number(bounceRaw[1]), z: Number(bounceRaw[2]) })
+    : null;
+  return {
+    observed,
+    fit,
+    bounce,
+    bounds: sceneBounds([...observed, ...fit, ...(bounce ? [bounce] : [])]),
+    frameTimes: nextReport.frames.map((frame) => frame.timestamp),
+  };
 }
 
 function renderNoReport(): string {
@@ -527,17 +556,17 @@ function syncVideos(timestamp: number): void {
 }
 
 function nearestFrameIndex(time: number): number {
-  if (!report?.frames.length) return 0;
-  let best = 0;
-  let bestDistance = Infinity;
-  report.frames.forEach((frame, index) => {
-    const distance = Math.abs(frame.timestamp - time);
-    if (distance < bestDistance) {
-      best = index;
-      bestDistance = distance;
-    }
-  });
-  return best;
+  const times = derived?.frameTimes;
+  if (!times?.length) return 0;
+  let low = 0;
+  let high = times.length - 1;
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2);
+    if (times[mid] < time) low = mid + 1;
+    else high = mid;
+  }
+  const previous = Math.max(0, low - 1);
+  return Math.abs(times[previous] - time) <= Math.abs(times[low] - time) ? previous : low;
 }
 
 function updateFrameReadout(frame: TrajectoryFrame): void {
@@ -600,7 +629,8 @@ function drawOverlay(side: 'left' | 'right', detection: PixelDetection, sourceWi
 
 function drawPlot(selected: TrajectoryFrame): void {
   const canvas = document.querySelector<HTMLCanvasElement>('#trajectory3dCanvas');
-  if (!canvas || !report) return;
+  const plot = derived ?? (report ? deriveReport(report) : null);
+  if (!canvas || !report || !plot) return;
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
   resizeCanvas(canvas, rect.width, rect.height, dpr);
@@ -609,24 +639,18 @@ function drawPlot(selected: TrajectoryFrame): void {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, rect.width, rect.height);
 
-  const observed = report.frames.map((frame) => world(frame.point));
-  const fit = report.fit.map((item) => world(item.point));
   const future = futureFromSelected();
-  const bounceRaw = report.fit_meta.bounce_position_camera_m;
-  const bounce = Array.isArray(bounceRaw) && bounceRaw.length >= 3
-    ? world({ x: Number(bounceRaw[0]), y: Number(bounceRaw[1]), z: Number(bounceRaw[2]) })
-    : null;
-  const bounds = sceneBounds([...observed, ...fit, ...(bounce ? [bounce] : [])]);
+  const bounds = plot.bounds;
   const project = (point: Vec3) => projectWorld(point, bounds, rect.width, rect.height);
 
   ctx.fillStyle = '#dbe7d1';
   ctx.fillRect(0, 0, rect.width, rect.height);
   drawPlotGrid(ctx, bounds, project);
-  drawPolyline(ctx, fit, project, '#047857', 4, []);
+  drawPolyline(ctx, plot.fit, project, '#047857', 4, []);
   drawPolyline(ctx, future, project, '#0e7490', 3, [9, 7]);
-  for (const point of observed) drawPoint(ctx, project(point), '#16a34a', 5);
+  for (const point of plot.observed) drawPoint(ctx, project(point), '#16a34a', 5);
   drawPoint(ctx, project(world(selected.point)), '#f59e0b', 9);
-  if (bounce) drawDiamond(ctx, project(bounce), '#b91c1c');
+  if (plot.bounce) drawDiamond(ctx, project(plot.bounce), '#b91c1c');
   ctx.fillStyle = '#1c2a1f';
   ctx.font = '12px ui-sans-serif, system-ui';
   ctx.fillText('3D trajectory', 14, 22);
@@ -690,7 +714,8 @@ function wirePlotInteraction(root: HTMLElement): void {
 
 function futureFromSelected(): Vec3[] {
   if (!report || selectedIndex < 3) return [];
-  const history = report.frames.slice(0, selectedIndex + 1);
+  const windowStart = Math.max(0, selectedIndex - 35);
+  const history = report.frames.slice(windowStart, selectedIndex + 1);
   const anchor = history[history.length - 1];
   const gravityRaw = report.fit_meta.gravity_display_mps2;
   const gravity = Array.isArray(gravityRaw) && gravityRaw.length >= 3
