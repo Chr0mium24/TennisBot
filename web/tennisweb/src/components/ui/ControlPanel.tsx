@@ -311,8 +311,8 @@ export function ControlPanel({
                 <Field label="X 偏移" value={`${replayOffset.x.toFixed(2)} m`}>
                   <input
                     type="range"
-                    min="-1"
-                    max="1"
+                    min="-5"
+                    max="5"
                     step="0.01"
                     value={replayOffset.x}
                     onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -324,8 +324,8 @@ export function ControlPanel({
                 <Field label="Y 偏移" value={`${replayOffset.y.toFixed(2)} m`}>
                   <input
                     type="range"
-                    min="-1"
-                    max="1"
+                    min="-5"
+                    max="5"
                     step="0.01"
                     value={replayOffset.y}
                     onChange={(event: ChangeEvent<HTMLInputElement>) =>
@@ -337,8 +337,8 @@ export function ControlPanel({
                 <Field label="Z 偏移" value={`${replayOffset.z.toFixed(2)} m`}>
                   <input
                     type="range"
-                    min="-1"
-                    max="2"
+                    min="-5"
+                    max="5"
                     step="0.01"
                     value={replayOffset.z}
                     onChange={(event: ChangeEvent<HTMLInputElement>) =>
