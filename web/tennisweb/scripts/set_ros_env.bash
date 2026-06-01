@@ -27,12 +27,17 @@ _set_omni3_ros_env() {
   repo_root="$(cd -- "${script_dir}/.." >/dev/null 2>&1 && pwd)"
   ros_distro="${OMNI3_ROS_DISTRO:-humble}"
   ros_setup="/opt/ros/${ros_distro}/setup.bash"
-  if [[ -z "${OMNI3_WS:-}" ]]; then
-    echo "[set_ros_env] OMNI3_WS is required because the ROS workspace is not vendored in TennisBotCV."
-    echo "[set_ros_env] Example: OMNI3_WS=/path/to/omni3_ws source scripts/set_ros_env.bash"
-    return 1
+  workspace="${OMNI3_WS:-}"
+  if [[ -z "${workspace}" ]]; then
+    workspace="$(_detect_omni3_ws "${repo_root}")"
+    if [[ -n "${workspace}" ]]; then
+      echo "[set_ros_env] Auto-detected OMNI3_WS=${workspace}"
+    else
+      echo "[set_ros_env] OMNI3_WS is required because the ROS workspace is not vendored in TennisBotCV."
+      echo "[set_ros_env] Example: OMNI3_WS=/path/to/omni3_ws source scripts/set_ros_env.bash"
+      return 1
+    fi
   fi
-  workspace="${OMNI3_WS}"
   workspace_setup="${workspace}/install/setup.bash"
 
   conda_levels="${CONDA_SHLVL:-0}"
@@ -120,6 +125,24 @@ _strip_conda_environment() {
   unset CONDA_PROMPT_MODIFIER CONDA_PYTHON_EXE CONDA_SHLVL _CE_CONDA _CE_M
 }
 
+_detect_omni3_ws() {
+  local repo_root="$1"
+  local candidate
+  local candidates=(
+    "${repo_root}/../../TennisWeb"
+    "${repo_root}/../../TennisWeb/Tennis_Robot_Chassis"
+    "${HOME:-}/Codes/TennisWeb"
+    "${HOME:-}/Codes/TennisWeb/Tennis_Robot_Chassis"
+  )
+
+  for candidate in "${candidates[@]}"; do
+    if [[ -n "${candidate}" && -f "${candidate}/install/setup.bash" ]]; then
+      cd -- "${candidate}" >/dev/null 2>&1 && pwd
+      return 0
+    fi
+  done
+}
+
 _strip_broken_gazebo_model_paths() {
   local workspace="$1"
   local entry
@@ -147,5 +170,5 @@ _strip_broken_gazebo_model_paths() {
 
 _set_omni3_ros_env "$@"
 _set_omni3_ros_env_status=$?
-unset -f _set_omni3_ros_env _strip_conda_environment _strip_broken_gazebo_model_paths
+unset -f _set_omni3_ros_env _strip_conda_environment _detect_omni3_ws _strip_broken_gazebo_model_paths
 return "${_set_omni3_ros_env_status}"
