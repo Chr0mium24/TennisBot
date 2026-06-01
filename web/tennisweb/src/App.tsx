@@ -12,6 +12,7 @@ import type {
   CameraInputMode,
   CameraRigOffset,
   LaunchParams,
+  ReplayOffset,
   TelemetryData,
   FallbackFeed,
   LocalTrajectoryReplay,
@@ -23,6 +24,8 @@ const DEFAULT_CAMERA_RIG_OFFSET: CameraRigOffset = {
   height: 0,
 };
 
+const DEFAULT_REPLAY_OFFSET: ReplayOffset = { x: 0, y: 0, z: 0 };
+
 function App() {
   const [params, setParams] = useState<LaunchParams>(DEFAULT_PARAMS);
   const [launchTick, setLaunchTick] = useState(1);
@@ -31,6 +34,7 @@ function App() {
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [cameraInputMode, setCameraInputMode] = useState<CameraInputMode>('simulated');
   const [cameraRigOffset, setCameraRigOffset] = useState<CameraRigOffset>(DEFAULT_CAMERA_RIG_OFFSET);
+  const [replayOffset, setReplayOffset] = useState<ReplayOffset>(DEFAULT_REPLAY_OFFSET);
   const [selectedVideoId, setSelectedVideoId] = useState(localStereoVideos[0]?.id ?? '');
   const [videoPlaying, setVideoPlaying] = useState(false);
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
@@ -186,6 +190,7 @@ function App() {
             videoReplay={cameraInputMode === 'real-video' ? videoPrediction : null}
             selectedReplay={selectedReplay}
             showReplayTrajectory={showReplayTrajectory}
+            replayOffset={replayOffset}
             onAutoServe={(nextParams: LaunchParams) => {
               setParams(nextParams);
               setLaunchTick((value) => value + 1);
@@ -269,6 +274,8 @@ function App() {
           selectedReplay={selectedReplay}
           showReplayTrajectory={showReplayTrajectory}
           onShowReplayTrajectoryChange={setShowReplayTrajectory}
+          replayOffset={replayOffset}
+          onReplayOffsetChange={setReplayOffset}
         />
       </div>
     </main>

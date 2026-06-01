@@ -27,6 +27,7 @@ import type {
   CameraFeedObs,
   CameraRigOffset,
   LocalTrajectoryReplay,
+  ReplayOffset,
   TrackingObservation,
   VideoReplayPrediction,
 } from '../../types';
@@ -51,6 +52,7 @@ interface SimulationActorsProps {
   videoReplay: VideoReplayPrediction | null;
   selectedReplay: LocalTrajectoryReplay | null;
   showReplayTrajectory: boolean;
+  replayOffset: ReplayOffset;
   onAutoServe: (nextParams: LaunchParams) => void;
   onTelemetry: (data: TelemetryData) => void;
 }
@@ -65,6 +67,7 @@ export function SimulationActors({
   videoReplay,
   selectedReplay,
   showReplayTrajectory,
+  replayOffset,
   onAutoServe,
   onTelemetry,
 }: SimulationActorsProps) {
@@ -112,7 +115,7 @@ export function SimulationActors({
       const points: THREE.Vector3[] = [];
       for (let i = 0; i < frames.length; i += step) {
         const f = frames[i];
-        points.push(new THREE.Vector3(f.point.x, f.point.y, f.point.z));
+        points.push(new THREE.Vector3(f.point.x + replayOffset.x, f.point.y + replayOffset.y, f.point.z + replayOffset.z));
       }
       line.geometry.dispose();
       line.geometry = new THREE.BufferGeometry().setFromPoints(points);
@@ -120,7 +123,7 @@ export function SimulationActors({
       line.geometry.dispose();
       line.geometry = new THREE.BufferGeometry();
     }
-  }, [inReplayMode, showReplayTrajectory, selectedReplay]);
+  }, [inReplayMode, showReplayTrajectory, selectedReplay, replayOffset]);
 
   useFrame(({ clock }, delta) => {
     const sim = simRef.current;
@@ -137,9 +140,11 @@ export function SimulationActors({
     }
 
     if (lockRobot && videoReplay) {
-      const replayBall = videoReplay.point ? new THREE.Vector3(videoReplay.point.x, videoReplay.point.y, videoReplay.point.z) : null;
+      const replayBall = videoReplay.point
+        ? new THREE.Vector3(videoReplay.point.x + replayOffset.x, videoReplay.point.y + replayOffset.y, videoReplay.point.z + replayOffset.z)
+        : null;
       const replayPredicted = videoReplay.predicted
-        ? new THREE.Vector3(videoReplay.predicted.x, videoReplay.predicted.y, videoReplay.predicted.z)
+        ? new THREE.Vector3(videoReplay.predicted.x + replayOffset.x, videoReplay.predicted.y + replayOffset.y, videoReplay.predicted.z + replayOffset.z)
         : null;
       const replayVelocity = videoReplay.velocity
         ? new THREE.Vector3(videoReplay.velocity.x, videoReplay.velocity.y, videoReplay.velocity.z)

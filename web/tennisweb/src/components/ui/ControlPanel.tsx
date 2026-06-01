@@ -9,6 +9,7 @@ import type {
   LaunchParams,
   LocalStereoVideoPair,
   LocalTrajectoryReplay,
+  ReplayOffset,
   TelemetryData,
   VideoReplayPrediction,
 } from '../../types';
@@ -41,6 +42,8 @@ interface ControlPanelProps {
   selectedReplay: LocalTrajectoryReplay | null;
   showReplayTrajectory: boolean;
   onShowReplayTrajectoryChange: (value: boolean) => void;
+  replayOffset: ReplayOffset;
+  onReplayOffsetChange: (value: ReplayOffset) => void;
 }
 
 export function ControlPanel({
@@ -70,6 +73,8 @@ export function ControlPanel({
   selectedReplay,
   showReplayTrajectory,
   onShowReplayTrajectoryChange,
+  replayOffset,
+  onReplayOffsetChange,
 }: ControlPanelProps) {
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
@@ -296,6 +301,55 @@ export function ControlPanel({
                   <dt className="text-stone-500">match rate</dt>
                   <dd className="text-right text-stone-900">{formatRatio(videoPrediction.matchRate)}</dd>
                 </dl>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="text-sm font-semibold text-stone-900">回放坐标偏移</div>
+                <p className="mt-1 text-sm text-stone-500">
+                  平移回放轨迹数据在 3D 场景中的世界坐标，用于校准三角测量偏移。
+                </p>
+                <Field label="X 偏移" value={`${replayOffset.x.toFixed(2)} m`}>
+                  <input
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value={replayOffset.x}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onReplayOffsetChange({ ...replayOffset, x: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="Y 偏移" value={`${replayOffset.y.toFixed(2)} m`}>
+                  <input
+                    type="range"
+                    min="-1"
+                    max="1"
+                    step="0.01"
+                    value={replayOffset.y}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onReplayOffsetChange({ ...replayOffset, y: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="Z 偏移" value={`${replayOffset.z.toFixed(2)} m`}>
+                  <input
+                    type="range"
+                    min="-1"
+                    max="2"
+                    step="0.01"
+                    value={replayOffset.z}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      onReplayOffsetChange({ ...replayOffset, z: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <div className="mt-3 text-xs text-stone-500">
+                  当前偏移 [{replayOffset.x.toFixed(2)}, {replayOffset.y.toFixed(2)}, {replayOffset.z.toFixed(2)}]
+                </div>
               </div>
 
               <div className="rounded-md border border-stone-200 bg-white p-4">

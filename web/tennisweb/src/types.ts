@@ -103,6 +103,12 @@ export interface CameraRigOffset {
   height: number;
 }
 
+export interface ReplayOffset {
+  x: number;
+  y: number;
+  z: number;
+}
+
 export interface LocalStereoVideoPair {
   id: string;
   label: string;
