@@ -256,15 +256,16 @@ async function trajectoryOptions() {
     listModelFiles(),
   ]);
   const pairs = videoPairs(videos);
+  const defaultPair = preferredVideoPair(pairs, 'session_20260515_094552');
   return {
     videos,
     pairs,
     calibrations,
     models,
     defaults: {
-      pairId: pairs[0]?.id ?? '',
-      leftVideo: pairs[0]?.left?.path ?? videos.find((item) => item.camera === 'cam1')?.path ?? '',
-      rightVideo: pairs[0]?.right?.path ?? videos.find((item) => item.camera === 'cam2')?.path ?? '',
+      pairId: defaultPair?.id ?? '',
+      leftVideo: defaultPair?.left?.path ?? videos.find((item) => item.camera === 'cam1')?.path ?? '',
+      rightVideo: defaultPair?.right?.path ?? videos.find((item) => item.camera === 'cam2')?.path ?? '',
       calibration: calibrations.find((item) => item.path.includes('current_stereo'))?.path ?? calibrations[0]?.path ?? '',
       leftModel: preferredModel(models, 'cam1'),
       rightModel: preferredModel(models, 'cam2'),
@@ -344,6 +345,13 @@ function videoPairs(videos: Awaited<ReturnType<typeof listVideos>>) {
   return Array.from(groups.values())
     .filter((group) => group.left && group.right)
     .sort((a, b) => b.session.localeCompare(a.session));
+}
+
+function preferredVideoPair(
+  pairs: ReturnType<typeof videoPairs>,
+  preferredSession: string,
+) {
+  return pairs.find((pair) => pair.session === preferredSession) ?? pairs[0] ?? null;
 }
 
 function cameraFromStem(stem: string) {
