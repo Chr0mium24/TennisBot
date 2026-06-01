@@ -467,8 +467,11 @@ function renderReport(selected: TrajectoryFrame | undefined): string {
       <div class="trajectory-scrubber">
         <input id="trajectoryFrameRange" type="range" min="0" max="${maxIndex}" step="1" value="${selectedIndex}">
       </div>
+      <div class="trajectory-frame-title">
+        <strong id="trajectoryFrameTitle">Frame ${selected.frameId}</strong>
+        <span id="trajectoryTimeText">${selected.timestamp.toFixed(3)}s</span>
+      </div>
       <div class="trajectory-frame-readout">
-        <span>frame ${selected.frameId}</span>
         <span>${selected.timestamp.toFixed(3)}s</span>
         <span>cam1 ${selected.left.x.toFixed(1)}, ${selected.left.y.toFixed(1)}</span>
         <span>cam2 ${selected.right.x.toFixed(1)}, ${selected.right.y.toFixed(1)}</span>
@@ -528,10 +531,13 @@ function nearestFrameIndex(time: number): number {
 }
 
 function updateFrameReadout(frame: TrajectoryFrame): void {
+  const title = document.querySelector<HTMLElement>('#trajectoryFrameTitle');
+  const time = document.querySelector<HTMLElement>('#trajectoryTimeText');
+  if (title) title.textContent = `Frame ${frame.frameId}`;
+  if (time) time.textContent = `${frame.timestamp.toFixed(3)}s`;
   const readout = document.querySelector<HTMLElement>('.trajectory-frame-readout');
   if (!readout) return;
   readout.innerHTML = `
-    <span>frame ${frame.frameId}</span>
     <span>${frame.timestamp.toFixed(3)}s</span>
     <span>cam1 ${frame.left.x.toFixed(1)}, ${frame.left.y.toFixed(1)}</span>
     <span>cam2 ${frame.right.x.toFixed(1)}, ${frame.right.y.toFixed(1)}</span>
@@ -554,8 +560,7 @@ function drawOverlay(side: 'left' | 'right', detection: PixelDetection, sourceWi
   if (!canvas || !video) return;
   const rect = video.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  resizeCanvas(canvas, rect.width, rect.height, dpr);
   canvas.style.width = `${rect.width}px`;
   canvas.style.height = `${rect.height}px`;
   const ctx = canvas.getContext('2d');
@@ -588,8 +593,7 @@ function drawPlot(selected: TrajectoryFrame): void {
   if (!canvas || !report) return;
   const rect = canvas.getBoundingClientRect();
   const dpr = window.devicePixelRatio || 1;
-  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
-  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  resizeCanvas(canvas, rect.width, rect.height, dpr);
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -602,7 +606,7 @@ function drawPlot(selected: TrajectoryFrame): void {
   const bounce = Array.isArray(bounceRaw) && bounceRaw.length >= 3
     ? world({ x: Number(bounceRaw[0]), y: Number(bounceRaw[1]), z: Number(bounceRaw[2]) })
     : null;
-  const bounds = sceneBounds([...observed, ...fit, ...future, ...(bounce ? [bounce] : [])]);
+  const bounds = sceneBounds([...observed, ...fit, ...(bounce ? [bounce] : [])]);
   const project = (point: Vec3) => projectWorld(point, bounds, rect.width, rect.height);
 
   ctx.fillStyle = '#dbe7d1';
@@ -628,12 +632,19 @@ function wireTrajectoryKeyboard(): void {
     if (control && control.id !== 'trajectoryFrameRange') return;
     if (event.key === 'ArrowLeft') {
       event.preventDefault();
-      selectFrame(selectedIndex - 1, true);
+      selectFrame(selectedIndex - 1, false);
     } else if (event.key === 'ArrowRight') {
       event.preventDefault();
-      selectFrame(selectedIndex + 1, true);
+      selectFrame(selectedIndex + 1, false);
     }
   });
+}
+
+function resizeCanvas(canvas: HTMLCanvasElement, cssWidth: number, cssHeight: number, dpr: number): void {
+  const width = Math.max(1, Math.floor(cssWidth * dpr));
+  const height = Math.max(1, Math.floor(cssHeight * dpr));
+  if (canvas.width !== width) canvas.width = width;
+  if (canvas.height !== height) canvas.height = height;
 }
 
 function wirePlotInteraction(root: HTMLElement): void {

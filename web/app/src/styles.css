@@ -550,6 +550,25 @@ button:disabled {
   flex-wrap: wrap;
 }
 
+.trajectory-frame-title {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  min-height: 30px;
+}
+
+.trajectory-frame-title strong {
+  color: var(--tw-text);
+  font-size: 1.02rem;
+  font-weight: 900;
+}
+
+.trajectory-frame-title span {
+  color: var(--tw-muted);
+  font-size: .82rem;
+  font-weight: 800;
+}
+
 .trajectory-progress strong {
   color: var(--tw-text);
 }
