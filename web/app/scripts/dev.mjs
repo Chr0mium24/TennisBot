@@ -12,6 +12,10 @@ const children = [
     name: 'ui',
     command: 'bun',
     args: ['run', 'dev:ui'],
+    env: {
+      CHOKIDAR_USEPOLLING: '1',
+      CHOKIDAR_INTERVAL: '250',
+    },
   },
 ];
 
@@ -21,7 +25,10 @@ let stopping = false;
 for (const childDef of children) {
   const child = spawn(childDef.command, childDef.args, {
     stdio: 'inherit',
-    env: process.env,
+    env: {
+      ...process.env,
+      ...childDef.env,
+    },
   });
   child.name = childDef.name;
   running.add(child);
