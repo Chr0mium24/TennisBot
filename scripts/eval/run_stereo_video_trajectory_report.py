@@ -181,6 +181,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--disable-radius-constraint", action="store_true")
     parser.add_argument("--optimizer-max-nfev", type=int, default=2500)
     parser.add_argument("--preprocess-mode", choices=["raw", "outlier", "kalman"], default="kalman")
+    parser.add_argument("--max-reprojection-error-px", type=float, default=20.0)
     parser.add_argument("--outlier-mad-threshold", type=float, default=4.5)
     parser.add_argument("--outlier-max-speed-mps", type=float, default=65.0)
     parser.add_argument("--kalman-position-sigma-m", type=float, default=0.04)
@@ -451,6 +452,7 @@ def build_report(
             "stride": args.stride,
             "select": args.select,
             "preprocess_mode": args.preprocess_mode,
+            "max_reprojection_error_px": args.max_reprojection_error_px,
         },
         "frames": [report_frame(row) for row in rows],
         "fit": [report_fit(row) for row in fit_rows],

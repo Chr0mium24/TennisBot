@@ -234,6 +234,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--disable-radius-constraint", action="store_true")
     parser.add_argument("--optimizer-max-nfev", type=int, default=2500)
     parser.add_argument("--preprocess-mode", choices=["raw", "outlier", "kalman"], default="kalman")
+    parser.add_argument("--max-reprojection-error-px", type=float, default=20.0)
     parser.add_argument("--outlier-mad-threshold", type=float, default=4.5)
     parser.add_argument("--outlier-max-speed-mps", type=float, default=65.0)
     parser.add_argument("--kalman-position-sigma-m", type=float, default=0.04)
@@ -382,23 +383,35 @@ def preprocess_trajectory_rows(
         add_velocities(copied, fps)
         return copied, summary
 
-    filtered, outlier_summary = remove_extreme_trajectory_points(
+    filtered, reprojection_summary = filter_reprojection_error_points(
         copied,
+        max_reprojection_error_px=float(getattr(args, "max_reprojection_error_px", 20.0)),
+    )
+    summary.update(reprojection_summary)
+    reprojection_filtered = filtered
+
+    filtered, outlier_summary = remove_extreme_trajectory_points(
+        filtered,
         mad_threshold=float(getattr(args, "outlier_mad_threshold", 4.5)),
         max_speed_mps=float(getattr(args, "outlier_max_speed_mps", 65.0)),
     )
     summary.update(outlier_summary)
+    removed_frames = sorted({int(row["frame_id"]) for row in copied} - {int(row["frame_id"]) for row in filtered})
+    summary["removed_points"] = len(removed_frames)
+    summary["removed_frames"] = removed_frames
+    summary["output_points"] = len(filtered)
 
     required_points = required_preprocess_points(args)
     if len(filtered) < required_points:
         summary["outlier_filter_fallback"] = (
-            f"kept original selection because filtering left {len(filtered)} points; "
+            f"kept reprojection-filtered selection because outlier filtering left {len(filtered)} points; "
             f"{required_points} are required for the selected fit"
         )
-        filtered = copied
+        filtered = reprojection_filtered
+        removed_frames = sorted({int(row["frame_id"]) for row in copied} - {int(row["frame_id"]) for row in filtered})
         summary["output_points"] = len(filtered)
-        summary["removed_points"] = 0
-        summary["removed_frames"] = []
+        summary["removed_points"] = len(removed_frames)
+        summary["removed_frames"] = removed_frames
 
     if mode == "kalman" and len(filtered) >= 3:
         filtered, kalman_summary = smooth_rows_with_kalman(
@@ -412,6 +425,34 @@ def preprocess_trajectory_rows(
     add_velocities(filtered, fps)
     summary["output_points"] = len(filtered)
     return filtered, summary
+
+
+def filter_reprojection_error_points(
+    rows: list[dict[str, object]],
+    *,
+    max_reprojection_error_px: float,
+) -> tuple[list[dict[str, object]], dict[str, object]]:
+    if max_reprojection_error_px <= 0.0:
+        return rows, {
+            "reprojection_filter": {
+                "enabled": False,
+                "max_reprojection_error_px": float(max_reprojection_error_px),
+            },
+        }
+    filtered = [row for row in rows if float(row.get("reprojection_error_px") or 0.0) <= max_reprojection_error_px]
+    kept_frames = {int(row["frame_id"]) for row in filtered}
+    removed_frames = [int(row["frame_id"]) for row in rows if int(row["frame_id"]) not in kept_frames]
+    return filtered, {
+        "reprojection_filter": {
+            "enabled": True,
+            "max_reprojection_error_px": float(max_reprojection_error_px),
+            "removed_points": len(removed_frames),
+            "removed_frames": removed_frames,
+        },
+        "removed_points": len(removed_frames),
+        "removed_frames": removed_frames,
+        "output_points": len(filtered),
+    }
 
 
 def required_preprocess_points(args: argparse.Namespace) -> int:
@@ -478,9 +519,9 @@ def remove_extreme_trajectory_points(
             "local_residual_median_m": round(median, 6),
             "local_residual_sigma_m": round(robust_sigma, 6),
             "local_residual_threshold_m": round(local_threshold, 6),
+            "removed_points": len(removed_frames),
+            "removed_frames": removed_frames,
         },
-        "removed_points": len(removed_frames),
-        "removed_frames": removed_frames,
         "output_points": len(filtered),
     }
 

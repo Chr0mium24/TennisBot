@@ -75,6 +75,7 @@ interface TrajectoryJobRequest {
   maxFrames?: number;
   select?: 'longest' | 'all' | 'range';
   preprocessMode?: 'raw' | 'outlier' | 'kalman';
+  maxReprojectionErrorPx?: number;
 }
 
 const MAX_LINES = 800;
@@ -403,6 +404,8 @@ async function startTrajectoryJob(body: TrajectoryJobRequest) {
     request.select ?? 'longest',
     '--preprocess-mode',
     request.preprocessMode ?? 'kalman',
+    '--max-reprojection-error-px',
+    String(request.maxReprojectionErrorPx ?? 20),
   ];
   if ((request.frameEnd ?? 0) > 0) args.push('--frame-end', String(request.frameEnd));
   if ((request.maxFrames ?? 0) > 0) args.push('--max-frames', String(request.maxFrames));
@@ -481,6 +484,7 @@ function normalizeTrajectoryRequest(body: TrajectoryJobRequest): Required<Pick<T
     maxFrames: Math.trunc(clampNumber(body.maxFrames, 0, 100_000, 0)),
     select: body.select ?? 'longest',
     preprocessMode: normalizeChoice(body.preprocessMode, PREPROCESS_MODES, 'kalman'),
+    maxReprojectionErrorPx: clampNumber(body.maxReprojectionErrorPx, 0, 1000, 20),
   };
 }
 

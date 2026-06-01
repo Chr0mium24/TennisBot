@@ -55,6 +55,7 @@ interface TrajectoryConfig {
   maxFrames: number;
   select: 'longest' | 'all' | 'range';
   preprocessMode: 'raw' | 'outlier' | 'kalman';
+  maxReprojectionErrorPx: number;
 }
 
 interface TrajectoryJob {
@@ -249,6 +250,10 @@ export function renderTrajectoryPanel(): string {
             ${option('raw', '原始三角化点', cfg.preprocessMode)}
           </select>
         </label>
+        <label>
+          <span>重投影阈值</span>
+          <input data-traj-field="maxReprojectionErrorPx" type="number" min="0" max="1000" step="1" value="${cfg.maxReprojectionErrorPx}">
+        </label>
         <div class="trajectory-run-actions">
           <button class="primary-link" data-traj-run ${busy ? 'disabled' : ''}>运行识别</button>
           ${job && job.state === 'running' ? `<button class="secondary-link" data-traj-cancel ${busy ? 'disabled' : ''}>取消</button>` : ''}
@@ -364,6 +369,7 @@ function configFromDefaults(payload: TrajectoryOptions): TrajectoryConfig {
     maxFrames: 0,
     select: 'longest',
     preprocessMode: 'kalman',
+    maxReprojectionErrorPx: 20,
   };
 }
 
@@ -380,7 +386,7 @@ function updateConfigField(field: HTMLInputElement | HTMLSelectElement): void {
     }
     return;
   }
-  if (['confidence'].includes(key)) {
+  if (['confidence', 'maxReprojectionErrorPx'].includes(key)) {
     (config[key] as number) = Number(raw);
     return;
   }
