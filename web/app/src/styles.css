@@ -645,11 +645,17 @@ button:disabled {
   min-height: 360px;
 }
 
+.trajectory-plot canvas {
+  cursor: grab;
+  touch-action: none;
+}
+
+.trajectory-plot canvas:active {
+  cursor: grabbing;
+}
+
 .trajectory-scrubber {
-  display: grid;
-  grid-template-columns: auto auto minmax(160px, 1fr) auto;
-  gap: 8px;
-  align-items: center;
+  display: block;
 }
 
 .trajectory-scrubber input[type='range'] {

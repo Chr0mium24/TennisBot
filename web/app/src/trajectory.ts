@@ -131,6 +131,13 @@ let busy = false;
 let errorMessage = '';
 let pollTimer: number | null = null;
 let syncingVideo = false;
+let keyboardWired = false;
+let draggingScrubber = false;
+let pendingVideoSync = 0;
+let plotYaw = -0.68;
+let plotPitch = 0.45;
+let plotZoom = 1;
+let draggingPlot: { x: number; y: number } | null = null;
 
 export function renderTrajectoryPanel(): string {
   if (!options) {
@@ -262,22 +269,40 @@ export function wireTrajectoryPanel(root: HTMLElement, rerender: () => void): vo
     void cancelTrajectoryJob(rerender);
   });
 
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('pointerdown', () => {
+    draggingScrubber = true;
+  });
   root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('input', (event) => {
     const value = Number((event.currentTarget as HTMLInputElement).value);
+    selectFrame(value, false);
+  });
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('change', (event) => {
+    const value = Number((event.currentTarget as HTMLInputElement).value);
+    draggingScrubber = false;
     selectFrame(value, true);
   });
-  root.querySelector<HTMLButtonElement>('[data-traj-prev]')?.addEventListener('click', () => selectFrame(selectedIndex - 1, true));
-  root.querySelector<HTMLButtonElement>('[data-traj-next]')?.addEventListener('click', () => selectFrame(selectedIndex + 1, true));
-  root.querySelector<HTMLButtonElement>('[data-traj-play]')?.addEventListener('click', togglePlayback);
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('pointerup', (event) => {
+    const value = Number((event.currentTarget as HTMLInputElement).value);
+    draggingScrubber = false;
+    selectFrame(value, true);
+  });
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('pointercancel', () => {
+    draggingScrubber = false;
+  });
+  root.querySelector<HTMLInputElement>('#trajectoryFrameRange')?.addEventListener('blur', () => {
+    draggingScrubber = false;
+  });
   root.querySelectorAll<HTMLVideoElement>('.trajectory-video').forEach((video) => {
     video.addEventListener('timeupdate', () => {
-      if (syncingVideo || !report) return;
+      if (syncingVideo || draggingScrubber || !report) return;
       const next = nearestFrameIndex(video.currentTime);
       if (next !== selectedIndex) selectFrame(next, false);
     });
     video.addEventListener('loadedmetadata', drawTrajectoryView);
     video.addEventListener('resize', drawTrajectoryView);
   });
+  wireTrajectoryKeyboard();
+  wirePlotInteraction(root);
   requestAnimationFrame(drawTrajectoryView);
 }
 
@@ -440,10 +465,7 @@ function renderReport(selected: TrajectoryFrame | undefined): string {
         </div>
       </div>
       <div class="trajectory-scrubber">
-        <button class="secondary-link" data-traj-prev>Prev</button>
-        <button class="secondary-link" data-traj-play>Play</button>
         <input id="trajectoryFrameRange" type="range" min="0" max="${maxIndex}" step="1" value="${selectedIndex}">
-        <button class="secondary-link" data-traj-next>Next</button>
       </div>
       <div class="trajectory-frame-readout">
         <span>frame ${selected.frameId}</span>
@@ -479,22 +501,16 @@ function selectFrame(index: number, sync: boolean): void {
 }
 
 function syncVideos(timestamp: number): void {
+  if (pendingVideoSync) window.clearTimeout(pendingVideoSync);
   syncingVideo = true;
   for (const video of document.querySelectorAll<HTMLVideoElement>('.trajectory-video')) {
+    video.pause();
     if (Number.isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(timestamp, video.duration));
   }
-  window.setTimeout(() => {
+  pendingVideoSync = window.setTimeout(() => {
     syncingVideo = false;
-  }, 150);
-}
-
-function togglePlayback(): void {
-  const videos = Array.from(document.querySelectorAll<HTMLVideoElement>('.trajectory-video'));
-  const shouldPlay = videos.some((video) => video.paused);
-  for (const video of videos) {
-    if (shouldPlay) void video.play();
-    else video.pause();
-  }
+    pendingVideoSync = 0;
+  }, 220);
 }
 
 function nearestFrameIndex(time: number): number {
@@ -599,7 +615,56 @@ function drawPlot(selected: TrajectoryFrame): void {
   if (bounce) drawDiamond(ctx, project(bounce), '#b91c1c');
   ctx.fillStyle = '#1c2a1f';
   ctx.font = '12px ui-sans-serif, system-ui';
-  ctx.fillText('3D trajectory / fit / selected-history prediction', 14, 22);
+  ctx.fillText('3D trajectory', 14, 22);
+}
+
+function wireTrajectoryKeyboard(): void {
+  if (keyboardWired) return;
+  keyboardWired = true;
+  window.addEventListener('keydown', (event) => {
+    if (!report?.frames.length || !document.querySelector('#trajectoryFrameRange')) return;
+    const target = event.target as HTMLElement | null;
+    const control = target?.closest('input, select, textarea, button') as HTMLElement | null;
+    if (control && control.id !== 'trajectoryFrameRange') return;
+    if (event.key === 'ArrowLeft') {
+      event.preventDefault();
+      selectFrame(selectedIndex - 1, true);
+    } else if (event.key === 'ArrowRight') {
+      event.preventDefault();
+      selectFrame(selectedIndex + 1, true);
+    }
+  });
+}
+
+function wirePlotInteraction(root: HTMLElement): void {
+  const canvas = root.querySelector<HTMLCanvasElement>('#trajectory3dCanvas');
+  if (!canvas || canvas.dataset.plotWired === '1') return;
+  canvas.dataset.plotWired = '1';
+  canvas.addEventListener('pointerdown', (event) => {
+    draggingPlot = { x: event.clientX, y: event.clientY };
+    canvas.setPointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointermove', (event) => {
+    if (!draggingPlot) return;
+    const dx = event.clientX - draggingPlot.x;
+    const dy = event.clientY - draggingPlot.y;
+    draggingPlot = { x: event.clientX, y: event.clientY };
+    plotYaw += dx * 0.008;
+    plotPitch = Math.max(-1.1, Math.min(1.1, plotPitch + dy * 0.006));
+    drawTrajectoryView();
+  });
+  canvas.addEventListener('pointerup', (event) => {
+    draggingPlot = null;
+    canvas.releasePointerCapture(event.pointerId);
+  });
+  canvas.addEventListener('pointercancel', () => {
+    draggingPlot = null;
+  });
+  canvas.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    plotZoom = Math.max(0.55, Math.min(2.6, plotZoom * (event.deltaY > 0 ? 0.9 : 1.1)));
+    drawTrajectoryView();
+  }, { passive: false });
 }
 
 function futureFromSelected(): Vec3[] {
@@ -667,8 +732,8 @@ function sceneBounds(points: Vec3[]) {
 }
 
 function projectWorld(point: Vec3, bounds: ReturnType<typeof sceneBounds>, width: number, height: number): Point2 {
-  const yaw = -0.68;
-  const pitch = 0.45;
+  const yaw = plotYaw;
+  const pitch = plotPitch;
   const x = point.x - bounds.center.x;
   const y = point.y - bounds.center.y;
   const z = point.z - bounds.center.z;
@@ -680,7 +745,7 @@ function projectWorld(point: Vec3, bounds: ReturnType<typeof sceneBounds>, width
   const y1 = -sy * x + cy * y;
   const z1 = cp * z - sp * y1;
   const span = Math.max(bounds.max.x - bounds.min.x, bounds.max.y - bounds.min.y, bounds.max.z - bounds.min.z, 1);
-  const scale = Math.min(width, height) * 0.72 / span;
+  const scale = Math.min(width, height) * 0.72 * plotZoom / span;
   return { x: width * 0.5 + x1 * scale, y: height * 0.56 - z1 * scale };
 }
 

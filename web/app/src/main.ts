@@ -75,11 +75,15 @@ async function refreshRuntime(): Promise<void> {
     if (!selectedServiceId || !serviceById(selectedServiceId)) {
       selectedServiceId = activeRoute.serviceIds[0] ?? runtime.services[0]?.id ?? '';
     }
-    render();
+    if (!isTrajectoryViewMounted()) render();
     await refreshLogs();
   } catch (error) {
     renderError(error instanceof Error ? error.message : String(error));
   }
+}
+
+function isTrajectoryViewMounted(): boolean {
+  return activeRoute.id === 'trajectory-viewer' && !!appRoot.querySelector('.trajectory-panel');
 }
 
 async function refreshLogs(): Promise<void> {
