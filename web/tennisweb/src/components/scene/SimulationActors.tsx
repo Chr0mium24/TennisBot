@@ -115,7 +115,7 @@ export function SimulationActors({
       const points: THREE.Vector3[] = [];
       for (let i = 0; i < frames.length; i += step) {
         const f = frames[i];
-        points.push(new THREE.Vector3(f.point.x + replayOffset.x, f.point.y + replayOffset.y, f.point.z + replayOffset.z));
+        points.push(new THREE.Vector3(f.point.x + replayOffset.x, f.point.y + replayOffset.y, f.point.z - replayOffset.z));
       }
       line.geometry.dispose();
       line.geometry = new THREE.BufferGeometry().setFromPoints(points);
@@ -141,10 +141,10 @@ export function SimulationActors({
 
     if (lockRobot && videoReplay) {
       const replayBall = videoReplay.point
-        ? new THREE.Vector3(videoReplay.point.x + replayOffset.x, videoReplay.point.y + replayOffset.y, videoReplay.point.z + replayOffset.z)
+        ? new THREE.Vector3(videoReplay.point.x + replayOffset.x, videoReplay.point.y + replayOffset.y, videoReplay.point.z - replayOffset.z)
         : null;
       const replayPredicted = videoReplay.predicted
-        ? new THREE.Vector3(videoReplay.predicted.x + replayOffset.x, videoReplay.predicted.y + replayOffset.y, videoReplay.predicted.z + replayOffset.z)
+        ? new THREE.Vector3(videoReplay.predicted.x + replayOffset.x, videoReplay.predicted.y + replayOffset.y, videoReplay.predicted.z - replayOffset.z)
         : null;
       const replayVelocity = videoReplay.velocity
         ? new THREE.Vector3(videoReplay.velocity.x, videoReplay.velocity.y, videoReplay.velocity.z)
