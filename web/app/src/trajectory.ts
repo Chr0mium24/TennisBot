@@ -334,7 +334,8 @@ export function wireTrajectoryPanel(root: HTMLElement, rerender: () => void): vo
   root.querySelectorAll<HTMLVideoElement>('.trajectory-video').forEach((video) => {
     video.addEventListener('timeupdate', () => {
       if (syncingVideo || draggingScrubber || !report) return;
-      const next = nearestFrameIndex(video.currentTime);
+      const side = video.id.includes('-left-') ? 'left' : 'right';
+      const next = nearestFrameIndex(video.currentTime, report.videos[side].fps);
       if (next !== selectedIndex) selectFrame(next, false);
     });
     video.addEventListener('loadedmetadata', drawTrajectoryView);
@@ -579,17 +580,21 @@ function selectFrame(index: number, sync: boolean): void {
   const range = document.querySelector<HTMLInputElement>('#trajectoryFrameRange');
   if (range) range.value = String(selectedIndex);
   const frame = report.frames[selectedIndex];
-  if (sync) syncVideos(frame.timestamp);
+  if (sync) syncVideos(frame);
   updateFrameReadout(frame);
   drawTrajectoryView();
 }
 
-function syncVideos(timestamp: number): void {
+function syncVideos(frame: TrajectoryFrame): void {
+  if (!report) return;
   if (pendingVideoSync) window.clearTimeout(pendingVideoSync);
   syncingVideo = true;
   for (const video of document.querySelectorAll<HTMLVideoElement>('.trajectory-video')) {
     video.pause();
-    if (Number.isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(timestamp, video.duration));
+    const side = video.id.includes('-left-') ? 'left' : 'right';
+    const fps = report.videos[side].fps;
+    const targetTime = frameDisplayTime(frame.frameId, fps);
+    if (Number.isFinite(video.duration)) video.currentTime = Math.max(0, Math.min(targetTime, video.duration));
   }
   pendingVideoSync = window.setTimeout(() => {
     syncingVideo = false;
@@ -597,9 +602,9 @@ function syncVideos(timestamp: number): void {
   }, 220);
 }
 
-function nearestFrameIndex(time: number): number {
-  const times = derived?.frameTimes;
-  if (!times?.length) return 0;
+function nearestFrameIndex(time: number, fps: number): number {
+  if (!report?.frames.length) return 0;
+  const times = report.frames.map((frame) => frameDisplayTime(frame.frameId, fps));
   let low = 0;
   let high = times.length - 1;
   while (low < high) {
@@ -609,6 +614,11 @@ function nearestFrameIndex(time: number): number {
   }
   const previous = Math.max(0, low - 1);
   return Math.abs(times[previous] - time) <= Math.abs(times[low] - time) ? previous : low;
+}
+
+function frameDisplayTime(frameId: number, fps: number): number {
+  const safeFps = Number.isFinite(fps) && fps > 0 ? fps : 30;
+  return (frameId + 0.5) / safeFps;
 }
 
 function updateFrameReadout(frame: TrajectoryFrame): void {
