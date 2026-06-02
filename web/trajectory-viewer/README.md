@@ -22,6 +22,10 @@ fixed-magnitude gravity model with `g=9.81`, predicts the trajectory and bounce
 point when enough points exist, then writes `report.json` and CSV outputs under
 `runs/trajectory_reports/`.
 
+If stereo frames look visually correct but epipolar/reprojection errors are
+large, use `--right-frame-offset N` or `--auto-frame-offset-search-radius N` on
+the backend task to compensate for frame-level left/right video sync drift.
+
 The older standalone HTML generator is still available for already-produced
 CSV files:
 
