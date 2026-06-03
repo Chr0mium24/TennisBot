@@ -61,7 +61,6 @@ board/
   scripts/
     board_web_svc.sh
     package_board_web.sh
-    configure_rk3576_imx415_1080p60.sh
     enable_dual_uvc.sh
     record_board_stereo.sh
 

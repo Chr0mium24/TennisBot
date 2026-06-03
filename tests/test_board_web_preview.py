@@ -50,7 +50,7 @@ def test_board_service_controller_rejects_unknown_service() -> None:
         controller.status("shell")
 
 
-def test_build_record_pipeline_records_dual_1080p60_high_bitrate_defaults(tmp_path: Path) -> None:
+def test_build_record_pipeline_records_dual_high_bitrate_defaults(tmp_path: Path) -> None:
     cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
     cfg = PipelineConfig()
 
