@@ -5,7 +5,7 @@ const pollingInterval = Number(process.env.CHOKIDAR_INTERVAL ?? '250');
 
 export default defineConfig({
   server: {
-    host: '127.0.0.1',
+    host: '0.0.0.0',
     port: 5174,
     watch: {
       usePolling,

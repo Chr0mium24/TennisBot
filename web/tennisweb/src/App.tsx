@@ -92,21 +92,21 @@ function App() {
       };
     }
 
-    const currentFrame = findReplayFrame(selectedReplay, videoCurrentTime);
+    const interpolated = interpolateReplayFrame(selectedReplay, videoCurrentTime);
     const predicted = selectedReplay.bouncePosition;
     return {
-      active: Boolean(currentFrame && predicted),
-      frameId: currentFrame?.frameId ?? null,
+      active: Boolean(interpolated && predicted),
+      frameId: interpolated?.frameId ?? null,
       timestamp: videoCurrentTime,
-      point: currentFrame?.point ?? null,
-      velocity: currentFrame?.velocity ?? null,
+      point: interpolated?.point ?? null,
+      velocity: interpolated?.velocity ?? null,
       predicted,
       timeToLanding:
         typeof selectedReplay.bounceTimestamp === 'number'
           ? Math.max(0, selectedReplay.bounceTimestamp - videoCurrentTime)
           : null,
-      confidence: currentFrame?.confidence ?? null,
-      reprojectionErrorPx: currentFrame?.reprojectionErrorPx ?? null,
+      confidence: interpolated?.confidence ?? null,
+      reprojectionErrorPx: interpolated?.reprojectionErrorPx ?? null,
       matchRate: selectedReplay.matchRate,
       sourceMode: selectedReplay.sourceMode,
     };
@@ -284,10 +284,18 @@ function App() {
 
 export default App;
 
-function findReplayFrame(replay: LocalTrajectoryReplay, currentTime: number) {
+function interpolateReplayFrame(
+  replay: LocalTrajectoryReplay,
+  currentTime: number,
+): LocalTrajectoryReplay['frames'][number] | null {
   const frames = replay.frames;
   if (!frames.length) return null;
 
+  // Clamp to range boundaries
+  if (currentTime <= frames[0].timestamp) return frames[0];
+  if (currentTime >= frames[frames.length - 1].timestamp) return frames[frames.length - 1];
+
+  // Binary search: first frame with timestamp >= currentTime
   let lo = 0;
   let hi = frames.length - 1;
   while (lo < hi) {
@@ -299,18 +307,30 @@ function findReplayFrame(replay: LocalTrajectoryReplay, currentTime: number) {
     }
   }
 
-  let nearest = frames[lo];
-  let nearestDelta = Math.abs(nearest.timestamp - currentTime);
-  if (lo > 0) {
-    const delta = Math.abs(frames[lo - 1].timestamp - currentTime);
-    if (delta < nearestDelta) { nearest = frames[lo - 1]; nearestDelta = delta; }
-  }
-  if (lo + 1 < frames.length) {
-    const delta = Math.abs(frames[lo + 1].timestamp - currentTime);
-    if (delta < nearestDelta) { nearest = frames[lo + 1]; nearestDelta = delta; }
-  }
+  // currentTime is between frames[lo-1] and frames[lo]
+  const a = frames[lo - 1];
+  const b = frames[lo];
+  const dt = b.timestamp - a.timestamp;
+  const t = Math.min(1, Math.max(0, (currentTime - a.timestamp) / dt));
 
-  return nearestDelta <= 0.1 ? nearest : null;
+  const lerpPos = (k: 'x' | 'y' | 'z') =>
+    a.point[k] + (b.point[k] - a.point[k]) * t;
+
+  const lerpVel = (k: 'x' | 'y' | 'z') => {
+    if (a.velocity && b.velocity) {
+      return a.velocity[k] + (b.velocity[k] - a.velocity[k]) * t;
+    }
+    return (a.velocity ?? b.velocity)?.[k] ?? 0;
+  };
+
+  return {
+    frameId: t < 0.5 ? a.frameId : b.frameId,
+    timestamp: currentTime,
+    point: { x: lerpPos('x'), y: lerpPos('y'), z: lerpPos('z') },
+    velocity: { x: lerpVel('x'), y: lerpVel('y'), z: lerpVel('z') },
+    confidence: t < 0.5 ? a.confidence : b.confidence,
+    reprojectionErrorPx: t < 0.5 ? a.reprojectionErrorPx : b.reprojectionErrorPx,
+  };
 }
 
 function formatSeconds(value: number | null): string {

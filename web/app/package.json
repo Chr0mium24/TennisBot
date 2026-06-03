@@ -5,10 +5,10 @@
   "scripts": {
     "api": "bun run server/index.ts",
     "dev": "bun run scripts/dev.mjs",
-    "dev:ui": "vite --host 127.0.0.1",
+    "dev:ui": "vite --host 0.0.0.0",
     "build": "tsc -b && vite build",
     "typecheck": "tsc -b",
-    "preview": "vite preview --host 127.0.0.1",
+    "preview": "vite preview --host 0.0.0.0",
     "start": "bun run build && bun run server/index.ts --static"
   },
   "devDependencies": {
