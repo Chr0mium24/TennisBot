@@ -83,6 +83,7 @@ uv run python scripts/calibration/calibrate_stereo_charuco.py \
 ```
 
 The script prints detected corners, valid pair count, left/right mono reprojection error, stereo reprojection error, and estimated baseline length.
+It calibrates each camera first, undistorts the matched ChArUco image points with the mono calibration, then estimates the stereo extrinsics from those corrected points with fixed intrinsics.
 
 ## 7. Use The Calibration
 
