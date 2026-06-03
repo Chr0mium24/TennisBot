@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Live Tracking</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>实时跟踪</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">未启动</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a href="/">总览</a>
+    <a href="/record">录制模式</a>
+    <a href="/calibration">标定模式</a>
+    <a class="active" href="/live">实时跟踪</a>
+    <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
+  </nav>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-primary" id="btnStart">开始跟踪</button>
+      <button class="btn-light" id="btnStop">停止跟踪</button>
+    </div>
+    <div class="message" id="message">tracking stopped</div>
+  </div>
+
+  <div class="layout">
+    <section class="stage panel">
+      <div class="stage-head">
+        <h2>Camera-relative trajectory</h2>
+        <span id="coordFrame">rectified_left_camera</span>
+      </div>
+      <canvas id="trajectoryCanvas"></canvas>
+      <div class="legend">
+        <span><i class="swatch line trail"></i>历史</span>
+        <span><i class="swatch line future"></i>预测</span>
+        <span><i class="swatch current"></i>当前状态</span>
+        <span><i class="swatch obs"></i>观测点</span>
+      </div>
+    </section>
+
+    <aside class="side">
+      <section class="panel stats">
+        <div class="stat"><span>Frame</span><strong id="frameId">-</strong></div>
+        <div class="stat"><span>FPS</span><strong id="fps">0.00</strong></div>
+        <div class="stat"><span>Latency</span><strong id="latency">0 ms</strong></div>
+        <div class="stat"><span>Match</span><strong id="match">-</strong></div>
+        <div class="stat wide"><span>Position m</span><strong id="position">-</strong></div>
+        <div class="stat wide"><span>Velocity m/s</span><strong id="velocity">-</strong></div>
+        <div class="stat"><span>Speed</span><strong id="speed">-</strong></div>
+        <div class="stat"><span>Confidence</span><strong id="confidence">-</strong></div>
+        <div class="stat"><span>Epipolar</span><strong id="epipolar">-</strong></div>
+        <div class="stat"><span>Reprojection</span><strong id="reprojection">-</strong></div>
+        <div class="stat wide"><span>Prediction</span><strong id="prediction">-</strong></div>
+      </section>
+
+      <section class="panel previews">
+        <div class="preview">
+          <h3>Camera 1</h3>
+          <img id="leftFrame" alt="Camera 1 tracking frame">
+        </div>
+        <div class="preview">
+          <h3>Camera 2</h3>
+          <img id="rightFrame" alt="Camera 2 tracking frame">
+        </div>
+      </section>
+    </aside>
+  </div>
+</div>
+<script type="module" src="/static/live.js"></script>
+</body>
+</html>

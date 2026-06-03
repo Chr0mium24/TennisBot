@@ -6,14 +6,14 @@
 
 这些页面由 `board/backend/app.py` 的 FastAPI 服务托管，运行在板端，也可以在本机用 uvicorn 启动调试。
 
-| 路径 | 页面 | 文件 | 说明 |
-| --- | --- | --- | --- |
-| `/` | 板端总览 | `board/static/index.html` | 当前模式、相机状态、各功能入口 |
-| `/record` | 录制模式 | `board/static/record.html` | 预览、录制、快照、录制文件管理 |
-| `/calibration` | 标定模式 | `board/static/calibration.html` | Charuco 预览、稳定检测、保存双图 |
-| `/live` | 实时跟踪 | `board/static/live.html` + `board/static/live.js` | 跟踪启停、轨迹 canvas、左右叠加帧 |
-| `/tennisweb` | 真实接球 | `board/static/tennisweb/index.html` | React/Three 真实接球场景，发布 ROS 目标 |
-| `/services` | 服务管理 | `board/static/services.html` + `board/static/services.js` | 白名单 systemd 状态、启停/重启和日志 |
+| 路径 | 页面 | 服务文件 | 源码入口 | 说明 |
+| --- | --- | --- | --- | --- |
+| `/` | 板端总览 | `board/static/index.html` | `board/frontend/public/index.html` + `board/frontend/src/dashboard.ts` | 当前模式、相机状态、各功能入口 |
+| `/record` | 录制模式 | `board/static/record.html` | `board/frontend/public/record.html` | 预览、录制、快照、录制文件管理 |
+| `/calibration` | 标定模式 | `board/static/calibration.html` | `board/frontend/public/calibration.html` | Charuco 预览、稳定检测、保存双图 |
+| `/live` | 实时跟踪 | `board/static/live.html` + `board/static/live.js` | `board/frontend/public/live.html` + `board/frontend/src/live.ts` | 跟踪启停、轨迹 canvas、左右叠加帧 |
+| `/tennisweb` | 真实接球 | `board/static/tennisweb/index.html` | `board/frontend/tennisweb/index.html` | React/Three 真实接球场景，发布 ROS 目标 |
+| `/services` | 服务管理 | `board/static/services.html` + `board/static/services.js` | `board/frontend/public/services.html` + `board/frontend/src/services.ts` | 白名单 systemd 状态、启停/重启和日志 |
 
 启动方式：
 
@@ -29,6 +29,8 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 
 | 入口 | 产物 | 说明 |
 | --- | --- | --- |
+| `board/frontend/public/*.html` | `board/static/*.html` | 板端轻量页面的 HTML 源码 |
+| `board/frontend/public/board.css` | `board/static/board.css` | 板端轻量页面共享样式 |
 | `board/frontend/src/dashboard.ts` | `board/static/dashboard.js` | `/` 总览页脚本 |
 | `board/frontend/src/live.ts` | `board/static/live.js` | `/live` 实时跟踪页脚本 |
 | `board/frontend/src/services.ts` | `board/static/services.js` | `/services` 服务管理页脚本 |
@@ -101,6 +103,11 @@ bun run dev:web
 
 按“仓库里的 HTML 文件”计数：
 
+- `board/frontend/public/index.html`
+- `board/frontend/public/record.html`
+- `board/frontend/public/calibration.html`
+- `board/frontend/public/live.html`
+- `board/frontend/public/services.html`
 - `board/static/index.html`
 - `board/static/record.html`
 - `board/static/calibration.html`

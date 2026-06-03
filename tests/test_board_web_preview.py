@@ -43,6 +43,22 @@ def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
     assert 'class="active" href="/record"' in record_html
 
 
+def test_board_static_pages_are_built_from_frontend_public() -> None:
+    public_files = [
+        "board.css",
+        "index.html",
+        "record.html",
+        "calibration.html",
+        "live.html",
+        "services.html",
+    ]
+
+    for filename in public_files:
+        source = Path("board/frontend/public") / filename
+        built = Path("board/static") / filename
+        assert built.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
+
+
 def test_board_service_controller_rejects_unknown_service() -> None:
     controller = BoardServiceController()
 

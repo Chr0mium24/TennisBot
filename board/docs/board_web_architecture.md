@@ -22,8 +22,9 @@ board/
     pipeline.py           预览、录制、标定相关进程和 MJPEG 流
     live_tracking.py      双目跟踪线程、YOLO 检测、三角化、落点预测
     run_server.py         RK3576 服务启动入口
-  static/                 板端直接托管的 HTML/CSS/JS 和 tennisweb 构建产物
+  static/                 板端直接托管的前端构建产物
   frontend/
+    public/               轻量页面的 HTML/CSS 源码
     src/                  轻量页面的 TypeScript 源码
     tennisweb/            React + Vite + Three.js 真实接球前端
   scripts/                板端服务、打包、采集和硬件配置脚本
@@ -43,7 +44,7 @@ board/
 | `/tennisweb` | 真实接球 | React + Vite + Three.js | 3D 场景、上传/真实相机跟踪、预测落点发布到 ROS |
 | `/services` | 服务管理 | HTML + `services.ts` 构建产物 | 查询白名单 systemd 服务、执行启停/重启、查看日志 |
 
-`/static` 由 FastAPI 直接挂载。`tennisweb` 的 Vite `base` 是 `/static/tennisweb/`，生产构建输出到 `board/static/tennisweb/`。
+`/static` 由 FastAPI 直接挂载。轻量页面的 HTML/CSS 源码位于 `board/frontend/public/`，构建时复制到 `board/static/`。`tennisweb` 的 Vite `base` 是 `/static/tennisweb/`，生产构建输出到 `board/static/tennisweb/`。
 
 ## 后端运行时边界
 
@@ -127,8 +128,10 @@ bun run build
 
 该命令会：
 
+- 复制 `board/frontend/public/` 到 `board/static/`
 - 构建 `dashboard.ts` 到 `board/static/dashboard.js`
 - 构建 `live.ts` 到 `board/static/live.js`
+- 构建 `services.ts` 到 `board/static/services.js`
 - 构建 `tennisweb` 到 `board/static/tennisweb/`
 
 板端打包入口：
@@ -162,7 +165,7 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 
 ## 扩展约定
 
-- 新增板端页面时，优先放在 `board/static/*.html`，动态逻辑放在 `board/frontend/src/*.ts`，再用 bun 构建到 `board/static/*.js`。
+- 新增板端轻量页面时，HTML/CSS 源码放在 `board/frontend/public/`，动态逻辑放在 `board/frontend/src/*.ts`，再用 bun 构建到 `board/static/`。
 - 复杂交互、3D 场景或长期维护的应用继续放在 `board/frontend/tennisweb` 这类独立 Vite 应用中。
 - 新增 API 响应结构时先写入 `board/backend/models.py`，让前后端字段保持显式。
 - 新增相机占用流程时必须经过 `ProcessManager` 的模式切换，避免预览、录制、标定、跟踪同时抢设备。

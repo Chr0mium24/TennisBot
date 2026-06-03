@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Calibration</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>标定模式</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">未启动</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a href="/">总览</a>
+    <a href="/record">录制模式</a>
+    <a class="active" href="/calibration">标定模式</a>
+    <a href="/live">实时跟踪</a>
+    <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
+  </nav>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-primary" id="btnStart" onclick="startCalibration(true)">开始预览</button>
+      <button class="btn-light" id="btnStop" onclick="stopCalibration()">停止预览</button>
+      <button class="btn-save" id="btnSave" onclick="savePair()" disabled>保存双图</button>
+    </div>
+    <div class="message waiting" id="stableMessage">等待画面和标定点稳定</div>
+  </div>
+
+  <div class="cameras">
+    <div class="cam-panel panel">
+      <div class="panel-title">
+        <h2>Camera 1</h2>
+        <span class="pill warn" id="cam1Stable">等待稳定</span>
+      </div>
+      <div class="cam-view calibration-view"><img id="cam1img" alt="Camera 1 calibration preview" src=""></div>
+      <div class="cam-stats">
+        <div class="stat"><span>点数</span><strong id="cam1Points">0</strong></div>
+        <div class="stat"><span>稳定帧</span><strong id="cam1Frames">0</strong></div>
+        <div class="stat"><span>画面</span><strong id="cam1Size">-</strong></div>
+      </div>
+    </div>
+
+    <div class="cam-panel panel">
+      <div class="panel-title">
+        <h2>Camera 2</h2>
+        <span class="pill warn" id="cam2Stable">等待稳定</span>
+      </div>
+      <div class="cam-view calibration-view"><img id="cam2img" alt="Camera 2 calibration preview" src=""></div>
+      <div class="cam-stats">
+        <div class="stat"><span>点数</span><strong id="cam2Points">0</strong></div>
+        <div class="stat"><span>稳定帧</span><strong id="cam2Frames">0</strong></div>
+        <div class="stat"><span>画面</span><strong id="cam2Size">-</strong></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="recordings panel calibration-samples">
+    <div class="rec-head">
+      <h2>标定样本</h2>
+      <div class="batch-controls">
+        <span class="pill" id="sampleSummary">0 组</span>
+        <button class="btn-light" id="btnRefreshSamples" onclick="fetchCalibrationImages()">刷新</button>
+      </div>
+    </div>
+    <div id="sampleList" class="empty">Loading...</div>
+  </div>
+</div>
+
+<script>
+let calibrationLive = false;
+let saveReady = false;
+let saving = false;
+let statusTimer = null;
+
+function $(id) { return document.getElementById(id); }
+
+async function apiPost(url) {
+  try {
+    var res = await fetch(url, {method: 'POST'});
+    var data = await res.json();
+    if (!data.ok && data.message) setMessage(data.message, false);
+    return data;
+  } catch(e) {
+    setMessage('请求失败: ' + e.message, false);
+    return {ok: false, message: e.message};
+  }
+}
+
+function streamUrl(cam) {
+  return '/api/calibration/' + cam + '/stream?t=' + Date.now();
+}
+
+function attachStreams() {
+  $('cam1img').src = streamUrl('cam1');
+  $('cam2img').src = streamUrl('cam2');
+}
+
+function clearStreams() {
+  $('cam1img').removeAttribute('src');
+  $('cam2img').removeAttribute('src');
+}
+
+function setMessage(text, ready) {
+  $('stableMessage').textContent = text;
+  $('stableMessage').className = 'message ' + (ready ? 'ready' : 'waiting');
+}
+
+function updateButtons() {
+  $('btnStart').disabled = calibrationLive;
+  $('btnStop').disabled = !calibrationLive;
+  $('btnSave').disabled = !saveReady || saving;
+}
+
+async function startCalibration(manual) {
+  var data = await apiPost('/api/calibration/start');
+  if (!data.ok) {
+    updateButtons();
+    return;
+  }
+  calibrationLive = true;
+  attachStreams();
+  updateButtons();
+  await fetchCalibrationStatus();
+  if (manual) setMessage('等待画面和标定点稳定', false);
+}
+
+async function stopCalibration() {
+  calibrationLive = false;
+  saveReady = false;
+  clearStreams();
+  updateButtons();
+  await apiPost('/api/calibration/stop');
+  await fetchCalibrationStatus();
+}
+
+function cameraByName(data, name) {
+  return (data.cameras || []).find(function(camera) { return camera.name === name; }) || {};
+}
+
+function renderCamera(name, data) {
+  var prefix = name;
+  var points = data.points || 0;
+  $(prefix + 'Points').textContent = points;
+  $(prefix + 'Frames').textContent = data.stable_frames || 0;
+  $(prefix + 'Size').textContent = data.image_size ? data.image_size[0] + 'x' + data.image_size[1] : '-';
+  var stableEl = $(prefix + 'Stable');
+  stableEl.textContent = data.stable ? '识别稳定' : '等待稳定';
+  stableEl.className = data.stable ? 'pill good' : 'pill warn';
+}
+
+function renderStatus(data) {
+  calibrationLive = !!data.active;
+  saveReady = !!data.ready_to_save;
+  renderCamera('cam1', cameraByName(data, 'cam1'));
+  renderCamera('cam2', cameraByName(data, 'cam2'));
+
+  var dotClass = data.ready_to_save ? 'ready' : (data.active ? 'waiting' : '');
+  $('statusDot').className = 'status-dot ' + dotClass;
+  $('statusText').textContent = data.ready_to_save ? '可保存' : (data.active ? '标定中' : '未启动');
+  setMessage(data.message || '等待画面和标定点稳定', !!data.ready_to_save);
+  updateButtons();
+}
+
+function formatError(value) {
+  if (value === null || value === undefined) return '-';
+  return Number(value).toFixed(3) + ' px';
+}
+
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, function(ch) {
+    return ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'})[ch];
+  });
+}
+
+function samplePill(sample) {
+  if (!sample) return '<span class="pill warn">缺图</span>';
+  if (sample.outlier) return '<span class="pill bad">异常</span>';
+  if (sample.usable) return '<span class="pill good">可用</span>';
+  return '<span class="pill warn">待补</span>';
+}
+
+function sampleCell(sample) {
+  if (!sample) return '<div class="sample-card missing"><span class="muted">未保存</span></div>';
+  var message = sample.message || (sample.usable ? '可用于单目标定' : '需要重拍');
+  var imageUrl = encodeURI(sample.image_url) + '?t=' + Date.now();
+  var camera = escapeHtml(sample.camera);
+  var filename = escapeHtml(sample.filename);
+  return [
+    '<div class="sample-card">',
+    '<img src="' + imageUrl + '" alt="' + camera + ' ' + filename + '">',
+    '<div class="sample-meta">',
+    '<strong>' + camera + '</strong>',
+    samplePill(sample),
+    '<span>角点 ' + sample.corners + '</span>',
+    '<span>误差 ' + formatError(sample.reprojection_error_px) + '</span>',
+    '<small>' + escapeHtml(message) + '</small>',
+    '<button class="btn-danger" onclick="deleteCalibrationImage(\\'' + encodeURIComponent(sample.camera) + '\\', \\'' + encodeURIComponent(sample.filename) + '\\')">删除</button>',
+    '</div>',
+    '</div>'
+  ].join('');
+}
+
+function cameraSample(pair, name) {
+  return (pair.cameras || []).find(function(sample) { return sample.camera === name; }) || null;
+}
+
+function renderCalibrationImages(data) {
+  var pairs = data.pairs || [];
+  $('sampleSummary').textContent = pairs.length + ' 组';
+  if (!pairs.length) {
+    $('sampleList').className = 'empty';
+    $('sampleList').textContent = '还没有保存标定图片';
+    return;
+  }
+
+  var cameraNames = data.cameras || ['cam1', 'cam2'];
+  var rows = pairs.slice().reverse().map(function(pair) {
+    var cells = cameraNames.map(function(name) {
+      return '<td>' + sampleCell(cameraSample(pair, name)) + '</td>';
+    }).join('');
+    return '<tr><td class="session-time">' + escapeHtml(pair.filename) + '</td>' + cells + '</tr>';
+  }).join('');
+
+  $('sampleList').className = 'table-wrap';
+  $('sampleList').innerHTML = [
+    '<table class="sample-table">',
+    '<thead><tr><th>帧对</th>',
+    cameraNames.map(function(name) { return '<th>' + name + ' 单目质量</th>'; }).join(''),
+    '</tr></thead><tbody>',
+    rows,
+    '</tbody></table>'
+  ].join('');
+}
+
+async function fetchCalibrationImages() {
+  try {
+    var res = await fetch('/api/calibration/images');
+    var data = await res.json();
+    renderCalibrationImages(data);
+  } catch(e) {
+    $('sampleList').className = 'empty';
+    $('sampleList').textContent = '样本加载失败: ' + e.message;
+  }
+}
+
+async function deleteCalibrationImage(camera, filename) {
+  var decodedCamera = decodeURIComponent(camera);
+  var decodedFilename = decodeURIComponent(filename);
+  if (!confirm('删除 ' + decodedCamera + ' / ' + decodedFilename + ' ?')) return;
+  var res = await fetch('/api/calibration/images/' + camera + '/' + filename, {method: 'DELETE'});
+  if (!res.ok) {
+    var text = await res.text();
+    setMessage('删除失败: ' + text, false);
+    return;
+  }
+  await fetchCalibrationImages();
+}
+
+async function fetchCalibrationStatus() {
+  try {
+    var res = await fetch('/api/calibration/status');
+    var data = await res.json();
+    renderStatus(data);
+  } catch(e) {}
+}
+
+async function savePair() {
+  if (!saveReady || saving) return;
+  saving = true;
+  updateButtons();
+  var data = await apiPost('/api/calibration/save');
+  saving = false;
+  updateButtons();
+  if (!data.ok) return;
+  setMessage('已保存，继续保持稳定可再次保存', true);
+  await fetchCalibrationImages();
+}
+
+window.addEventListener('beforeunload', function() {
+  if (calibrationLive) navigator.sendBeacon('/api/calibration/stop');
+});
+
+statusTimer = setInterval(fetchCalibrationStatus, 1000);
+fetchCalibrationStatus().then(function() {
+  startCalibration(false);
+});
+fetchCalibrationImages();
+</script>
+</body>
+</html>
