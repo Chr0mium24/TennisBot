@@ -43,7 +43,15 @@ def build_record_pipeline(
         "!",
         "mpph264enc",
         f"bps={cfg.record_bps}",
+        f"bps-min={cfg.record_bps_min}",
+        f"bps-max={cfg.record_bps_max}",
         f"gop={cfg.record_gop}",
+        f"level={cfg.record_level}",
+        f"qp-init={cfg.record_qp_init}",
+        f"qp-min={cfg.record_qp_min}",
+        f"qp-max={cfg.record_qp_max}",
+        f"qp-min-i={cfg.record_qp_min}",
+        f"qp-max-i={cfg.record_qp_max}",
         "!",
         "h264parse",
         "!",
@@ -135,7 +143,7 @@ def build_preview_pipeline(
 
 def build_media_graph_commands(cam: CameraConfig, cfg: PipelineConfig) -> list[list[str]]:
     commands: list[list[str]] = []
-    fmt = f"pad=0,width={cfg.width},height={cfg.height},code=0x300e"
+    fmt = f"pad=0,width={cfg.sensor_width},height={cfg.sensor_height},code=0x300e"
     if cam.sensor_subdev:
         commands.append(["v4l2-ctl", "-d", cam.sensor_subdev, "--set-subdev-fmt", fmt])
     if cam.dphy_subdev:
@@ -145,7 +153,7 @@ def build_media_graph_commands(cam: CameraConfig, cfg: PipelineConfig) -> list[l
             "-d",
             cam.dphy_subdev,
             "--set-subdev-fmt",
-            f"pad=1,width={cfg.width},height={cfg.height},code=0x300e",
+            f"pad=1,width={cfg.sensor_width},height={cfg.sensor_height},code=0x300e",
         ])
     if cam.csi_subdev:
         commands.append(["v4l2-ctl", "-d", cam.csi_subdev, "--set-subdev-fmt", fmt])
@@ -157,14 +165,21 @@ def build_media_graph_commands(cam: CameraConfig, cfg: PipelineConfig) -> list[l
             "-d",
             cam.isp_media_device,
             "-V",
-            f'"rkisp-isp-subdev":0 [fmt:SGBRG10_1X10/{cfg.width}x{cfg.height} crop:(0,0)/{cfg.width}x{cfg.height}]',
+            (
+                f'"rkisp-isp-subdev":0 [fmt:SGBRG10_1X10/{cfg.sensor_width}x{cfg.sensor_height} '
+                f'crop:(0,0)/{cfg.sensor_width}x{cfg.sensor_height}]'
+            ),
         ])
         commands.append([
             "media-ctl",
             "-d",
             cam.isp_media_device,
             "-V",
-            f'"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/{cfg.width}x{cfg.height} crop:(0,0)/{cfg.width}x{cfg.height} colorspace:smpte170m quantization:full-range]',
+            (
+                f'"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/{cfg.sensor_width}x{cfg.sensor_height} '
+                f'crop:(0,0)/{cfg.sensor_width}x{cfg.sensor_height} '
+                "colorspace:smpte170m quantization:full-range]"
+            ),
         ])
     return commands
 

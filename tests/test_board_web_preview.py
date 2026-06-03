@@ -68,8 +68,16 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     assert "-e" in cmd
     assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
     assert "videoconvert" in cmd
-    assert "bps=5000000" in cmd
+    assert "bps=80000000" in cmd
+    assert "bps-min=75000000" in cmd
+    assert "bps-max=85000000" in cmd
     assert "gop=30" in cmd
+    assert "level=51" in cmd
+    assert "qp-init=10" in cmd
+    assert "qp-min=1" in cmd
+    assert "qp-max=20" in cmd
+    assert "qp-min-i=1" in cmd
+    assert "qp-max-i=20" in cmd
     assert "h264parse" in cmd
     assert "mp4mux" in cmd
     assert "location=" + str(tmp_path / "out.mp4") in cmd
@@ -116,14 +124,14 @@ def test_build_media_graph_commands_configures_rk3576_camera() -> None:
 
     commands = build_media_graph_commands(cam, PipelineConfig())
 
-    assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=2560,height=1440,code=0x300e"] in commands
-    assert ["v4l2-ctl", "-d", "/dev/dphy", "--set-subdev-fmt", "pad=1,width=2560,height=1440,code=0x300e"] in commands
+    assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=3840,height=2160,code=0x300e"] in commands
+    assert ["v4l2-ctl", "-d", "/dev/dphy", "--set-subdev-fmt", "pad=1,width=3840,height=2160,code=0x300e"] in commands
     assert [
         "media-ctl",
         "-d",
         "/dev/media-isp",
         "-V",
-        '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/2560x1440 crop:(0,0)/2560x1440 colorspace:smpte170m quantization:full-range]',
+        '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/3840x2160 crop:(0,0)/3840x2160 colorspace:smpte170m quantization:full-range]',
     ] in commands
 
 
