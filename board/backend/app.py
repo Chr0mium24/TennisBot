@@ -18,6 +18,7 @@ from starlette.background import BackgroundTask
 try:
     from board.backend.config import BOARD_CONFIG
     from board.backend.models import (
+        CalibrationImagesResponse,
         CalibrationSaveResponse,
         CalibrationStatusResponse,
         CommandResponse,
@@ -33,6 +34,11 @@ try:
         TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
+    )
+    from board.backend.calibration_samples import (
+        analyze_calibration_images,
+        calibration_image_path,
+        delete_calibration_image,
     )
     from board.backend.live_tracking import LiveTrackingManager
     from board.backend.pipeline import PREVIEW_BOUNDARY, ProcessManager
@@ -41,6 +47,7 @@ except ModuleNotFoundError:
     from config import BOARD_CONFIG
     from live_tracking import LiveTrackingManager
     from models import (
+        CalibrationImagesResponse,
         CalibrationSaveResponse,
         CalibrationStatusResponse,
         CommandResponse,
@@ -57,6 +64,7 @@ except ModuleNotFoundError:
         TrackingStatusResponse,
         TrackingUploadResponse,
     )
+    from calibration_samples import analyze_calibration_images, calibration_image_path, delete_calibration_image
     from pipeline import PREVIEW_BOUNDARY, ProcessManager
     from services import BoardServiceController, collect_board_health
 
@@ -343,6 +351,47 @@ async def calibration_stop() -> CommandResponse:
 @app.get("/api/calibration/status", response_model=CalibrationStatusResponse)
 async def calibration_status() -> CalibrationStatusResponse:
     return manager.calibration_status()
+
+
+@app.get("/api/calibration/images", response_model=CalibrationImagesResponse)
+async def calibration_images() -> CalibrationImagesResponse:
+    return analyze_calibration_images(
+        BOARD_CONFIG.calibration_dir,
+        tuple(cam.name for cam in BOARD_CONFIG.cameras),
+        BOARD_CONFIG.charuco,
+    )
+
+
+@app.get("/api/calibration/images/{cam_name}/{filename}/file")
+async def calibration_image_file(cam_name: str, filename: str) -> FileResponse:
+    try:
+        path = calibration_image_path(
+            BOARD_CONFIG.calibration_dir,
+            cam_name,
+            filename,
+            tuple(cam.name for cam in BOARD_CONFIG.cameras),
+        )
+        return FileResponse(path, media_type="image/jpeg", filename=filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/calibration/images/{cam_name}/{filename}", response_model=CommandResponse)
+async def calibration_image_delete(cam_name: str, filename: str) -> CommandResponse:
+    try:
+        path = delete_calibration_image(
+            BOARD_CONFIG.calibration_dir,
+            cam_name,
+            filename,
+            tuple(cam.name for cam in BOARD_CONFIG.cameras),
+        )
+        return CommandResponse(ok=True, message=f"Deleted {path}")
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/calibration/{cam_name}/stream")

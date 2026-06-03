@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from pathlib import Path
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, PrivateAttr
 
 
 class Mode(str, Enum):
@@ -136,6 +136,34 @@ class CalibrationStatusResponse(BaseModel):
 
 class CalibrationSaveResponse(CommandResponse):
     files: list[str] = Field(default_factory=list)
+
+
+class CalibrationImageSample(BaseModel):
+    camera: str
+    filename: str
+    path: str
+    image_url: str = ""
+    corners: int = 0
+    reprojection_error_px: float | None = None
+    usable: bool = False
+    outlier: bool = False
+    message: str = ""
+
+    _corners: object | None = PrivateAttr(default=None)
+    _ids: object | None = PrivateAttr(default=None)
+    _image_size: tuple[int, int] | None = PrivateAttr(default=None)
+
+
+class CalibrationPairSample(BaseModel):
+    filename: str
+    cameras: list[CalibrationImageSample] = Field(default_factory=list)
+
+
+class CalibrationImagesResponse(BaseModel):
+    calibration_dir: str
+    cameras: list[str] = Field(default_factory=list)
+    pairs: list[CalibrationPairSample] = Field(default_factory=list)
+    message: str = ""
 
 
 class Vector3(BaseModel):

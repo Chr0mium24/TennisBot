@@ -665,6 +665,67 @@ tr:hover td {
   font-size: .92rem;
 }
 
+.calibration-samples {
+  overflow: hidden;
+}
+
+.sample-table {
+  min-width: 860px;
+}
+
+.sample-card {
+  display: grid;
+  grid-template-columns: 132px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-width: 260px;
+}
+
+.sample-card.missing {
+  display: flex;
+  align-items: center;
+  min-height: 88px;
+}
+
+.sample-card img {
+  width: 132px;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  background: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.sample-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.sample-meta strong {
+  color: var(--text);
+  font-size: .84rem;
+}
+
+.sample-meta span,
+.sample-meta small {
+  color: var(--text-muted);
+  font-size: .76rem;
+  font-weight: 700;
+}
+
+.sample-meta small {
+  width: 100%;
+}
+
+.sample-meta button {
+  min-height: 28px;
+  padding: 4px 9px;
+  font-size: .76rem;
+}
+
 .stats {
   display: grid;
   grid-template-columns: 1fr 1fr;

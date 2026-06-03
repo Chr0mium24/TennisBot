@@ -14,6 +14,7 @@ from board.backend.live_tracking import (
     build_tracking_capture_pipeline,
 )
 from board.backend.models import Mode
+from board.backend.calibration_samples import analyze_calibration_images, delete_calibration_image
 from board.backend.pipeline import (
     CalibrationFrameAnalyzer,
     PREVIEW_BOUNDARY,
@@ -330,6 +331,43 @@ def test_calibration_analyzer_counts_points_and_reports_stable() -> None:
     assert [camera.points for camera in status.cameras] == [24, 24]
     assert [camera.stable for camera in status.cameras] == [True, True]
     assert status.ready_to_save
+
+
+def test_calibration_image_analysis_lists_saved_charuco_images(tmp_path: Path) -> None:
+    cfg = CharucoConfig()
+    dictionary = cv2.aruco.getPredefinedDictionary(getattr(cv2.aruco, cfg.dictionary))
+    board = cv2.aruco.CharucoBoard(
+        (cfg.squares_x, cfg.squares_y),
+        cfg.square_length,
+        cfg.marker_length,
+        dictionary,
+    )
+    image = board.generateImage((700, 500), marginSize=30)
+    for camera in ("cam1", "cam2"):
+        camera_dir = tmp_path / camera
+        camera_dir.mkdir()
+        assert cv2.imwrite(str(camera_dir / "pair_001.jpg"), image)
+
+    result = analyze_calibration_images(tmp_path, ("cam1", "cam2"), cfg)
+
+    assert result.cameras == ["cam1", "cam2"]
+    assert len(result.pairs) == 1
+    assert result.pairs[0].filename == "pair_001.jpg"
+    assert [sample.corners for sample in result.pairs[0].cameras] == [24, 24]
+
+
+def test_delete_calibration_image_rejects_path_traversal(tmp_path: Path) -> None:
+    camera_dir = tmp_path / "cam1"
+    camera_dir.mkdir()
+    image_path = camera_dir / "pair_001.jpg"
+    image_path.write_bytes(b"not a real jpeg")
+
+    deleted = delete_calibration_image(tmp_path, "cam1", "pair_001.jpg", ("cam1",))
+
+    assert deleted == image_path
+    assert not image_path.exists()
+    with pytest.raises(ValueError, match="Invalid calibration image filename"):
+        delete_calibration_image(tmp_path, "cam1", "../pair_002.jpg", ("cam1",))
 
 
 def test_iter_mjpeg_parts_wraps_multiple_jpeg_frames() -> None:
