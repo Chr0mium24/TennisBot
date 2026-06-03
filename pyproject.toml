@@ -5,12 +5,28 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
+    "fastapi>=0.115.0",
+    "numpy>=2.0.0",
     "opencv-python>=4.13.0.92",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.29",
     "ultralytics>=8.4.46",
+    "uvicorn>=0.34.0",
 ]
 
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "packages/tennisbotcv/src"}
+
+[tool.setuptools.packages.find]
+where = ["packages/tennisbotcv/src"]
+
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = [".", "src", "packages/tennisbotcv/src"]
+norecursedirs = ["kernel_work", "TennisWeb"]
 
 [dependency-groups]
 dev = [

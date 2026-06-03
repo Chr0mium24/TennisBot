@@ -16,7 +16,24 @@ SRC_ROOT = REPO_ROOT / "src"
 if str(SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(SRC_ROOT))
 
-from tennisbotcv_minimal.stereo_calib import create_stereo_calibration
+from tennisbotcv.stereo_calib import create_stereo_calibration
+
+
+def undistort_image_points(
+    image_points: list[np.ndarray],
+    camera_matrix: np.ndarray,
+    dist_coeffs: np.ndarray,
+) -> list[np.ndarray]:
+    corrected: list[np.ndarray] = []
+    for points in image_points:
+        undistorted = cv2.undistortPoints(
+            points.reshape(-1, 1, 2),
+            camera_matrix,
+            dist_coeffs,
+            P=camera_matrix,
+        )
+        corrected.append(undistorted.reshape(-1, 2).astype(np.float32))
+    return corrected
 
 
 def main() -> int:
@@ -113,14 +130,19 @@ def main() -> int:
     if not object_points:
         raise ValueError("No overlapping ChArUco IDs between left/right images.")
 
+    image_points_left_corrected = undistort_image_points(image_points_left, camera_matrix_left, dist_left)
+    image_points_right_corrected = undistort_image_points(image_points_right, camera_matrix_right, dist_right)
+    zero_dist_left = np.zeros_like(dist_left)
+    zero_dist_right = np.zeros_like(dist_right)
+
     stereo_err, _, _, _, _, rotation, translation, essential, fundamental = cv2.stereoCalibrate(
         objectPoints=object_points,
-        imagePoints1=image_points_left,
-        imagePoints2=image_points_right,
+        imagePoints1=image_points_left_corrected,
+        imagePoints2=image_points_right_corrected,
         cameraMatrix1=camera_matrix_left,
-        distCoeffs1=dist_left,
+        distCoeffs1=zero_dist_left,
         cameraMatrix2=camera_matrix_right,
-        distCoeffs2=dist_right,
+        distCoeffs2=zero_dist_right,
         imageSize=image_size,
         criteria=(cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-5),
         flags=cv2.CALIB_FIX_INTRINSIC,

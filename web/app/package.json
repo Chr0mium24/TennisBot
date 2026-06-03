@@ -1,0 +1,19 @@
+{
+  "name": "@tennisbot/local-workbench",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "api": "bun run server/index.ts",
+    "dev": "bun run scripts/dev.mjs",
+    "dev:ui": "vite --host 0.0.0.0",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc -b",
+    "preview": "vite preview --host 0.0.0.0",
+    "start": "bun run build && bun run server/index.ts --static"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "typescript": "^6.0.3",
+    "vite": "^6.4.2"
+  }
+}

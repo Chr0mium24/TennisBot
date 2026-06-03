@@ -1,286 +1,300 @@
-# TENNISBOTCV
+# TennisBotCV
 
-## 项目概述
+TennisBotCV 目前聚焦一条实用路径：
 
-TennisBotCV 面向接球机器人场景，目标是基于视觉输入完成网球检测、轨迹估计、落点预测，并将结果输出给 ROS2 底盘控制模块，用于仿真和后续真机验证。
-
-当前系统信息：
-
-- SoC：`RK3576`
-- 内存：`LPDDR5 8GB`
-- 摄像头：`IMX415`
-- 镜头方案：广角 `FOV 116° x 61°`，长焦 `FOV 42° x 24°`
-- 其他硬件：底盘和通信方式待定
-
-## 当前方向
-
-- 视觉侧优先采用固定机位方案
-- 推荐逐步升级为长焦加广角双视角协同
-- 检测模型优先部署在 NPU
-- 跟踪、状态估计、预测和 ROS2 通信主要运行在 CPU 侧
-
-## 当前运行时架构摘要
-
-当前推荐先按最小闭环推进，早期运行时架构为：
-
-`/camera/image_raw -> /visual_perception_core -> /ball/state -> /ball/prediction -> /intercept_planner -> /robot/target_pose`
-
-其中：
-
-- `visual_perception_core` 内部包含检测、跟踪、状态估计
-- 视觉内部保留模块边界，但早期不全部拆成 ROS2 长链
-- 对外优先只暴露稳定接口：`/ball/state`、`/ball/prediction`
-- 最小闭环先在离线固定机位视频上跑通，再接实时相机、ROS2 planner 和控制
-
-后续扩展顺序建议为：
-
-1. 相机与机位方案确定
-2. 相机标定与坐标系建立
-3. 离线最小闭环跑通
-4. ROS2 planner 与控制链路接入
-5. 双相机切换或融合
-6. 仿真验证
-7. 真机场地验证
-
-详细研发流程、测试流程、首批开发项和迭代策略见：
-
-- [docs/project_principles_and_usage.md](/Users/cr/Codes/TennisBotCV/docs/project_principles_and_usage.md)
-- [docs/pipeline_and_test_plan.md](/home/cr/Codes/TennisBotCV/docs/pipeline_and_test_plan.md)
-
-文档中已补充：
-
-- 当前标定、预测、motion_hsv、YOLO 对照和合成仿真的运行命令
-- 当前投影坐标的物理含义，以及真实落点输出的边界
-- ROS2 当前是否需要接入的判断
-- 分阶段系统设计与消融测试方案
-- 模块拆分与 ROS2 通信建议
-- Python / C++ / ROS2 / NPU 的技术栈建议
-- `pybind11` 是否需要引入的时机
-- 各环节调试、日志、评测和可观测性建议
-- 已定版的日志目录、结构化字段、调试视频和 rosbag2 录制规范
-
-## 最小闭环
-
-仓库中已经搭好一个纯 Python 标准库版本的最小离线环路，用来先验证工程骨架、日志输出和接口形状：
-
-`sample track -> detector -> tracker -> state_estimator -> predictor -> logs/metrics/debug_frames`
-
-`metrics.csv` 中除了逐帧记录，还会追加一行 `record_type=summary` 的汇总指标，方便先做最基础的离线评测。
-
-当前 detection 输出已经统一成更接近真实模型的结构：`bbox + center + confidence + source`。
-
-tracker 现在显式消费“每帧 detection 列表”，最小外部检测样例里也包含了 distractor 候选，用来验证基本的目标选择和轨迹连续性。
-
-运行方式：
-
-```bash
-python scripts/pipeline/run_minimal_pipeline.py
+```text
+YOLO 网球检测 -> 双目匹配 -> 三角化 -> 3D 轨迹预测
 ```
 
-图像序列模式：
+DA3 相关模型和报告已经从项目中移除。采集数据、训练输出、模型权重和历史运行结果默认放在 Git 忽略目录中，避免把大文件和本地实验产物提交进仓库。
+
+## 快速开始
+
+项目使用 `uv` 管理 Python 环境，要求 Python 3.12 或更新版本。
 
 ```bash
-python scripts/data/generate_sample_image_sequence.py
-python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/minimal_image_sequence.yaml
+uv sync
+uv run pytest
 ```
 
-帧目录加外部检测结果模式：
+常用检查：
 
 ```bash
-python scripts/data/generate_sample_image_sequence.py
-python scripts/data/generate_frame_directory_sample.py
-python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/minimal_external_detections.yaml
+uv run python -m py_compile $(rg --files -g '*.py')
+uv run pytest
 ```
 
-真实记录视频加手动球场标定：
+## 目录结构
+
+```text
+board/                       板端完整项目：后端、前端、静态产物、部署和硬件脚本
+web/                         本机工作台、浏览器工具和仿真 TennisWeb
+yolo/                        YOLO 数据集、标注、训练配置、模型权重和打包工作区
+packages/
+  tennisbotcv/               Python 双目、检测、三维轨迹核心包
+  tennis-contracts/          TS 共享状态、坐标和 ROS topic 约定
+  tennis-ros/                TS rosbridge 发布订阅封装
+  tennis-scene/              TS/React/Three 共享网球场景组件
+scripts/                     标定、采集、评估和流水线脚本
+docs/                        工作流说明
+data/raw/                    本地采集数据和打包数据，Git 忽略
+runs/                        本地运行输出，Git 忽略
+```
+
+## YOLO 标注
+
+本机浏览器工具统一入口会同时启动工作台 UI 和本机服务管理 API：
 
 ```bash
-python scripts/calibration/calibrate_court.py \
-  --video data/samples/record/VID_20260504_100653.mp4 \
-  --output /tmp/record_court.yaml \
-  --experiment-output configs/experiments/record_video_court.yaml
-
-python scripts/pipeline/run_minimal_pipeline.py --config configs/experiments/record_video_court.yaml
+bun run dev:web
 ```
 
-该标定工具支持点击任意已知的场内白线交点，不要求全场四角都可见。当前 `record_video_court` 配置使用双打场坐标：`x=0..10.97m`，`y=0..23.77m`，`world_x/world_y` 表示球心像素投影到该球场平面后的米制坐标，`pred_world_x/pred_world_y` 表示短时预测点投影到球场平面后的米制坐标。
+默认地址是 `http://127.0.0.1:5174/`。工作台可以直接启动、停止、重启并监视本机服务：
 
-真实视频配置默认使用 YOLO `sports ball` 检测。首次运行会下载 `yolov8n.pt`，如果后续有自训网球权重，把 `configs/experiments/record_video_court.yaml` 里的 `model_path` 改成对应 `.pt` 文件即可。
+- 仿真 TennisWeb Web/Gazebo/ROSBridge
+- YOLO 标注器
+- Charuco 标定复核
 
-标定窗口打开后，左侧是视频帧，右侧是双打场俯视示意图。先在左侧点击一个白线交点，再在右侧示意图中点击对应交点圆点，该点才会加入标定。常用快捷键：`u` 撤销或取消待选点、`r` 重置、`s` 保存、`q` 退出；鼠标右键可取消当前待匹配的视频点。
+推荐使用本地后端模式，保存更可靠：
 
-默认配置文件：
+```bash
+uv run python yolo/scripts/serve_annotator.py
+```
 
-- [configs/experiments/minimal_offline.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_offline.yaml)
-- [configs/experiments/minimal_image_sequence.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_image_sequence.yaml)
-- [configs/experiments/minimal_external_detections.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/minimal_external_detections.yaml)
-- [configs/experiments/record_video_court.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/record_video_court.yaml)
+然后打开：
 
-默认样例输入：
+```text
+http://127.0.0.1:8765
+```
 
-- [data/samples/minimal_track.jsonl](/home/cr/Codes/TennisBotCV/data/samples/minimal_track.jsonl)
-- `data/samples/image_sequence/` 下的 PPM 图像序列
-- `data/samples/frame_directory/` 下的 `frames/ + frames.jsonl + detections.jsonl`
+后端会从 `yolo/dataset/images` 读取图片，并把标签原子写入 `yolo/dataset/labels`。标注页面左侧会按视频段分组，显示每段视频的 `cam1` / `cam2` 总帧数和已标注数量；选择某个相机会自动加载该视频段该相机的第一张。
 
-代码入口：
+标注行为：
 
-- [scripts/pipeline/run_minimal_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/pipeline/run_minimal_pipeline.py)
-- [scripts/pipeline/run_stereo_pipeline.py](/home/cr/Codes/TennisBotCV/scripts/pipeline/run_stereo_pipeline.py)
-- [src/tennisbotcv_minimal/cli.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/cli.py)
-- [src/tennisbotcv_minimal/pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/pipeline.py)
-- [src/tennisbotcv_minimal/stereo_pipeline.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/stereo_pipeline.py)
-- [src/tennisbotcv_minimal/datasets.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/datasets.py)
-- [src/tennisbotcv_minimal/detectors.py](/home/cr/Codes/TennisBotCV/src/tennisbotcv_minimal/detectors.py)
+- 画新框后自动保存并跳到下一张。
+- 拖动已有框角点后自动保存。
+- 按 `D` 保存空 label 并进入下一张，适合无球负样本。
+- `Delete`、`Backspace` 或 `Clear` 会清空当前框并保存空 label。
 
-## 双目使用流程
+也可以静态打开 `web/yolo-annotator/index.html`，用 Chrome 或 Edge 选择图片目录和标签目录；这个模式作为备用，但优先使用后端模式。
 
-当前仓库已经新增一条不依赖 ROS2 的双目离线链路，用于：
+更多 YOLO 流程见 [yolo/README.md](yolo/README.md)。
 
-- 双目标定
-- 双路录像
-- 左右路检测合并
-- 三角化恢复球的 3D 空间位置
-- 3D 速度估计与落点预测
+## YOLO 数据集和训练
 
-推荐按下面顺序使用。
+抽取视频帧：
 
-### 1. 先用 ChArUco 做双目标定
+```bash
+uv run python yolo/scripts/extract_frames.py
+```
 
-准备左右相机同步拍摄的 ChArUco 图片目录：
+缩放图片：
+
+```bash
+uv run python yolo/scripts/resize_images.py
+```
+
+打包前 700 个 `cam1` 已标注样本：
+
+```bash
+uv run python yolo/scripts/make_yolo_zip.py --camera cam1 --limit 700
+```
+
+生成亮度 / 对比度增强数据：
+
+```bash
+uv run python yolo/scripts/augment_brightness_contrast.py
+```
+
+在 CUDA 机器上训练：
+
+```bash
+./yolo/scripts/train_cu128.sh --allow-fewer
+```
+
+合并当前标注和低码率备份标注后训练 YOLOv8n：
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py
+./yolo/scripts/train_yolov8n_current_backup.sh
+```
+
+按相机分别训练两个 YOLOv8n 模型：
+
+```bash
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam1
+uv run python yolo/scripts/build_current_backup_dataset.py --camera cam2
+./yolo/scripts/train_yolov8n_current_backup_cam1.sh
+./yolo/scripts/train_yolov8n_current_backup_cam2.sh
+```
+
+训练输出默认写入 `yolo/runs/`。
+
+## 双目标定
+
+生成 ChArUco 标定板：
+
+```bash
+uv run python scripts/calibration/generate_charuco_board.py \
+  --output data/calibration/charuco_board.png
+```
+
+从左右视频抽取同步标定帧：
+
+```bash
+uv run python scripts/calibration/extract_stereo_pairs.py \
+  --left-video data/raw/stereo_sessions/session_001/left.mp4 \
+  --right-video data/raw/stereo_sessions/session_001/right.mp4 \
+  --output-dir data/calibration/session_001_charuco_pairs \
+  --every-n 15 \
+  --max-pairs 40
+```
+
+人工复核帧对：
+
+```bash
+uv run python scripts/calibration/review_charuco_pairs.py \
+  --pairs-dir data/calibration/session_001_charuco_pairs
+```
+
+执行双目标定：
 
 ```bash
 uv run python scripts/calibration/calibrate_stereo_charuco.py \
-  --left-dir data/calib/left \
-  --right-dir data/calib/right \
-  --output data/calibration/stereo_front_10cm.json
+  --left-dir data/calibration/session_001_charuco_pairs/left \
+  --right-dir data/calibration/session_001_charuco_pairs/right \
+  --output data/calibration/stereo_session_001.json
 ```
 
-脚本会打印：
+详细说明见 [docs/stereo_calibration_workflow.md](docs/stereo_calibration_workflow.md)。
 
-- 每对图像检测到的角点数
-- 有效配对数
-- 左右单目标定误差
-- 双目标定误差
-- 估计出的基线长度
+## 视频采集
 
-### 2. 录制左右双视频
+在本机从两个设备采集：
 
 ```bash
-uv run python scripts/record_stereo_video.py \
+uv run python scripts/data/record_stereo_video.py \
   --left-device /dev/video0 \
   --right-device /dev/video1 \
   --fps 30 \
   --width 1920 \
   --height 1080 \
   --duration 10 \
-  --output-dir data/recordings/session_001
+  --output-dir data/raw/stereo_sessions/session_001
 ```
 
-输出：
-
-- `data/recordings/session_001/left.mp4`
-- `data/recordings/session_001/right.mp4`
-- `data/recordings/session_001/session_meta.json`
-
-录制过程中会持续打印：
-
-- 已录制时长
-- 左右帧数
-- 左右丢帧数
-
-如果当前硬件仍然使用单 UVC gadget 对外导出，那么 PC 侧无法直接同时拿到两路画面。这种情况下需要在板端本机直接录制两路 ISP 输出：
+在 RK 板端采集：
 
 ```bash
-bash scripts/record_board_stereo.sh /data/stereo/session_001
+bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 ```
 
-可通过环境变量覆盖默认设备和参数：
+## 板端 Web 控制
+
+板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，标定页在 `/calibration`，实时跟踪页在 `/live`，真实接球页在 `/tennisweb`，服务管理页在 `/services`。`/services` 只管理后端白名单里的 systemd unit，不能执行任意 shell 命令。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
+
+服务脚本：
 
 ```bash
-LEFT_DEVICE=/dev/video22 \
-RIGHT_DEVICE=/dev/video31 \
-WIDTH=3840 HEIGHT=2160 FPS=30 DURATION=10 \
-bash scripts/record_board_stereo.sh /data/stereo/session_001
+sh board/scripts/board_web_svc.sh status
+sh board/scripts/board_web_svc.sh start
+sh board/scripts/board_web_svc.sh stop
 ```
 
-这个脚本必须运行在板端 Linux 上，它直接读取板端的 `/dev/video22` 和 `/dev/video31`，绕过单路 USB UVC 导出限制。输出同样是：
-
-- `left.mp4`
-- `right.mp4`
-- `session_meta.json`
-- `left_gst.log`
-- `right_gst.log`
-
-真实双目标定和板端采集的完整流程已经拆到：
-
-- [docs/stereo_calibration_workflow.md](/home/cr/Codes/TennisBotCV/docs/stereo_calibration_workflow.md)
-
-### 3. 跑双目识别、三角化和轨迹预测
-
-把配置文件中的视频和标定路径改成你的数据：
-
-- [configs/experiments/stereo_video_pair.yaml](/home/cr/Codes/TennisBotCV/configs/experiments/stereo_video_pair.yaml)
-
-然后运行：
+打包要搬到 RK3576 的板端目录：
 
 ```bash
-uv run python scripts/pipeline/run_stereo_pipeline.py \
-  --config configs/experiments/stereo_video_pair.yaml
+sh board/scripts/package_board_web.sh
 ```
 
-输出目录里会包含：
-
-- `app.log`：人类可读运行日志
-- `events.jsonl`：结构化逐帧事件
-- `metrics.csv`：逐帧结果和汇总统计
-- `debug_video.mp4`：左右拼接调试视频
-
-日志中会看到这些关键状态：
-
-- 标定文件是否成功加载
-- 每帧左右检测数
-- 是否完成左右配对
-- 当前视差和极线误差
-- 三角化后的 3D 位置和重投影误差
-- 3D 跟踪状态
-- 预测落点和落地时间
-
-### 4. 没有实拍时先跑合成双目验证
-
-先生成一组双目合成数据和对应标定：
+这会生成 `dist/board_web_rk3576/` 和 `dist/board_web_rk3576.tar.gz`，目录内包含板端后端服务、它依赖的 `tennisbotcv` 模块、静态页面、默认 YOLO 模型和默认双目标定文件。拷到板子的 `/userdata/board_web` 后运行：
 
 ```bash
-uv run python scripts/generate_synthetic_stereo.py \
-  --output-dir data/samples/stereo_synthetic
+sh /userdata/board_web/board_web_svc.sh install
+sh /userdata/board_web/board_web_svc.sh restart
 ```
 
-再直接跑：
+systemd 镜像也可以安装正式 unit：
+
+```bash
+cp /userdata/board_web/deploy/systemd/tennisbot-board.service /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable --now tennisbot-board.service
+```
+
+本地开发机没有 `/userdata` 时可以覆盖目录：
+
+```bash
+TENNISBOT_RECORDING_DIR=/tmp/tennisbot_recordings \
+TENNISBOT_CALIBRATION_DIR=/tmp/tennisbot_calibration \
+uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
+```
+
+## 双目 YOLO 流水线
+
+先编辑 [yolo/configs/experiments/stereo_video_pair.yaml](yolo/configs/experiments/stereo_video_pair.yaml)，设置左右视频、标定文件和 YOLO 模型路径。
+
+运行：
 
 ```bash
 uv run python scripts/pipeline/run_stereo_pipeline.py \
-  --config configs/experiments/stereo_synthetic.yaml
+  --config yolo/configs/experiments/stereo_video_pair.yaml
 ```
 
-第一版双目 pipeline 已经在这套合成数据上验证通过，可用于先检查环境、日志、目录结构和整体链路是否正常。
+输出写入 `runs/<run_id>/`，常见文件包括：
 
-## 当前里程碑
+- `events.jsonl`
+- `metrics.csv`
+- `debug_video.mp4`
 
-1. 先完成稳定的视觉观测闭环
-2. 再完成落点预测闭环
-3. 最后完成机器人拦截闭环
+## YOLO Label 轨迹评估
 
-## 当前进度
+本机工作台可以直接从已有双目视频生成轨迹报告：
 
-- 文档规划阶段已完成
-- 阶段 1 的最小检测骨架已完成
-- 阶段 2 的最小离线检测加跟踪闭环已完成
-- 当前结果仍然是工程 baseline，下一步重点是换成真实采集帧和真实 detector 输出
+```bash
+bun run dev:web
+```
 
-## TODO
+打开 `http://127.0.0.1:5174/trajectory-viewer`，选择本机 `cam1`/`cam2`
+视频、双目标定文件和两个相机的 YOLO 模型。后端会运行 YOLO 检测、双目
+三角化、`g=9.81` 固定重力拟合和反弹点预测，输出写入
+`runs/trajectory_reports/`。
 
-1. 完成相机标定并固定机位方案
-2. 采集固定机位测试数据并验证成像条件
-3. 用真实采集帧替换当前样例数据并完成阶段 2 实测评估
-4. 明确统一 `ball/state` 和 `ball/prediction` 接口
-5. 进入阶段 3：手动球场标定与平面坐标映射
-6. 在阶段 3/4 稳定后接入 ROS2 planner 与控制链路
+对于已经人工确认的 YOLO 标签，可以用左右相机的 label 中心做三角化，并拟合当前的弹道模型：
+
+```bash
+uv run python scripts/eval/stereo_yolo_labels_trajectory.py \
+  --left-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam1.mp4 \
+  --right-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam2.mp4 \
+  --calibration data/calibration/current_stereo_charuco_20260525_021047_16pairs.json \
+  --left-labels yolo/dataset/labels/cam1 \
+  --right-labels yolo/dataset/labels/cam2 \
+  --output-dir runs/stereo_094552_yolo_labels_trajectory
+```
+
+生成交互式 HTML 轨迹视图：
+
+```bash
+uv run python scripts/eval/generate_trajectory_html.py \
+  --trajectory-csv runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main.csv \
+  --fit-csv runs/stereo_094552_yolo_labels_trajectory/trajectory_yolo_labels_main_ballistic_fit.csv \
+  --left-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam1.mp4 \
+  --right-video data/raw/stereo_sessions/mp4/session_20260515_094552_cam2.mp4 \
+  --output-html runs/stereo_094552_yolo_labels_trajectory/trajectory_3d_interactive.html
+```
+
+## 数据和提交约定
+
+建议提交：
+
+- 源码、配置、脚本、文档。
+- `yolo/dataset/labels` 下的人工标注结果。
+- 小型、必要的示例配置或说明文件。
+
+不要提交：
+
+- 原始视频、抽帧图片、训练输出、运行结果。
+- `.pt`、`.safetensors` 等模型权重。
+- 本地第三方 checkout 或临时实验目录。
+
+这些内容已经通过 `.gitignore` 归入 `data/raw/`、`runs/`、`yolo/models/`、`yolo/dataset/images/`、`yolo/runs/` 等忽略路径。
