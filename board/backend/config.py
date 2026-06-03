@@ -34,14 +34,12 @@ class CameraConfig:
 
 @dataclass(frozen=True)
 class PipelineConfig:
-    width: int = 1920
-    height: int = 1080
-    fps: int = 60
-    source_format: str = "NV12"
-    record_bps: int = 80_000_000
-    record_bps_min: int = 75_000_000
-    record_bps_max: int = 85_000_000
-    record_gop: int = 60
+    width: int = 2560
+    height: int = 1440
+    fps: int = 30
+    source_format: str = "NV21"
+    record_bps: int = 5_000_000
+    record_gop: int = 30
 
     snapshot_jpeg_quality: int = 85
     preview_width: int = 320

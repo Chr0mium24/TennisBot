@@ -70,13 +70,9 @@
     <h3>Choose Download Format</h3>
     <p id="formatSummary">Select the format to package into a ZIP file.</p>
     <div class="format-grid">
-      <button class="format-btn" onclick="confirmDownload('h264')">
-        <strong>H264</strong>
-        <span>Original camera files, fastest download.</span>
-      </button>
       <button class="format-btn" onclick="confirmDownload('mp4')">
         <strong>MP4</strong>
-        <span>Converted for playback before packaging.</span>
+        <span>Original camera files, ready for playback.</span>
       </button>
     </div>
     <div class="dialog-footer">
@@ -405,7 +401,7 @@ async function fetchRecordings() {
     var data = await res.json();
     sessions = {};
     (data.recordings || []).forEach(function(r) {
-      var m = r.filename.match(/^session_(\d{8}_\d{6})_cam\d+\.h264$/);
+    var m = r.filename.match(/^session_(\d{8}_\d{6})_cam\d+\.mp4$/);
       if (!m) return;
       var key = m[1];
       if (!sessions[key]) {

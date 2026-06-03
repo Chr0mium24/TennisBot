@@ -58,18 +58,21 @@ def test_board_service_controller_rejects_unknown_service() -> None:
         controller.status("shell")
 
 
-def test_build_record_pipeline_records_dual_high_bitrate_defaults(tmp_path: Path) -> None:
+def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> None:
     cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
     cfg = PipelineConfig()
 
-    cmd = build_record_pipeline(cam, cfg, tmp_path / "out.h264")
+    cmd = build_record_pipeline(cam, cfg, tmp_path / "out.mp4")
 
     assert "device=/dev/main" in cmd
-    assert "video/x-raw,format=NV12,width=1920,height=1080,framerate=60/1" in cmd
-    assert "bps=80000000" in cmd
-    assert "bps-min=75000000" in cmd
-    assert "bps-max=85000000" in cmd
-    assert "gop=60" in cmd
+    assert "-e" in cmd
+    assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
+    assert "videoconvert" in cmd
+    assert "bps=5000000" in cmd
+    assert "gop=30" in cmd
+    assert "h264parse" in cmd
+    assert "mp4mux" in cmd
+    assert "location=" + str(tmp_path / "out.mp4") in cmd
 
 
 def test_build_preview_pipeline_uses_low_bandwidth_mainpath_stream() -> None:
@@ -94,7 +97,7 @@ def test_build_preview_pipeline_can_use_selfpath_stream() -> None:
     cmd = build_preview_pipeline(cam, cfg, use_selfpath=True)
 
     assert "device=/dev/self" in cmd
-    assert "video/x-raw,format=NV12,width=1920,height=1080,framerate=60/1" in cmd
+    assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
     assert "videocrop" not in cmd
     assert "video/x-raw,format=RGB,width=320,height=180" in cmd
 
@@ -113,14 +116,14 @@ def test_build_media_graph_commands_configures_rk3576_camera() -> None:
 
     commands = build_media_graph_commands(cam, PipelineConfig())
 
-    assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=1920,height=1080,code=0x300e"] in commands
-    assert ["v4l2-ctl", "-d", "/dev/dphy", "--set-subdev-fmt", "pad=1,width=1920,height=1080,code=0x300e"] in commands
+    assert ["v4l2-ctl", "-d", "/dev/sensor", "--set-subdev-fmt", "pad=0,width=2560,height=1440,code=0x300e"] in commands
+    assert ["v4l2-ctl", "-d", "/dev/dphy", "--set-subdev-fmt", "pad=1,width=2560,height=1440,code=0x300e"] in commands
     assert [
         "media-ctl",
         "-d",
         "/dev/media-isp",
         "-V",
-        '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/1920x1080 crop:(0,0)/1920x1080 colorspace:smpte170m quantization:full-range]',
+        '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/2560x1440 crop:(0,0)/2560x1440 colorspace:smpte170m quantization:full-range]',
     ] in commands
 
 

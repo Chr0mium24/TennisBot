@@ -32,19 +32,22 @@ def build_record_pipeline(
     src_caps = _source_caps(cfg)
     return [
         "gst-launch-1.0",
+        "-e",
         "v4l2src",
         f"device={cam.mainpath_device}",
         "io-mode=mmap",
         "!",
         src_caps,
         "!",
+        "videoconvert",
+        "!",
         "mpph264enc",
         f"bps={cfg.record_bps}",
-        f"bps-min={cfg.record_bps_min}",
-        f"bps-max={cfg.record_bps_max}",
         f"gop={cfg.record_gop}",
         "!",
-        "video/x-h264,stream-format=byte-stream",
+        "h264parse",
+        "!",
+        "mp4mux",
         "!",
         "filesink",
         f"location={output_path}",
@@ -368,7 +371,7 @@ class ProcessManager:
             self._config.recording_dir.mkdir(parents=True, exist_ok=True)
             self._configure_media_graph()
             for cam in self._config.cameras:
-                output_path = self._config.recording_dir / f"session_{session}_{cam.name}.h264"
+                output_path = self._config.recording_dir / f"session_{session}_{cam.name}.mp4"
                 cmd = build_record_pipeline(cam, self._config.pipeline, output_path)
                 logger.info("Starting record %s: %s", cam.name, " ".join(cmd))
                 proc = subprocess.Popen(

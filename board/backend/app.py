@@ -375,7 +375,7 @@ async def list_recordings() -> RecordingsResponse:
     if not rec_dir.exists():
         return RecordingsResponse(recordings=[])
     recordings: list[RecordingInfo] = []
-    for f in sorted(rec_dir.glob("*.h264"), key=lambda p: p.stat().st_mtime, reverse=True):
+    for f in sorted(rec_dir.glob("*.mp4"), key=lambda p: p.stat().st_mtime, reverse=True):
         stat = f.stat()
         recordings.append(RecordingInfo(
             filename=f.name,
@@ -393,6 +393,8 @@ async def download(filename: str) -> FileResponse:
 @app.get("/api/convert/{filename}")
 async def convert(filename: str) -> StreamingResponse:
     file_path = _resolve_file(filename)
+    if file_path.suffix.lower() == ".mp4":
+        return _serve_mp4(file_path, filename=f"{file_path.stem}.mp4")
     return StreamingResponse(
         _stream_ffmpeg_convert(file_path),
         media_type="video/mp4",
@@ -405,6 +407,8 @@ async def play_recording(filename: str) -> StreamingResponse:
     if manager.mode != Mode.IDLE:
         raise HTTPException(status_code=409, detail="Recording preview is only available when idle")
     file_path = _resolve_file(filename)
+    if file_path.suffix.lower() == ".mp4":
+        return _serve_mp4(file_path, filename=file_path.name)
     return StreamingResponse(
         _stream_ffmpeg_convert(file_path),
         media_type="video/mp4",
@@ -418,7 +422,7 @@ async def play_recording(filename: str) -> StreamingResponse:
 @app.post("/api/download_zip")
 async def download_zip(
     req: FileBatchRequest,
-    zip_format: str = Query("h264", alias="format"),
+    zip_format: str = Query("mp4", alias="format"),
 ) -> FileResponse:
     return _zip_response(req.filenames, zip_format)
 
@@ -426,7 +430,7 @@ async def download_zip(
 @app.get("/api/download_zip")
 async def download_zip_get(
     filenames: list[str] = Query(...),
-    zip_format: str = Query("h264", alias="format"),
+    zip_format: str = Query("mp4", alias="format"),
 ) -> FileResponse:
     return _zip_response(filenames, zip_format)
 
@@ -447,7 +451,7 @@ def _zip_response(filenames: list[str], zip_format: str) -> FileResponse:
     try:
         with zipfile.ZipFile(tmp_path, "w", compression=zipfile.ZIP_STORED) as zf:
             for path in paths:
-                if zip_format == "mp4":
+                if zip_format == "mp4" and path.suffix.lower() != ".mp4":
                     _write_mp4_zip_entry(zf, path)
                 else:
                     _write_zip_entry(zf, path, path.name)
@@ -550,6 +554,14 @@ def _serve_raw(filename: str) -> FileResponse:
     return FileResponse(
         path=str(_resolve_file(filename)),
         media_type="application/octet-stream",
+        filename=filename,
+    )
+
+
+def _serve_mp4(path: Path, *, filename: str) -> FileResponse:
+    return FileResponse(
+        path=str(path),
+        media_type="video/mp4",
         filename=filename,
     )
 
