@@ -3,14 +3,13 @@ from __future__ import annotations
 import logging
 import subprocess
 import tempfile
-import uuid
 import zipfile
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator
 
-from fastapi import FastAPI, File, HTTPException, Query, Response, UploadFile
+from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -31,21 +30,13 @@ try:
         ServiceLogsResponse,
         ServicesStatusResponse,
         StatusResponse,
-        TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
     )
-    from board.backend.calibration_samples import (
-        analyze_calibration_images,
-        calibration_image_path,
-        delete_calibration_image,
-    )
-    from board.backend.live_tracking import LiveTrackingManager
     from board.backend.pipeline import PREVIEW_BOUNDARY, ProcessManager
     from board.backend.services import BoardServiceController, collect_board_health
 except ModuleNotFoundError:
     from config import BOARD_CONFIG
-    from live_tracking import LiveTrackingManager
     from models import (
         CalibrationImagesResponse,
         CalibrationSaveResponse,
@@ -60,11 +51,9 @@ except ModuleNotFoundError:
         ServiceLogsResponse,
         ServicesStatusResponse,
         StatusResponse,
-        TrackingStartRequest,
         TrackingStatusResponse,
         TrackingUploadResponse,
     )
-    from calibration_samples import analyze_calibration_images, calibration_image_path, delete_calibration_image
     from pipeline import PREVIEW_BOUNDARY, ProcessManager
     from services import BoardServiceController, collect_board_health
 
@@ -81,7 +70,6 @@ def _default_static_dir() -> Path:
 STATIC_DIR = _default_static_dir()
 
 manager = ProcessManager(BOARD_CONFIG)
-tracker = LiveTrackingManager(BOARD_CONFIG, on_exit=manager.stop_tracking)
 service_controller = BoardServiceController()
 
 
@@ -91,7 +79,6 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     BOARD_CONFIG.snapshot_dir.mkdir(parents=True, exist_ok=True)
     BOARD_CONFIG.calibration_dir.mkdir(parents=True, exist_ok=True)
     yield
-    tracker.stop()
     manager.stop_all()
 
 
@@ -199,76 +186,31 @@ async def service_logs(service_id: str, lines: int = Query(120, ge=1, le=500)) -
 
 
 @app.post("/api/tracking/start", response_model=CommandResponse)
-async def tracking_start(req: TrackingStartRequest | None = None) -> CommandResponse:
-    try:
-        req = req or TrackingStartRequest()
-        manager.start_tracking()
-        message = tracker.start(source=req.source, upload_id=req.upload_id)
-        return CommandResponse(ok=True, message=message)
-    except Exception as exc:
-        logger.exception("Failed to start live tracking")
-        manager.stop_tracking()
-        return CommandResponse(ok=False, message=str(exc))
+async def tracking_start() -> CommandResponse:
+    return CommandResponse(ok=False, message="Backend OpenCV tracking has been removed")
 
 
 @app.post("/api/tracking/stop", response_model=CommandResponse)
 async def tracking_stop() -> CommandResponse:
-    try:
-        tracker.stop()
-        manager.stop_tracking()
-        return CommandResponse(ok=True, message="Tracking stopped")
-    except Exception as exc:
-        logger.exception("Failed to stop live tracking")
-        return CommandResponse(ok=False, message=str(exc))
+    manager.stop_tracking()
+    return CommandResponse(ok=True, message="Tracking is disabled")
 
 
 @app.get("/api/tracking/status", response_model=TrackingStatusResponse)
 async def tracking_status() -> TrackingStatusResponse:
-    return tracker.status()
+    return TrackingStatusResponse(message="Backend OpenCV tracking has been removed")
 
 
 @app.post("/api/tracking/upload", response_model=TrackingUploadResponse)
-async def tracking_upload(
-    left: UploadFile = File(...),
-    right: UploadFile = File(...),
-) -> TrackingUploadResponse:
-    upload_id = datetime.now().strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:8]
-    upload_dir = BOARD_CONFIG.snapshot_dir / "tracking_uploads" / upload_id
-    upload_dir.mkdir(parents=True, exist_ok=True)
-    left_path = upload_dir / f"left{_safe_upload_suffix(left.filename)}"
-    right_path = upload_dir / f"right{_safe_upload_suffix(right.filename)}"
-    try:
-        await _save_upload(left, left_path)
-        await _save_upload(right, right_path)
-        return TrackingUploadResponse(
-            ok=True,
-            message="Uploaded stereo video pair",
-            upload_id=upload_id,
-            left_filename=left.filename,
-            right_filename=right.filename,
-        )
-    except Exception as exc:
-        logger.exception("Failed to upload tracking videos")
-        for path in (left_path, right_path):
-            path.unlink(missing_ok=True)
-        return TrackingUploadResponse(ok=False, message=str(exc))
+async def tracking_upload() -> TrackingUploadResponse:
+    return TrackingUploadResponse(ok=False, message="Backend OpenCV tracking has been removed")
 
 
 @app.get("/api/tracking/frame/{side}")
 async def tracking_frame(side: str) -> Response:
     if side not in {"left", "right"}:
         raise HTTPException(status_code=404, detail="Tracking frame side must be left or right")
-    frame = tracker.latest_frame(side)
-    if not frame:
-        raise HTTPException(status_code=404, detail="Tracking frame is not available yet")
-    return Response(
-        content=frame,
-        media_type="image/jpeg",
-        headers={
-            "Cache-Control": "no-cache",
-            "Pragma": "no-cache",
-        },
-    )
+    raise HTTPException(status_code=404, detail="Backend OpenCV tracking has been removed")
 
 
 @app.post("/api/preview/start", response_model=CommandResponse)
@@ -355,22 +297,18 @@ async def calibration_status() -> CalibrationStatusResponse:
 
 @app.get("/api/calibration/images", response_model=CalibrationImagesResponse)
 async def calibration_images() -> CalibrationImagesResponse:
-    return analyze_calibration_images(
-        BOARD_CONFIG.calibration_dir,
-        tuple(cam.name for cam in BOARD_CONFIG.cameras),
-        BOARD_CONFIG.charuco,
+    return CalibrationImagesResponse(
+        calibration_dir=str(BOARD_CONFIG.calibration_dir),
+        cameras=[cam.name for cam in BOARD_CONFIG.cameras],
+        pairs=[],
+        message="Backend OpenCV calibration analysis has been removed",
     )
 
 
 @app.get("/api/calibration/images/{cam_name}/{filename}/file")
 async def calibration_image_file(cam_name: str, filename: str) -> FileResponse:
     try:
-        path = calibration_image_path(
-            BOARD_CONFIG.calibration_dir,
-            cam_name,
-            filename,
-            tuple(cam.name for cam in BOARD_CONFIG.cameras),
-        )
+        path = _calibration_image_path(cam_name, filename)
         return FileResponse(path, media_type="image/jpeg", filename=filename)
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -381,12 +319,8 @@ async def calibration_image_file(cam_name: str, filename: str) -> FileResponse:
 @app.delete("/api/calibration/images/{cam_name}/{filename}", response_model=CommandResponse)
 async def calibration_image_delete(cam_name: str, filename: str) -> CommandResponse:
     try:
-        path = delete_calibration_image(
-            BOARD_CONFIG.calibration_dir,
-            cam_name,
-            filename,
-            tuple(cam.name for cam in BOARD_CONFIG.cameras),
-        )
+        path = _calibration_image_path(cam_name, filename)
+        path.unlink()
         return CommandResponse(ok=True, message=f"Deleted {path}")
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -578,20 +512,6 @@ def _normalize_zip_format(zip_format: str) -> str:
     return value
 
 
-def _safe_upload_suffix(filename: str | None) -> str:
-    suffix = Path(filename or "").suffix.lower()
-    return suffix if suffix in {".mp4", ".mov", ".mkv", ".avi", ".h264"} else ".mp4"
-
-
-async def _save_upload(upload: UploadFile, path: Path) -> None:
-    with path.open("wb") as dst:
-        while True:
-            chunk = await upload.read(1024 * 1024)
-            if not chunk:
-                break
-            dst.write(chunk)
-
-
 def _write_zip_entry(zf: zipfile.ZipFile, path: Path, arcname: str) -> None:
     info = zipfile.ZipInfo(arcname, date_time=(1980, 1, 1, 0, 0, 0))
     info.compress_type = zipfile.ZIP_STORED
@@ -639,6 +559,20 @@ def _camera_by_name(cam_name: str):
         if cam.name == cam_name:
             return cam
     raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
+
+
+def _calibration_image_path(cam_name: str, filename: str) -> Path:
+    camera_names = {cam.name for cam in BOARD_CONFIG.cameras}
+    if cam_name not in camera_names:
+        raise ValueError(f"Unknown camera: {cam_name}")
+    if Path(filename).name != filename:
+        raise ValueError("Invalid calibration image filename")
+    path = BOARD_CONFIG.calibration_dir / cam_name / filename
+    if path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
+        raise ValueError("Unsupported calibration image suffix")
+    if not path.exists():
+        raise FileNotFoundError(path)
+    return path
 
 
 def _stream_ffmpeg_convert(src: Path) -> AsyncGenerator[bytes, None]:

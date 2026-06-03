@@ -7,20 +7,16 @@ import subprocess
 import threading
 import time
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from itertools import count
 from pathlib import Path
 from typing import BinaryIO
 
-import cv2
-import numpy as np
-
 try:
-    from board.backend.config import BoardConfig, CameraConfig, CharucoConfig, PipelineConfig
+    from board.backend.config import BoardConfig, CameraConfig, PipelineConfig
     from board.backend.models import CalibrationCameraStatus, CalibrationStatusResponse, CameraStatus, Mode
 except ModuleNotFoundError:
-    from config import BoardConfig, CameraConfig, CharucoConfig, PipelineConfig
+    from config import BoardConfig, CameraConfig, PipelineConfig
     from models import CalibrationCameraStatus, CalibrationStatusResponse, CameraStatus, Mode
 
 logger = logging.getLogger(__name__)
@@ -204,162 +200,6 @@ def _source_caps(cfg: PipelineConfig) -> str:
     )
 
 
-@dataclass
-class _CalibrationFrameState:
-    point_count: int = 0
-    stable: bool = False
-    stable_frames: int = 0
-    last_update_time: float | None = None
-    image_size: tuple[int, int] | None = None
-    points_by_id: dict[int, tuple[float, float]] = field(default_factory=dict)
-
-
-class CalibrationFrameAnalyzer:
-    def __init__(self, camera_names: tuple[str, ...], cfg: CharucoConfig) -> None:
-        self._cfg = cfg
-        self._lock = threading.Lock()
-        dictionary_id = getattr(cv2.aruco, cfg.dictionary)
-        dictionary = cv2.aruco.getPredefinedDictionary(dictionary_id)
-        self._board = cv2.aruco.CharucoBoard(
-            (cfg.squares_x, cfg.squares_y),
-            cfg.square_length,
-            cfg.marker_length,
-            dictionary,
-        )
-        self._detector = cv2.aruco.CharucoDetector(self._board)
-        self._states = {name: _CalibrationFrameState() for name in camera_names}
-
-    def reset(self) -> None:
-        with self._lock:
-            for name in self._states:
-                self._states[name] = _CalibrationFrameState()
-
-    def process_jpeg(self, cam_name: str, frame: bytes) -> bytes:
-        with self._lock:
-            image = cv2.imdecode(np.frombuffer(frame, dtype=np.uint8), cv2.IMREAD_COLOR)
-            if image is None:
-                self._update_state(cam_name, {}, None)
-                return frame
-
-            charuco_corners, charuco_ids, marker_corners, marker_ids = self._detector.detectBoard(image)
-            points = _charuco_points_by_id(charuco_corners, charuco_ids)
-            self._update_state(cam_name, points, (image.shape[1], image.shape[0]))
-
-            if marker_ids is not None and len(marker_ids) > 0:
-                cv2.aruco.drawDetectedMarkers(image, marker_corners, marker_ids, (20, 180, 255))
-            if charuco_ids is not None and len(charuco_ids) > 0:
-                cv2.aruco.drawDetectedCornersCharuco(image, charuco_corners, charuco_ids, (30, 220, 80))
-            _draw_calibration_badge(image, len(points), self._states[cam_name].stable)
-
-            ok, encoded = cv2.imencode(".jpg", image, [int(cv2.IMWRITE_JPEG_QUALITY), 82])
-            if not ok:
-                return frame
-            return encoded.tobytes()
-
-    def status(self, *, active: bool) -> CalibrationStatusResponse:
-        now = time.time()
-        with self._lock:
-            cameras = []
-            for name, state in self._states.items():
-                fresh = state.last_update_time is not None and now - state.last_update_time <= self._cfg.status_max_age_sec
-                cameras.append(
-                    CalibrationCameraStatus(
-                        name=name,
-                        points=state.point_count if fresh else 0,
-                        stable=state.stable if fresh else False,
-                        stable_frames=state.stable_frames if fresh else 0,
-                        last_update_time=state.last_update_time,
-                        image_size=state.image_size if fresh else None,
-                    )
-                )
-
-        stable = active and bool(cameras) and all(camera.stable for camera in cameras)
-        ready = stable and all(camera.points >= self._cfg.min_points for camera in cameras)
-        if not active:
-            message = "标定模式未启动"
-        elif ready:
-            message = "画面稳定，标定点识别稳定"
-        else:
-            message = "等待画面和标定点稳定"
-        return CalibrationStatusResponse(
-            active=active,
-            stable=stable,
-            ready_to_save=ready,
-            message=message,
-            cameras=cameras,
-        )
-
-    def _update_state(
-        self,
-        cam_name: str,
-        points_by_id: dict[int, tuple[float, float]],
-        image_size: tuple[int, int] | None,
-    ) -> None:
-        previous = self._states.get(cam_name, _CalibrationFrameState())
-        stable_frames = _next_stable_frame_count(previous, points_by_id, self._cfg)
-        self._states[cam_name] = _CalibrationFrameState(
-            point_count=len(points_by_id),
-            stable=stable_frames >= self._cfg.stable_frames,
-            stable_frames=stable_frames,
-            last_update_time=time.time(),
-            image_size=image_size,
-            points_by_id=points_by_id,
-        )
-
-
-def _charuco_points_by_id(
-    corners: np.ndarray | None,
-    ids: np.ndarray | None,
-) -> dict[int, tuple[float, float]]:
-    if corners is None or ids is None:
-        return {}
-    result: dict[int, tuple[float, float]] = {}
-    flat_ids = ids.reshape(-1)
-    flat_corners = corners.reshape(-1, 2)
-    for marker_id, point in zip(flat_ids, flat_corners):
-        result[int(marker_id)] = (float(point[0]), float(point[1]))
-    return result
-
-
-def _next_stable_frame_count(
-    previous: _CalibrationFrameState,
-    current: dict[int, tuple[float, float]],
-    cfg: CharucoConfig,
-) -> int:
-    if len(current) < cfg.min_points:
-        return 0
-    if len(previous.points_by_id) < cfg.min_points:
-        return 1
-    common_ids = sorted(set(previous.points_by_id) & set(current))
-    if len(common_ids) < cfg.min_points:
-        return 1
-    deltas = []
-    for point_id in common_ids:
-        prev_x, prev_y = previous.points_by_id[point_id]
-        curr_x, curr_y = current[point_id]
-        deltas.append((curr_x - prev_x) ** 2 + (curr_y - prev_y) ** 2)
-    rms = float(np.sqrt(np.mean(deltas))) if deltas else float("inf")
-    if rms <= cfg.stable_rms_px:
-        return previous.stable_frames + 1
-    return 1
-
-
-def _draw_calibration_badge(image: np.ndarray, point_count: int, stable: bool) -> None:
-    label = f"points {point_count} | {'stable' if stable else 'waiting'}"
-    color = (30, 190, 80) if stable else (40, 170, 255)
-    cv2.rectangle(image, (8, 8), (238, 42), (15, 18, 25), -1)
-    cv2.putText(
-        image,
-        label,
-        (18, 32),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.62,
-        color,
-        2,
-        cv2.LINE_AA,
-    )
-
-
 class ProcessManager:
     def __init__(self, config: BoardConfig) -> None:
         self._config = config
@@ -368,10 +208,6 @@ class ProcessManager:
         self._processes: dict[str, subprocess.Popen[bytes]] = {}
         self._preview_counter = count(1)
         self._calibration_counter = count(1)
-        self._calibration = CalibrationFrameAnalyzer(
-            tuple(cam.name for cam in config.cameras),
-            config.charuco,
-        )
         self._recording_session: str | None = None
         self._recording_start: float | None = None
 
@@ -456,7 +292,6 @@ class ProcessManager:
             if self._mode == Mode.TRACKING:
                 raise RuntimeError("Stop live tracking before starting calibration mode")
             self._kill_matching(lambda name: self._is_preview_process(name) or self._is_calibration_process(name))
-            self._calibration.reset()
             self._mode = Mode.CALIBRATION
             self._recording_session = None
             self._recording_start = None
@@ -464,7 +299,6 @@ class ProcessManager:
     def stop_calibration(self) -> None:
         with self._lock:
             self._kill_matching(lambda name: self._is_calibration_process(name))
-            self._calibration.reset()
             if self._mode == Mode.CALIBRATION:
                 self._mode = Mode.IDLE
                 self._recording_session = None
@@ -478,7 +312,6 @@ class ProcessManager:
             if self._mode == Mode.TRACKING:
                 raise RuntimeError("Stop live tracking before starting calibration preview")
             if self._mode == Mode.IDLE:
-                self._calibration.reset()
                 self._mode = Mode.CALIBRATION
             self._configure_media_graph()
             cmd = build_preview_pipeline(
@@ -497,8 +330,7 @@ class ProcessManager:
         try:
             if proc.stdout is None:
                 raise RuntimeError(f"Calibration pipeline did not expose stdout for {cam.name}")
-            for frame in _iter_jpeg_frames(proc.stdout):
-                yield _mjpeg_part(self._calibration.process_jpeg(cam.name, frame))
+            yield from _iter_mjpeg_parts(proc.stdout)
         finally:
             if proc.stdout is not None:
                 proc.stdout.close()
@@ -506,7 +338,21 @@ class ProcessManager:
                 self._kill_matching(lambda name: name == key)
 
     def calibration_status(self) -> CalibrationStatusResponse:
-        return self._calibration.status(active=self._mode == Mode.CALIBRATION)
+        active = self._mode == Mode.CALIBRATION
+        return CalibrationStatusResponse(
+            active=active,
+            stable=False,
+            ready_to_save=active,
+            message=(
+                "Backend OpenCV calibration analysis has been removed; raw capture is available"
+                if active
+                else "Calibration mode is not running"
+            ),
+            cameras=[
+                CalibrationCameraStatus(name=cam.name, points=0, stable=False, stable_frames=0)
+                for cam in self._config.cameras
+            ],
+        )
 
     def start_record(self, session_time: str | None = None) -> str:
         with self._lock:
@@ -567,7 +413,6 @@ class ProcessManager:
     def stop_all(self) -> None:
         with self._lock:
             self._kill_all()
-            self._calibration.reset()
             self._mode = Mode.IDLE
             self._recording_session = None
             self._recording_start = None
@@ -602,7 +447,7 @@ class ProcessManager:
 
     def capture_calibration_pair(self) -> list[Path]:
         status = self.calibration_status()
-        if not status.ready_to_save:
+        if not status.active:
             raise RuntimeError(status.message)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")[:-3]
         saved: list[Path] = []

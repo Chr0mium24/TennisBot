@@ -9,13 +9,6 @@ def _env_path(name: str, default: str) -> Path:
     return Path(os.environ.get(name, default))
 
 
-def _env_float(name: str, default: float) -> float:
-    raw = os.environ.get(name)
-    if raw is None or raw == "":
-        return default
-    return float(raw)
-
-
 def _env_int(name: str, default: int) -> int:
     raw = os.environ.get(name)
     if raw is None or raw == "":
@@ -58,68 +51,6 @@ class PipelineConfig:
 
 
 @dataclass(frozen=True)
-class CharucoConfig:
-    squares_x: int = 7
-    squares_y: int = 5
-    square_length: float = 0.04
-    marker_length: float = 0.03
-    dictionary: str = "DICT_4X4_50"
-    min_points: int = 6
-    stable_frames: int = 5
-    stable_rms_px: float = 2.5
-    status_max_age_sec: float = 3.0
-
-
-@dataclass(frozen=True)
-class TrackingConfig:
-    calibration_path: Path = field(
-        default_factory=lambda: _env_path(
-            "TENNISBOT_TRACKING_CALIBRATION",
-            "data/calibration/current_stereo_charuco_20260525_021047_16pairs.json",
-        )
-    )
-    yolo_model_path: Path = field(
-        default_factory=lambda: _env_path("TENNISBOT_TRACKING_MODEL", "yolo/models/yolo/best.pt")
-    )
-    confidence_threshold: float = 0.05
-    yolo_imgsz: int | None = 640
-    yolo_device: str | None = None
-    yolo_class_names: tuple[str, ...] = ()
-    yolo_class_ids: tuple[int, ...] = (0,)
-
-    source_path: str = "mainpath"
-    max_fps: float = 10.0
-    capture_width: int = 0
-    capture_height: int = 0
-
-    max_epipolar_error_px: float = 8.0
-    min_disparity_px: float = 1.0
-    max_disparity_px: float = 1800.0
-    temporal_weight: float = 0.05
-
-    process_noise: float = 1.0
-    measurement_noise: float = 0.05
-    prediction_horizon_sec: float = 0.8
-    prediction_samples: int = 28
-    gravity_camera_mps2: tuple[float, float, float] = (0.0, 9.81, 0.0)
-    trail_points: int = 80
-
-    target_topic: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_TOPIC", "/omni3_api/target"))
-    target_frame_id: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_FRAME_ID", "world"))
-    target_landing_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_LANDING_AXIS", "y"))
-    target_landing_value_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_LANDING_VALUE_M", 0.0))
-    target_max_time_sec: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_MAX_TIME_SEC", 4.0))
-    target_min_observations: int = field(default_factory=lambda: _env_int("TENNISBOT_TARGET_MIN_OBSERVATIONS", 3))
-    target_reset_missing_frames: int = field(default_factory=lambda: _env_int("TENNISBOT_TARGET_RESET_MISSING_FRAMES", 8))
-    target_gazebo_x_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_X_AXIS", "z"))
-    target_gazebo_y_axis: str = field(default_factory=lambda: _env_str("TENNISBOT_TARGET_GAZEBO_Y_AXIS", "x"))
-    target_gazebo_x_scale: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_X_SCALE", 1.0))
-    target_gazebo_y_scale: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_Y_SCALE", 1.0))
-    target_gazebo_x_offset_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_X_OFFSET_M", 0.0))
-    target_gazebo_y_offset_m: float = field(default_factory=lambda: _env_float("TENNISBOT_TARGET_GAZEBO_Y_OFFSET_M", 0.0))
-
-
-@dataclass(frozen=True)
 class BoardConfig:
     cameras: tuple[CameraConfig, ...] = field(default_factory=lambda: (
         CameraConfig(
@@ -149,10 +80,8 @@ class BoardConfig:
         default_factory=lambda: _env_path("TENNISBOT_CALIBRATION_DIR", "/userdata/calibration/charuco_pairs")
     )
     pipeline: PipelineConfig = field(default_factory=PipelineConfig)
-    charuco: CharucoConfig = field(default_factory=CharucoConfig)
-    tracking: TrackingConfig = field(default_factory=TrackingConfig)
-    host: str = "0.0.0.0"
-    port: int = 80
+    host: str = field(default_factory=lambda: _env_str("TENNISBOT_BOARD_HOST", "0.0.0.0"))
+    port: int = field(default_factory=lambda: _env_int("TENNISBOT_BOARD_PORT", 8000))
 
 
 BOARD_CONFIG = BoardConfig()
