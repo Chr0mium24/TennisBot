@@ -11,6 +11,7 @@ from board.backend.app import tracking_frame, tracking_start, tracking_status, t
 from board.backend.config import BoardConfig, CameraConfig, PipelineConfig
 from board.backend.models import Mode
 from board.backend.pipeline import (
+    MJPEG_READ_SIZE,
     PREVIEW_BOUNDARY,
     ProcessManager,
     build_media_graph_commands,
@@ -112,6 +113,47 @@ def test_build_preview_pipeline_can_use_selfpath_stream() -> None:
     assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
     assert "videocrop" not in cmd
     assert "video/x-raw,format=RGB,width=320,height=180" in cmd
+
+
+def test_calibration_preview_uses_mainpath_stream(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    captured: dict[str, object] = {}
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = BoardConfig(
+        cameras=(cam,),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        calibration_dir=tmp_path / "calibration",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+
+    class FakeStdout(BytesIO):
+        def close(self) -> None:
+            super().close()
+
+    class FakeProcess:
+        def __init__(self, cmd: list[str], **kwargs: object) -> None:
+            captured["cmd"] = cmd
+            captured["kwargs"] = kwargs
+            self.pid = 12345
+            self.stdout = FakeStdout(b"\xff\xd8preview\xff\xd9")
+
+        def poll(self) -> int | None:
+            return None
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    monkeypatch.setattr("board.backend.pipeline.configure_media_graph", lambda cameras, pipeline: None)
+    monkeypatch.setattr("board.backend.pipeline.subprocess.Popen", FakeProcess)
+    monkeypatch.setattr("board.backend.pipeline.os.getpgid", lambda pid: pid)
+    monkeypatch.setattr("board.backend.pipeline.os.killpg", lambda pgid, sig: None)
+
+    frame = next(manager.stream_calibration(cam))
+
+    assert b"preview" in frame
+    assert "device=/dev/main" in captured["cmd"]
+    assert "device=/dev/self" not in captured["cmd"]
 
 
 def test_build_media_graph_commands_configures_rk3576_camera() -> None:
@@ -263,3 +305,13 @@ def test_iter_mjpeg_parts_wraps_multiple_jpeg_frames() -> None:
     assert b"Content-Type: image/jpeg" in parts[0]
     assert frame1 in parts[0]
     assert frame2 in parts[1]
+
+
+def test_iter_mjpeg_parts_does_not_wait_for_large_preview_frames() -> None:
+    frame = b"\xff\xd8" + (b"small" * 100) + b"\xff\xd9"
+
+    assert len(frame) < MJPEG_READ_SIZE
+    part = next(_iter_mjpeg_parts(BytesIO(frame)))
+
+    assert part.startswith(f"--{PREVIEW_BOUNDARY}\r\n".encode())
+    assert frame in part

@@ -22,6 +22,7 @@ except ModuleNotFoundError:
 logger = logging.getLogger(__name__)
 
 PREVIEW_BOUNDARY = "tennisbot-preview"
+MJPEG_READ_SIZE = 4096
 
 
 def build_record_pipeline(
@@ -332,11 +333,7 @@ class ProcessManager:
             if self._mode == Mode.IDLE:
                 self._mode = Mode.CALIBRATION
             self._configure_media_graph()
-            cmd = build_preview_pipeline(
-                cam,
-                self._config.pipeline,
-                use_selfpath=True,
-            )
+            cmd = build_preview_pipeline(cam, self._config.pipeline)
             logger.info("Starting calibration preview %s: %s", cam.name, " ".join(cmd))
             proc = subprocess.Popen(
                 cmd,
@@ -555,7 +552,7 @@ def _mjpeg_part(frame: bytes) -> bytes:
 def _iter_jpeg_frames(stream: BinaryIO) -> Iterator[bytes]:
     buffer = bytearray()
     while True:
-        chunk = stream.read(65536)
+        chunk = stream.read(MJPEG_READ_SIZE)
         if not chunk:
             break
         buffer.extend(chunk)
