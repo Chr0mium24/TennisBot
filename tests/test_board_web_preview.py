@@ -1,4 +1,5 @@
 import asyncio
+import importlib
 from pathlib import Path
 from io import BytesIO
 
@@ -18,6 +19,9 @@ from board.backend.pipeline import (
     _iter_mjpeg_parts,
 )
 from board.backend.services import BoardServiceController
+
+
+board_app_module = importlib.import_module("board.backend.app")
 
 
 def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
@@ -205,6 +209,47 @@ def test_calibration_status_reports_raw_capture_without_opencv(tmp_path: Path) -
     assert not status.stable
     assert status.cameras[0].points == 0
     assert "OpenCV" in status.message
+
+
+def test_calibration_images_lists_raw_stage_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cfg = BoardConfig(
+        cameras=(
+            CameraConfig(name="cam1", mainpath_device="/dev/main1", selfpath_device="/dev/self1"),
+            CameraConfig(name="cam2", mainpath_device="/dev/main2", selfpath_device="/dev/self2"),
+        ),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        calibration_dir=tmp_path / "calibration",
+        pipeline=PipelineConfig(),
+    )
+    (cfg.calibration_dir / "intrinsics" / "cam1").mkdir(parents=True)
+    (cfg.calibration_dir / "stereo" / "cam1").mkdir(parents=True)
+    (cfg.calibration_dir / "stereo" / "cam2").mkdir(parents=True)
+    (cfg.calibration_dir / "intrinsics" / "cam1" / "cam1_intrinsics_20260604_010203_004.jpg").write_bytes(b"jpg")
+    (cfg.calibration_dir / "stereo" / "cam1" / "cam1_stereo_20260604_010204_005.jpg").write_bytes(b"jpg")
+    (cfg.calibration_dir / "stereo" / "cam2" / "cam2_stereo_20260604_010204_005.jpg").write_bytes(b"jpg")
+    monkeypatch.setattr(board_app_module, "BOARD_CONFIG", cfg)
+
+    rows = board_app_module._list_calibration_images(["intrinsics", "stereo"])
+
+    assert [row.stage for row in rows] == ["intrinsics", "stereo"]
+    assert rows[0].filename == "intrinsics_20260604_010203_004.jpg"
+    assert rows[0].cameras[0].camera == "cam1"
+    assert rows[0].cameras[0].image_url == (
+        "/api/calibration/images/intrinsics/cam1/cam1_intrinsics_20260604_010203_004.jpg/file"
+    )
+    assert rows[1].filename == "stereo_20260604_010204_005.jpg"
+    assert {sample.camera for sample in rows[1].cameras} == {"cam1", "cam2"}
+
+
+def test_calibration_page_uses_stage_buttons_without_inline_delete_javascript() -> None:
+    html = Path("board/frontend/public/calibration.html").read_text(encoding="utf-8")
+
+    assert 'data-preview="cam1"' in html
+    assert 'data-save-camera="cam1"' in html
+    assert "保存 Cam1 内参图" in html
+    assert "保存双目外参图" in html
+    assert "deleteCalibrationImage(\\'" not in html
 
 
 def test_iter_mjpeg_parts_wraps_multiple_jpeg_frames() -> None:

@@ -139,6 +139,7 @@ class CalibrationSaveResponse(CommandResponse):
 
 
 class CalibrationImageSample(BaseModel):
+    stage: str = "intrinsics"
     camera: str
     filename: str
     path: str
@@ -155,6 +156,7 @@ class CalibrationImageSample(BaseModel):
 
 
 class CalibrationPairSample(BaseModel):
+    stage: str = "intrinsics"
     filename: str
     cameras: list[CalibrationImageSample] = Field(default_factory=list)
 
@@ -162,6 +164,7 @@ class CalibrationPairSample(BaseModel):
 class CalibrationImagesResponse(BaseModel):
     calibration_dir: str
     cameras: list[str] = Field(default_factory=list)
+    stages: list[str] = Field(default_factory=list)
     pairs: list[CalibrationPairSample] = Field(default_factory=list)
     message: str = ""
 

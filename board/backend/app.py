@@ -8,6 +8,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import AsyncGenerator
+from urllib.parse import quote
 
 from fastapi import FastAPI, HTTPException, Query, Response
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
@@ -18,6 +19,8 @@ try:
     from board.backend.config import BOARD_CONFIG
     from board.backend.models import (
         CalibrationImagesResponse,
+        CalibrationImageSample,
+        CalibrationPairSample,
         CalibrationSaveResponse,
         CalibrationStatusResponse,
         CommandResponse,
@@ -39,6 +42,8 @@ except ModuleNotFoundError:
     from config import BOARD_CONFIG
     from models import (
         CalibrationImagesResponse,
+        CalibrationImageSample,
+        CalibrationPairSample,
         CalibrationSaveResponse,
         CalibrationStatusResponse,
         CommandResponse,
@@ -297,12 +302,25 @@ async def calibration_status() -> CalibrationStatusResponse:
 
 @app.get("/api/calibration/images", response_model=CalibrationImagesResponse)
 async def calibration_images() -> CalibrationImagesResponse:
+    stages = ["intrinsics", "stereo"]
     return CalibrationImagesResponse(
         calibration_dir=str(BOARD_CONFIG.calibration_dir),
         cameras=[cam.name for cam in BOARD_CONFIG.cameras],
-        pairs=[],
-        message="Backend OpenCV calibration analysis has been removed",
+        stages=stages,
+        pairs=_list_calibration_images(stages),
+        message="Backend OpenCV calibration analysis has been removed; raw images are grouped by stage",
     )
+
+
+@app.get("/api/calibration/images/{stage}/{cam_name}/{filename}/file")
+async def calibration_stage_image_file(stage: str, cam_name: str, filename: str) -> FileResponse:
+    try:
+        path = _calibration_image_path(cam_name, filename, stage=stage)
+        return FileResponse(path, media_type="image/jpeg", filename=filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @app.get("/api/calibration/images/{cam_name}/{filename}/file")
@@ -310,6 +328,18 @@ async def calibration_image_file(cam_name: str, filename: str) -> FileResponse:
     try:
         path = _calibration_image_path(cam_name, filename)
         return FileResponse(path, media_type="image/jpeg", filename=filename)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@app.delete("/api/calibration/images/{stage}/{cam_name}/{filename}", response_model=CommandResponse)
+async def calibration_stage_image_delete(stage: str, cam_name: str, filename: str) -> CommandResponse:
+    try:
+        path = _calibration_image_path(cam_name, filename, stage=stage)
+        path.unlink()
+        return CommandResponse(ok=True, message=f"Deleted {path}")
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except ValueError as exc:
@@ -346,9 +376,9 @@ async def calibration_stream(cam_name: str) -> StreamingResponse:
 
 
 @app.post("/api/calibration/save", response_model=CalibrationSaveResponse)
-async def calibration_save() -> CalibrationSaveResponse:
+async def calibration_save(stage: str = Query("stereo")) -> CalibrationSaveResponse:
     try:
-        files = manager.capture_calibration_pair()
+        files = manager.capture_calibration_pair(_normalize_calibration_stage(stage))
         return CalibrationSaveResponse(
             ok=True,
             message=f"Saved calibration pair: {len(files)} file(s)",
@@ -356,6 +386,17 @@ async def calibration_save() -> CalibrationSaveResponse:
         )
     except Exception as exc:
         logger.exception("Failed to save calibration pair")
+        return CalibrationSaveResponse(ok=False, message=str(exc), files=[])
+
+
+@app.post("/api/calibration/save/{cam_name}", response_model=CalibrationSaveResponse)
+async def calibration_save_camera(cam_name: str, stage: str = Query("intrinsics")) -> CalibrationSaveResponse:
+    cam = _camera_by_name(cam_name)
+    try:
+        file_path = manager.capture_calibration_image(cam, _normalize_calibration_stage(stage))
+        return CalibrationSaveResponse(ok=True, message=f"Saved {cam.name}: {file_path.name}", files=[str(file_path)])
+    except Exception as exc:
+        logger.exception("Failed to save calibration image")
         return CalibrationSaveResponse(ok=False, message=str(exc), files=[])
 
 
@@ -573,13 +614,62 @@ def _camera_by_name(cam_name: str):
     raise HTTPException(status_code=404, detail=f"Camera not found: {cam_name}")
 
 
-def _calibration_image_path(cam_name: str, filename: str) -> Path:
+def _normalize_calibration_stage(stage: str) -> str:
+    if stage not in {"intrinsics", "stereo"}:
+        raise ValueError(f"Unsupported calibration stage: {stage}")
+    return stage
+
+
+def _list_calibration_images(stages: list[str]) -> list[CalibrationPairSample]:
+    camera_names = [cam.name for cam in BOARD_CONFIG.cameras]
+    grouped: dict[tuple[str, str], dict[str, CalibrationImageSample]] = {}
+
+    for stage in stages:
+        for cam_name in camera_names:
+            cam_dir = BOARD_CONFIG.calibration_dir / stage / cam_name
+            if not cam_dir.exists():
+                continue
+            for path in sorted(cam_dir.iterdir(), key=lambda item: item.stat().st_mtime):
+                if path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
+                    continue
+                key = _calibration_group_key(path.name, cam_name, stage)
+                image_url = "/api/calibration/images/" + "/".join(
+                    [quote(stage), quote(cam_name), quote(path.name), "file"]
+                )
+                grouped.setdefault((stage, key), {})[cam_name] = CalibrationImageSample(
+                    stage=stage,
+                    camera=cam_name,
+                    filename=path.name,
+                    path=str(path),
+                    image_url=image_url,
+                    usable=True,
+                    message="raw capture",
+                )
+
+    rows = [
+        CalibrationPairSample(stage=stage, filename=key, cameras=list(cameras.values()))
+        for (stage, key), cameras in grouped.items()
+    ]
+    return sorted(rows, key=lambda row: row.filename)
+
+
+def _calibration_group_key(filename: str, cam_name: str, stage: str) -> str:
+    prefix = f"{cam_name}_{stage}_"
+    if filename.startswith(prefix):
+        return f"{stage}_{filename.removeprefix(prefix)}"
+    return filename
+
+
+def _calibration_image_path(cam_name: str, filename: str, stage: str | None = None) -> Path:
     camera_names = {cam.name for cam in BOARD_CONFIG.cameras}
     if cam_name not in camera_names:
         raise ValueError(f"Unknown camera: {cam_name}")
     if Path(filename).name != filename:
         raise ValueError("Invalid calibration image filename")
-    path = BOARD_CONFIG.calibration_dir / cam_name / filename
+    if stage is None:
+        path = BOARD_CONFIG.calibration_dir / cam_name / filename
+    else:
+        path = BOARD_CONFIG.calibration_dir / _normalize_calibration_stage(stage) / cam_name / filename
     if path.suffix.lower() not in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}:
         raise ValueError("Unsupported calibration image suffix")
     if not path.exists():

@@ -463,14 +463,22 @@ class ProcessManager:
             raise RuntimeError(f"Snapshot file not created for {cam.name}")
         return output_path
 
-    def capture_calibration_pair(self) -> list[Path]:
+    def capture_calibration_image(self, cam: CameraConfig, stage: str = "intrinsics") -> Path:
+        status = self.calibration_status()
+        if not status.active:
+            raise RuntimeError(status.message)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")[:-3]
+        output_path = self._config.calibration_dir / stage / cam.name / f"{cam.name}_{stage}_{stamp}.jpg"
+        return self.capture_snapshot(cam, output_path)
+
+    def capture_calibration_pair(self, stage: str = "stereo") -> list[Path]:
         status = self.calibration_status()
         if not status.active:
             raise RuntimeError(status.message)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")[:-3]
         saved: list[Path] = []
         for cam in self._config.cameras:
-            output_path = self._config.calibration_dir / cam.name / f"pair_{stamp}.jpg"
+            output_path = self._config.calibration_dir / stage / cam.name / f"{cam.name}_{stage}_{stamp}.jpg"
             saved.append(self.capture_snapshot(cam, output_path))
         return saved
 
