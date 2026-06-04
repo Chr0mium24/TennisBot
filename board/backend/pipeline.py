@@ -458,6 +458,9 @@ class ProcessManager:
             raise RuntimeError(f"Snapshot capture failed for {cam.name}: {stderr}")
         if not output_path.exists():
             raise RuntimeError(f"Snapshot file not created for {cam.name}")
+        if output_path.stat().st_size <= 0:
+            output_path.unlink(missing_ok=True)
+            raise RuntimeError(f"Snapshot file is empty for {cam.name}")
         return output_path
 
     def capture_calibration_image(self, cam: CameraConfig, stage: str = "intrinsics") -> Path:
@@ -466,6 +469,7 @@ class ProcessManager:
             raise RuntimeError(status.message)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")[:-3]
         output_path = self._config.calibration_dir / stage / cam.name / f"{cam.name}_{stage}_{stamp}.jpg"
+        self._stop_calibration_streams()
         return self.capture_snapshot(cam, output_path)
 
     def capture_calibration_pair(self, stage: str = "stereo") -> list[Path]:
@@ -474,6 +478,7 @@ class ProcessManager:
             raise RuntimeError(status.message)
         stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_%f")[:-3]
         saved: list[Path] = []
+        self._stop_calibration_streams()
         for cam in self._config.cameras:
             output_path = self._config.calibration_dir / stage / cam.name / f"{cam.name}_{stage}_{stamp}.jpg"
             saved.append(self.capture_snapshot(cam, output_path))
@@ -484,6 +489,10 @@ class ProcessManager:
 
     def _configure_media_graph(self) -> None:
         configure_media_graph(self._config.cameras, self._config.pipeline)
+
+    def _stop_calibration_streams(self) -> None:
+        with self._lock:
+            self._kill_matching(lambda name: self._is_calibration_process(name))
 
     def _kill_matching(self, predicate: Callable[[str], bool]) -> None:
         targets = [(name, proc) for name, proc in self._processes.items() if predicate(name)]

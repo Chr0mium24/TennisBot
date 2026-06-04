@@ -253,6 +253,68 @@ def test_calibration_status_reports_raw_capture_without_opencv(tmp_path: Path) -
     assert "OpenCV" in status.message
 
 
+def test_calibration_capture_stops_active_preview_streams(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = BoardConfig(
+        cameras=(cam,),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        calibration_dir=tmp_path / "calibration",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+    manager.start_calibration()
+
+    class FakePreviewProcess:
+        pid = 12345
+
+        def poll(self) -> int | None:
+            return None
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    manager._processes["calibration:camx:1"] = FakePreviewProcess()  # noqa: SLF001
+    monkeypatch.setattr("board.backend.pipeline.os.getpgid", lambda pid: pid)
+    monkeypatch.setattr("board.backend.pipeline.os.killpg", lambda pgid, sig: None)
+    monkeypatch.setattr(manager, "capture_snapshot", lambda camera, output_path: output_path)
+
+    saved = manager.capture_calibration_image(cam)
+
+    assert saved.name.startswith("camx_intrinsics_")
+    assert manager._processes == {}  # noqa: SLF001
+
+
+def test_snapshot_capture_rejects_empty_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+    cfg = BoardConfig(
+        cameras=(cam,),
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+    output_path = tmp_path / "empty.jpg"
+
+    class FakeProcess:
+        returncode = 0
+        stderr = BytesIO()
+
+        def __init__(self, cmd: list[str], **kwargs: object) -> None:
+            output_path.touch()
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    monkeypatch.setattr("board.backend.pipeline.configure_media_graph", lambda cameras, pipeline: None)
+    monkeypatch.setattr("board.backend.pipeline.subprocess.Popen", FakeProcess)
+
+    with pytest.raises(RuntimeError, match="empty"):
+        manager.capture_snapshot(cam, output_path)
+
+    assert not output_path.exists()
+
+
 def test_calibration_images_lists_raw_stage_files(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     cfg = BoardConfig(
         cameras=(

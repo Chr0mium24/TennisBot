@@ -303,6 +303,7 @@ async function saveCamera(camera, stage) {
   if (!data.ok) return;
   setMessage('已保存 ' + camera + ' 内参图', true);
   await fetchCalibrationImages();
+  if (activePreview) previewMode(activePreview);
 }
 
 async function saveStereo() {
@@ -315,6 +316,7 @@ async function saveStereo() {
   if (!data.ok) return;
   setMessage('已保存双目外参图', true);
   await fetchCalibrationImages();
+  if (activePreview) previewMode(activePreview);
 }
 
 async function deleteCalibrationImage(stage, camera, filename) {
