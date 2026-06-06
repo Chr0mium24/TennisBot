@@ -1,0 +1,149 @@
+{
+  "camera": "cam1",
+  "model": "charuco_mono_intrinsics",
+  "created_at": "2026-06-06T10:37:36.463747+00:00",
+  "source": {
+    "transport": "ssh",
+    "ssh_host": "root@192.168.1.50",
+    "board_path": "/userdata/calibration/charuco_pairs/intrinsics/cam1",
+    "local_image_dir": "data/calibration/board_cam1_intrinsics_20260606_1030_new",
+    "selection": "new files not present in board_cam1_intrinsics_20260606"
+  },
+  "board": {
+    "squares_x": 7,
+    "squares_y": 5,
+    "dictionary": "DICT_4X4_50",
+    "square_length_m": 0.0587,
+    "marker_length_m": 0.044025,
+    "measured_square_length_mm": 58.7
+  },
+  "image_size": [
+    2560,
+    1440
+  ],
+  "image_count": 11,
+  "valid_image_count": 11,
+  "reprojection_error": 2.370177228171098,
+  "residual_summary": {
+    "point_rms_px": 2.370176877828324,
+    "point_mean_px": 1.8467095189706515,
+    "point_p95_px": 4.556062483787536,
+    "point_max_px": 9.220460891723633
+  },
+  "camera_matrix": [
+    [
+      4194.412149404999,
+      0.0,
+      1011.4959522431075
+    ],
+    [
+      0.0,
+      4193.4626099367215,
+      734.5796037988023
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    [
+      -0.6640899357758767,
+      16.40683163932263,
+      0.010430986008511181,
+      0.014297318416086438,
+      -181.28985826386443
+    ]
+  ],
+  "per_image": [
+    {
+      "file": "cam1_intrinsics_20260606_103046_648.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.1793986558914185,
+      "mean_px": 1.0711168050765991,
+      "max_px": 2.2589282989501953
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103329_557.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.0333894491195679,
+      "mean_px": 0.8993389010429382,
+      "max_px": 1.8239213228225708
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103338_171.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.1969035863876343,
+      "mean_px": 1.0723876953125,
+      "max_px": 2.1528701782226562
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103351_086.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.1564805507659912,
+      "mean_px": 1.0561565160751343,
+      "max_px": 2.063973903656006
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103358_584.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.6578840017318726,
+      "mean_px": 1.4920908212661743,
+      "max_px": 2.927962303161621
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103405_391.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 1.1660932302474976,
+      "mean_px": 1.0902494192123413,
+      "max_px": 1.9040679931640625
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103413_650.jpg",
+      "status": "used",
+      "corners": 22,
+      "rms_px": 1.5226680040359497,
+      "mean_px": 1.3568369150161743,
+      "max_px": 2.8941638469696045
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103441_798.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 4.420542240142822,
+      "mean_px": 3.7919673919677734,
+      "max_px": 9.220460891723633
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103545_908.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 3.2333240509033203,
+      "mean_px": 2.6899325847625732,
+      "max_px": 7.875759601593018
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103552_800.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 2.997480630874634,
+      "mean_px": 2.7210330963134766,
+      "max_px": 6.26992130279541
+    },
+    {
+      "file": "cam1_intrinsics_20260606_103600_607.jpg",
+      "status": "used",
+      "corners": 24,
+      "rms_px": 3.2990827560424805,
+      "mean_px": 3.031872510910034,
+      "max_px": 5.426438331604004
+    }
+  ]
+}
