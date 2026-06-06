@@ -1,0 +1,342 @@
+{
+  "created_at": "2026-06-06T13:03:08.612850+00:00",
+  "method": "random_subset_robust_ball_stereo_extrinsics",
+  "notes": "Intrinsics and baseline scale are fixed from the seed calibration. The optimization estimates only relative rotation and translation direction from ball correspondences.",
+  "seed_calibration": "data/calibration/current_stereo_charuco_20260525_021047_16pairs.json",
+  "match_count": 212,
+  "baseline_m": 0.028662385744378502,
+  "settings": {
+    "iterations": 1000,
+    "subset_size": 12,
+    "essential_threshold": 0.002,
+    "inlier_angle_deg": 0.15,
+    "min_inliers": 20,
+    "refine_rounds": 2,
+    "seed": 20260606,
+    "right_frame_offset": 0,
+    "auto_frame_offset_search_radius": 3,
+    "max_pairs": 1000
+  },
+  "seed_score": {
+    "source": "seed_calibration",
+    "inliers": 83,
+    "all_angle_rms_deg": 1.427940187730371,
+    "inlier_angle_rms_deg": 0.08911821563262784,
+    "all_ray_distance_rms_m": 0.017450154025920154,
+    "inlier_ray_distance_rms_m": 0.009998489829561221,
+    "all_positive_depth_ratio": 0.8113207547169812,
+    "inlier_positive_depth_ratio": 1.0
+  },
+  "best_score": {
+    "source": "random_subset:936:E0",
+    "inliers": 140,
+    "all_angle_rms_deg": 0.4630428826274973,
+    "inlier_angle_rms_deg": 0.07391619633250449,
+    "all_ray_distance_rms_m": 0.004218018810229351,
+    "inlier_ray_distance_rms_m": 0.0006912746375814099,
+    "all_positive_depth_ratio": 0.9811320754716981,
+    "inlier_positive_depth_ratio": 1.0
+  },
+  "optimized_extrinsics": {
+    "rotation": [
+      [
+        0.9999032082111832,
+        0.007246921754573088,
+        0.011876713942252547
+      ],
+      [
+        -0.004158929362240327,
+        0.9702899352114988,
+        -0.24190937338975854
+      ],
+      [
+        -0.013276954302207128,
+        0.24183656413443533,
+        0.9702261585486697
+      ]
+    ],
+    "translation": [
+      [
+        0.008308127517917865
+      ],
+      [
+        0.02698081702457235
+      ],
+      [
+        0.004954077753943214
+      ]
+    ]
+  },
+  "seed_extrinsics": {
+    "rotation": [
+      [
+        0.9996099664471433,
+        -0.015549204773067057,
+        0.023197784602551532
+      ],
+      [
+        0.019676112372884472,
+        0.9816064272684333,
+        -0.18989911149658312
+      ],
+      [
+        -0.019818314293369426,
+        0.19028148668808353,
+        0.9815295157265226
+      ]
+    ],
+    "translation": [
+      [
+        0.027475840126058637
+      ],
+      [
+        -0.0015012958785429215
+      ],
+      [
+        0.008022261315357904
+      ]
+    ]
+  },
+  "matches_preview": [
+    {
+      "frame_id": 0,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2231.973,
+        1387.238
+      ],
+      "right_xy": [
+        2052.346,
+        898.279
+      ]
+    },
+    {
+      "frame_id": 2,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2229.569,
+        1387.135
+      ],
+      "right_xy": [
+        2052.088,
+        897.707
+      ]
+    },
+    {
+      "frame_id": 3,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2226.966,
+        1386.981
+      ],
+      "right_xy": [
+        2050.998,
+        897.344
+      ]
+    },
+    {
+      "frame_id": 4,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2224.666,
+        1388.72
+      ],
+      "right_xy": [
+        2050.476,
+        897.344
+      ]
+    },
+    {
+      "frame_id": 11,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2156.717,
+        1380.75
+      ],
+      "right_xy": [
+        2021.748,
+        890.955
+      ]
+    },
+    {
+      "frame_id": 12,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2147.827,
+        1356.482
+      ],
+      "right_xy": [
+        2020.554,
+        881.446
+      ]
+    },
+    {
+      "frame_id": 34,
+      "source": "session_20260527_172312:+0",
+      "left_xy": [
+        2196.872,
+        971.158
+      ],
+      "right_xy": [
+        2040.25,
+        727.147
+      ]
+    },
+    {
+      "frame_id": 0,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2114.746,
+        1540.521
+      ],
+      "right_xy": [
+        2006.162,
+        956.763
+      ]
+    },
+    {
+      "frame_id": 1,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2106.344,
+        1538.38
+      ],
+      "right_xy": [
+        2003.581,
+        955.694
+      ]
+    },
+    {
+      "frame_id": 2,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2076.084,
+        1521.845
+      ],
+      "right_xy": [
+        1992.799,
+        950.054
+      ]
+    },
+    {
+      "frame_id": 3,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2039.071,
+        1484.661
+      ],
+      "right_xy": [
+        1977.819,
+        934.003
+      ]
+    },
+    {
+      "frame_id": 4,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2027.19,
+        1459.19
+      ],
+      "right_xy": [
+        1972.332,
+        924.065
+      ]
+    },
+    {
+      "frame_id": 5,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2021.399,
+        1432.153
+      ],
+      "right_xy": [
+        1970.615,
+        903.938
+      ]
+    },
+    {
+      "frame_id": 6,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2038.886,
+        1383.093
+      ],
+      "right_xy": [
+        1976.475,
+        894.143
+      ]
+    },
+    {
+      "frame_id": 7,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2060.498,
+        1367.82
+      ],
+      "right_xy": [
+        1985.038,
+        888.609
+      ]
+    },
+    {
+      "frame_id": 8,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2088.964,
+        1360.202
+      ],
+      "right_xy": [
+        1995.16,
+        885.408
+      ]
+    },
+    {
+      "frame_id": 9,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2117.564,
+        1363.761
+      ],
+      "right_xy": [
+        2016.323,
+        889.546
+      ]
+    },
+    {
+      "frame_id": 19,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2127.564,
+        1416.258
+      ],
+      "right_xy": [
+        2013.139,
+        909.747
+      ]
+    },
+    {
+      "frame_id": 20,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2096.54,
+        1370.822
+      ],
+      "right_xy": [
+        2012.682,
+        909.328
+      ]
+    },
+    {
+      "frame_id": 21,
+      "source": "session_20260527_172753:+0",
+      "left_xy": [
+        2093.161,
+        1345.725
+      ],
+      "right_xy": [
+        2003.286,
+        879.226
+      ]
+    }
+  ]
+}
