@@ -1,7 +1,7 @@
 {
   "camera": "cam1",
   "model": "charuco_mono_intrinsics",
-  "created_at": "2026-06-06T10:10:25.470192+00:00",
+  "created_at": "2026-06-06T10:12:18.660678+00:00",
   "source": {
     "adb_path": "/userdata/calibration/charuco_pairs/intrinsics/cam1",
     "local_image_dir": "data/calibration/board_cam1_intrinsics_20260606"
@@ -10,8 +10,9 @@
     "squares_x": 7,
     "squares_y": 5,
     "dictionary": "DICT_4X4_50",
-    "square_length_m": 0.04,
-    "marker_length_m": 0.03
+    "square_length_m": 0.0587,
+    "marker_length_m": 0.044025,
+    "measured_square_length_mm": 58.7
   },
   "image_size": [
     2560,
@@ -19,17 +20,17 @@
   ],
   "image_count": 37,
   "valid_image_count": 37,
-  "reprojection_error": 0.7838707380584997,
+  "reprojection_error": 0.7805399984968744,
   "camera_matrix": [
     [
-      3526.7048749333826,
+      3526.332890885889,
       0.0,
-      1278.8978344358818
+      1278.6150168951679
     ],
     [
       0.0,
-      3508.3185363382017,
-      767.8878290017641
+      3508.1241770184147,
+      768.1933629301406
     ],
     [
       0.0,
@@ -39,11 +40,11 @@
   ],
   "dist_coeffs": [
     [
-      -0.25854788852170035,
-      0.8683955640348352,
-      -0.0006637035027216772,
-      0.0031716982708923595,
-      -2.9376324013585404
+      -0.25799147210903656,
+      0.8601380501005648,
+      -0.0007087198315666377,
+      0.0031592931523611706,
+      -2.8893770980281746
     ]
   ],
   "per_image": [
