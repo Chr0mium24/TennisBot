@@ -71,7 +71,7 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     assert "device=/dev/main" in cmd
     assert "do-timestamp=true" in cmd
     assert "-e" in cmd
-    assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
+    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
     assert "queue" in cmd
     assert "max-size-buffers=4" in cmd
     assert "videoconvert" in cmd
@@ -88,6 +88,21 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     assert "h264parse" in cmd
     assert "mp4mux" in cmd
     assert "location=" + str(tmp_path / "out.mp4") in cmd
+
+
+def test_pipeline_config_capture_settings_can_be_overridden_by_env(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("TENNISBOT_CAPTURE_WIDTH", "2560")
+    monkeypatch.setenv("TENNISBOT_CAPTURE_HEIGHT", "1440")
+    monkeypatch.setenv("TENNISBOT_CAPTURE_FPS", "60")
+    monkeypatch.setenv("TENNISBOT_CAPTURE_FORMAT", "NV12")
+    cam = CameraConfig(name="camx", mainpath_device="/dev/main", selfpath_device="/dev/self")
+
+    cmd = build_record_pipeline(cam, PipelineConfig(), tmp_path / "out.mp4")
+
+    assert "video/x-raw,format=NV12,width=2560,height=1440,framerate=60/1" in cmd
 
 
 def test_build_stereo_record_pipeline_uses_one_soft_synced_gst_pipeline(tmp_path: Path) -> None:
@@ -107,7 +122,7 @@ def test_build_stereo_record_pipeline_uses_one_soft_synced_gst_pipeline(tmp_path
     assert "device=/dev/main1" in cmd
     assert "device=/dev/main2" in cmd
     assert cmd.count("do-timestamp=true") == 2
-    assert cmd.count("video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1") == 2
+    assert cmd.count("video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1") == 2
     assert cmd.count("mpph264enc") == 2
     assert cmd.count("mp4mux") == 2
     assert "location=" + str(tmp_path / "cam1.mp4") in cmd
@@ -189,7 +204,7 @@ def test_build_preview_pipeline_can_use_selfpath_stream() -> None:
     cmd = build_preview_pipeline(cam, cfg, use_selfpath=True)
 
     assert "device=/dev/self" in cmd
-    assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
+    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
     assert "videocrop" not in cmd
     assert "video/x-raw,format=RGB,width=320,height=180" in cmd
 

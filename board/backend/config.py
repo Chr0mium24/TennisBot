@@ -34,26 +34,26 @@ class CameraConfig:
 
 @dataclass(frozen=True)
 class PipelineConfig:
-    width: int = 2560
-    height: int = 1440
-    fps: int = 30
-    source_format: str = "NV21"
-    sensor_width: int = 3840
-    sensor_height: int = 2160
-    record_bps: int = 80_000_000
-    record_bps_min: int = 75_000_000
-    record_bps_max: int = 85_000_000
-    record_gop: int = 30
-    record_level: int = 51
-    record_qp_init: int = 10
-    record_qp_min: int = 1
-    record_qp_max: int = 20
+    width: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_WIDTH", 3840))
+    height: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_HEIGHT", 2160))
+    fps: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_FPS", 30))
+    source_format: str = field(default_factory=lambda: _env_str("TENNISBOT_CAPTURE_FORMAT", "NV21"))
+    sensor_width: int = field(default_factory=lambda: _env_int("TENNISBOT_SENSOR_WIDTH", 3840))
+    sensor_height: int = field(default_factory=lambda: _env_int("TENNISBOT_SENSOR_HEIGHT", 2160))
+    record_bps: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_BPS", 80_000_000))
+    record_bps_min: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_BPS_MIN", 75_000_000))
+    record_bps_max: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_BPS_MAX", 85_000_000))
+    record_gop: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_GOP", 30))
+    record_level: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_LEVEL", 51))
+    record_qp_init: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_QP_INIT", 10))
+    record_qp_min: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_QP_MIN", 1))
+    record_qp_max: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_QP_MAX", 20))
 
-    snapshot_jpeg_quality: int = 85
-    preview_width: int = 320
-    preview_height: int = 180
-    preview_fps: int = 2
-    preview_jpeg_quality: int = 35
+    snapshot_jpeg_quality: int = field(default_factory=lambda: _env_int("TENNISBOT_SNAPSHOT_JPEG_QUALITY", 85))
+    preview_width: int = field(default_factory=lambda: _env_int("TENNISBOT_PREVIEW_WIDTH", 320))
+    preview_height: int = field(default_factory=lambda: _env_int("TENNISBOT_PREVIEW_HEIGHT", 180))
+    preview_fps: int = field(default_factory=lambda: _env_int("TENNISBOT_PREVIEW_FPS", 2))
+    preview_jpeg_quality: int = field(default_factory=lambda: _env_int("TENNISBOT_PREVIEW_JPEG_QUALITY", 35))
 
 
 @dataclass(frozen=True)
