@@ -10,7 +10,8 @@
     "build:calibration": "bun build src/calibration.ts --outfile ../static/calibration.js --target browser",
     "build:services": "bun build src/services.ts --outfile ../static/services.js --target browser",
     "build:tennisweb": "cd tennisweb && bun install --frozen-lockfile && bun run build",
-    "build": "bun run build:pages && bun run build:dashboard && bun run build:record && bun run build:calibration && bun run build:services && bun run build:tennisweb",
+    "clean:generated": "find ../static -type f \\( -name '*.html' -o -name '*.js' -o -name '*.css' \\) -exec perl -pi -e 's/[ \\t]+$//' {} +",
+    "build": "bun run build:pages && bun run build:dashboard && bun run build:record && bun run build:calibration && bun run build:services && bun run build:tennisweb && bun run clean:generated",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {

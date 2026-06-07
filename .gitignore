@@ -1,6 +1,7 @@
 .codex
 .DS_Store
 node_modules/
+dist/
 web/app/dist/
 *.tsbuildinfo
 .pytest_cache/
