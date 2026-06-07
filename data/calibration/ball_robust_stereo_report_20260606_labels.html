@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Robust Stereo Calibration Preview</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f4f7f2;
+      --panel: #fbfcf8;
+      --surface: #ffffff;
+      --scene: #dbe7d1;
+      --line: #d8dfd2;
+      --text: #132018;
+      --muted: #66745f;
+      --seed: #b45309;
+      --best: #047857;
+      --accent: #0e7490;
+      --bad: #b91c1c;
+    }
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+    }
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto 1fr;
+    }
+    header {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      padding: 12px 16px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--line);
+    }
+    h1 {
+      margin: 0;
+      font-size: 19px;
+      line-height: 1.2;
+    }
+    .subtitle {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+    .status {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      font-size: 13px;
+    }
+    .pill {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      border-radius: 999px;
+      padding: 5px 9px;
+      white-space: nowrap;
+    }
+    main {
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 430px;
+    }
+    .stage {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      padding: 16px;
+    }
+    .side {
+      min-width: 0;
+      min-height: 0;
+      overflow: auto;
+      background: var(--panel);
+      border-left: 1px solid var(--line);
+      padding: 16px;
+    }
+    section {
+      border-top: 1px solid var(--line);
+      padding-top: 14px;
+      margin-top: 16px;
+    }
+    section:first-child {
+      border-top: 0;
+      margin-top: 0;
+      padding-top: 0;
+    }
+    h2 {
+      margin: 0 0 10px;
+      font-size: 15px;
+      line-height: 1.3;
+    }
+    .metrics {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(150px, 1fr));
+      gap: 10px;
+    }
+    .metric {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 11px;
+      min-height: 86px;
+    }
+    .metric span {
+      color: var(--muted);
+      font-size: 12px;
+    }
+    .metric strong {
+      display: block;
+      margin-top: 8px;
+      font-size: 22px;
+      line-height: 1;
+      overflow-wrap: anywhere;
+    }
+    .metric em {
+      display: block;
+      margin-top: 8px;
+      color: var(--muted);
+      font-style: normal;
+      font-size: 12px;
+    }
+    .chart {
+      display: grid;
+      gap: 12px;
+      max-width: 900px;
+    }
+    .bar-row {
+      display: grid;
+      grid-template-columns: 170px minmax(160px, 1fr) 96px;
+      gap: 10px;
+      align-items: center;
+      font-size: 13px;
+    }
+    .track {
+      height: 12px;
+      border-radius: 999px;
+      background: #e9efe4;
+      border: 1px solid var(--line);
+      overflow: hidden;
+    }
+    .bar {
+      height: 100%;
+      min-width: 2px;
+      border-radius: 999px;
+    }
+    .seed { background: var(--seed); }
+    .best { background: var(--best); }
+    .accent { background: var(--accent); }
+    .canvas-wrap {
+      background: var(--scene);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+      height: min(56vh, 560px);
+      min-height: 360px;
+    }
+    canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      color: var(--muted);
+      font-size: 13px;
+      margin-top: 10px;
+    }
+    .legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+    .kv {
+      display: grid;
+      grid-template-columns: 145px minmax(0, 1fr);
+      gap: 8px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--line);
+      font-size: 13px;
+    }
+    .kv span:first-child { color: var(--muted); }
+    .kv span:last-child { overflow-wrap: anywhere; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      overflow: hidden;
+      font-size: 12px;
+    }
+    th, td {
+      border-bottom: 1px solid var(--line);
+      padding: 7px 8px;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    th:first-child, td:first-child { text-align: left; color: var(--muted); }
+    tr:last-child td { border-bottom: 0; }
+    pre {
+      margin: 0;
+      overflow: auto;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      background: var(--surface);
+      padding: 10px;
+      font-size: 12px;
+      line-height: 1.45;
+    }
+    @media (max-width: 1120px) {
+      main { grid-template-columns: 1fr; }
+      .side { border-left: 0; border-top: 1px solid var(--line); }
+      .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 680px) {
+      header { grid-template-columns: 1fr; }
+      .status { justify-content: flex-start; }
+      .metrics { grid-template-columns: 1fr; }
+      .bar-row { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Robust Stereo Calibration Preview</h1>
+        <div class="subtitle">data/calibration/ball_robust_stereo_report_20260606_labels.json</div>
+      </div>
+      <div class="status">
+        <span class="pill">random_subset_robust_ball_stereo_extrinsics</span>
+        <span class="pill">2026-06-06T13:03:08.612850+00:00</span>
+      </div>
+    </header>
+    <main>
+      <div class="stage">
+        <section>
+          <div class="metrics"><div class="metric"><span>Matches</span><strong>212</strong><em>stereo ball correspondences</em></div><div class="metric"><span>Inliers</span><strong>140</strong><em>seed 83</em></div><div class="metric"><span>Angle RMS</span><strong>0.0739 deg</strong><em>seed 0.0891 deg</em></div><div class="metric"><span>Ray Distance RMS</span><strong>0.69 mm</strong><em>seed 10.00 mm</em></div><div class="metric"><span>Baseline</span><strong>28.66 mm</strong><em>fixed from seed calibration</em></div><div class="metric"><span>Positive Depth</span><strong>98.1%</strong><em>seed 81.1%</em></div><div class="metric"><span>Iterations</span><strong>1000</strong><em>random subsets</em></div><div class="metric"><span>Subset Size</span><strong>12</strong><em>matches per sample</em></div></div>
+        </section>
+        <section>
+          <h2>Before / After</h2>
+          <div class="chart"><div class="bar-row"><span>Seed inliers</span><div class="track"><div class="bar seed" style="width:59.29%"></div></div><span>83</span></div><div class="bar-row"><span>Best inliers</span><div class="track"><div class="bar best" style="width:100.00%"></div></div><span>140</span></div><div class="bar-row"><span>Seed angle RMS</span><div class="track"><div class="bar seed" style="width:100.00%"></div></div><span>0.0891 deg</span></div><div class="bar-row"><span>Best angle RMS</span><div class="track"><div class="bar best" style="width:82.94%"></div></div><span>0.0739 deg</span></div><div class="bar-row"><span>Seed ray distance</span><div class="track"><div class="bar seed" style="width:100.00%"></div></div><span>10.00 mm</span></div><div class="bar-row"><span>Best ray distance</span><div class="track"><div class="bar best" style="width:6.91%"></div></div><span>0.69 mm</span></div></div>
+        </section>
+        <section>
+          <h2>Match Preview</h2>
+          <div class="canvas-wrap"><canvas id="matches"></canvas></div>
+          <div class="legend">
+            <span><i class="dot seed"></i>left image points</span>
+            <span><i class="dot best"></i>right image points</span>
+            <span><i class="dot accent"></i>paired correspondence</span>
+          </div>
+        </section>
+      </div>
+      <aside class="side">
+        <section>
+          <h2>Run</h2>
+          <div class="kv"><span>Seed calibration</span><span>data/calibration/current_stereo_charuco_20260525_021047_16pairs.json</span></div><div class="kv"><span>Best source</span><span>random_subset:936:E0</span></div><div class="kv"><span>Right offset</span><span>0</span></div><div class="kv"><span>Offset search</span><span>3</span></div><div class="kv"><span>Min inliers</span><span>20</span></div><div class="kv"><span>Inlier angle</span><span>0.15 deg</span></div>
+        </section>
+        <section>
+          <h2>Scores</h2>
+          <table><thead><tr><th>Metric</th><th>Seed</th><th>Best</th></tr></thead><tbody><tr><td>Inliers</td><td>83</td><td>140</td></tr><tr><td>All angle RMS deg</td><td>1.42794019</td><td>0.463042883</td></tr><tr><td>Inlier angle RMS deg</td><td>0.0891182156</td><td>0.0739161963</td></tr><tr><td>All distance RMS m</td><td>0.017450154</td><td>0.00421801881</td></tr><tr><td>Inlier distance RMS m</td><td>0.00999848983</td><td>0.000691274638</td></tr><tr><td>All positive depth</td><td>0.811320755</td><td>0.981132075</td></tr></tbody></table>
+        </section>
+        <section>
+          <h2>Translation</h2>
+          <table><thead><tr><th>Axis</th><th>Seed</th><th>Best</th></tr></thead><tbody><tr><td>x</td><td>0.0274758401</td><td>0.00830812752</td></tr><tr><td>y</td><td>-0.00150129588</td><td>0.026980817</td></tr><tr><td>z</td><td>0.00802226132</td><td>0.00495407775</td></tr></tbody></table>
+        </section>
+        <section>
+          <h2>Optimized Rotation</h2>
+          <table><tbody><tr><td>r0</td><td>0.999903208</td><td>0.00724692175</td><td>0.0118767139</td></tr><tr><td>r1</td><td>-0.00415892936</td><td>0.970289935</td><td>-0.241909373</td></tr><tr><td>r2</td><td>-0.0132769543</td><td>0.241836564</td><td>0.970226159</td></tr></tbody></table>
+        </section>
+        <section>
+          <h2>Settings</h2>
+          <pre>{
+  &quot;iterations&quot;: 1000,
+  &quot;subset_size&quot;: 12,
+  &quot;essential_threshold&quot;: 0.002,
+  &quot;inlier_angle_deg&quot;: 0.15,
+  &quot;min_inliers&quot;: 20,
+  &quot;refine_rounds&quot;: 2,
+  &quot;seed&quot;: 20260606,
+  &quot;right_frame_offset&quot;: 0,
+  &quot;auto_frame_offset_search_radius&quot;: 3,
+  &quot;max_pairs&quot;: 1000
+}</pre>
+        </section>
+      </aside>
+    </main>
+  </div>
+  <script>
+    const report = {"created_at": "2026-06-06T13:03:08.612850+00:00", "method": "random_subset_robust_ball_stereo_extrinsics", "notes": "Intrinsics and baseline scale are fixed from the seed calibration. The optimization estimates only relative rotation and translation direction from ball correspondences.", "seed_calibration": "data/calibration/current_stereo_charuco_20260525_021047_16pairs.json", "match_count": 212, "baseline_m": 0.028662385744378502, "settings": {"iterations": 1000, "subset_size": 12, "essential_threshold": 0.002, "inlier_angle_deg": 0.15, "min_inliers": 20, "refine_rounds": 2, "seed": 20260606, "right_frame_offset": 0, "auto_frame_offset_search_radius": 3, "max_pairs": 1000}, "seed_score": {"source": "seed_calibration", "inliers": 83, "all_angle_rms_deg": 1.427940187730371, "inlier_angle_rms_deg": 0.08911821563262784, "all_ray_distance_rms_m": 0.017450154025920154, "inlier_ray_distance_rms_m": 0.009998489829561221, "all_positive_depth_ratio": 0.8113207547169812, "inlier_positive_depth_ratio": 1.0}, "best_score": {"source": "random_subset:936:E0", "inliers": 140, "all_angle_rms_deg": 0.4630428826274973, "inlier_angle_rms_deg": 0.07391619633250449, "all_ray_distance_rms_m": 0.004218018810229351, "inlier_ray_distance_rms_m": 0.0006912746375814099, "all_positive_depth_ratio": 0.9811320754716981, "inlier_positive_depth_ratio": 1.0}, "optimized_extrinsics": {"rotation": [[0.9999032082111832, 0.007246921754573088, 0.011876713942252547], [-0.004158929362240327, 0.9702899352114988, -0.24190937338975854], [-0.013276954302207128, 0.24183656413443533, 0.9702261585486697]], "translation": [[0.008308127517917865], [0.02698081702457235], [0.004954077753943214]]}, "seed_extrinsics": {"rotation": [[0.9996099664471433, -0.015549204773067057, 0.023197784602551532], [0.019676112372884472, 0.9816064272684333, -0.18989911149658312], [-0.019818314293369426, 0.19028148668808353, 0.9815295157265226]], "translation": [[0.027475840126058637], [-0.0015012958785429215], [0.008022261315357904]]}, "matches_preview": [{"frame_id": 0, "source": "session_20260527_172312:+0", "left_xy": [2231.973, 1387.238], "right_xy": [2052.346, 898.279]}, {"frame_id": 2, "source": "session_20260527_172312:+0", "left_xy": [2229.569, 1387.135], "right_xy": [2052.088, 897.707]}, {"frame_id": 3, "source": "session_20260527_172312:+0", "left_xy": [2226.966, 1386.981], "right_xy": [2050.998, 897.344]}, {"frame_id": 4, "source": "session_20260527_172312:+0", "left_xy": [2224.666, 1388.72], "right_xy": [2050.476, 897.344]}, {"frame_id": 11, "source": "session_20260527_172312:+0", "left_xy": [2156.717, 1380.75], "right_xy": [2021.748, 890.955]}, {"frame_id": 12, "source": "session_20260527_172312:+0", "left_xy": [2147.827, 1356.482], "right_xy": [2020.554, 881.446]}, {"frame_id": 34, "source": "session_20260527_172312:+0", "left_xy": [2196.872, 971.158], "right_xy": [2040.25, 727.147]}, {"frame_id": 0, "source": "session_20260527_172753:+0", "left_xy": [2114.746, 1540.521], "right_xy": [2006.162, 956.763]}, {"frame_id": 1, "source": "session_20260527_172753:+0", "left_xy": [2106.344, 1538.38], "right_xy": [2003.581, 955.694]}, {"frame_id": 2, "source": "session_20260527_172753:+0", "left_xy": [2076.084, 1521.845], "right_xy": [1992.799, 950.054]}, {"frame_id": 3, "source": "session_20260527_172753:+0", "left_xy": [2039.071, 1484.661], "right_xy": [1977.819, 934.003]}, {"frame_id": 4, "source": "session_20260527_172753:+0", "left_xy": [2027.19, 1459.19], "right_xy": [1972.332, 924.065]}, {"frame_id": 5, "source": "session_20260527_172753:+0", "left_xy": [2021.399, 1432.153], "right_xy": [1970.615, 903.938]}, {"frame_id": 6, "source": "session_20260527_172753:+0", "left_xy": [2038.886, 1383.093], "right_xy": [1976.475, 894.143]}, {"frame_id": 7, "source": "session_20260527_172753:+0", "left_xy": [2060.498, 1367.82], "right_xy": [1985.038, 888.609]}, {"frame_id": 8, "source": "session_20260527_172753:+0", "left_xy": [2088.964, 1360.202], "right_xy": [1995.16, 885.408]}, {"frame_id": 9, "source": "session_20260527_172753:+0", "left_xy": [2117.564, 1363.761], "right_xy": [2016.323, 889.546]}, {"frame_id": 19, "source": "session_20260527_172753:+0", "left_xy": [2127.564, 1416.258], "right_xy": [2013.139, 909.747]}, {"frame_id": 20, "source": "session_20260527_172753:+0", "left_xy": [2096.54, 1370.822], "right_xy": [2012.682, 909.328]}, {"frame_id": 21, "source": "session_20260527_172753:+0", "left_xy": [2093.161, 1345.725], "right_xy": [2003.286, 879.226]}]};
+    const imageSize = [3840, 2160];
+    const canvas = document.getElementById('matches');
+    const ctx = canvas.getContext('2d');
+
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      canvas.width = Math.max(1, Math.round(rect.width * dpr));
+      canvas.height = Math.max(1, Math.round(rect.height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      draw(rect.width, rect.height);
+    }
+
+    function draw(width, height) {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#dbe7d1';
+      ctx.fillRect(0, 0, width, height);
+      const pad = 24;
+      const gap = 18;
+      const panelW = (width - pad * 2 - gap) / 2;
+      const panelH = height - pad * 2;
+      drawImagePanel(pad, pad, panelW, panelH, 'left');
+      drawImagePanel(pad + panelW + gap, pad, panelW, panelH, 'right');
+      drawPoints(pad, pad, panelW, panelH, pad + panelW + gap, pad, panelW, panelH);
+    }
+
+    function drawImagePanel(x, y, w, h, label) {
+      ctx.fillStyle = '#fbfcf8';
+      ctx.strokeStyle = '#cbd6c4';
+      ctx.lineWidth = 1;
+      ctx.fillRect(x, y, w, h);
+      ctx.strokeRect(x, y, w, h);
+      ctx.fillStyle = '#66745f';
+      ctx.font = '13px system-ui, sans-serif';
+      ctx.fillText(label, x + 10, y + 20);
+      const cols = 4;
+      ctx.strokeStyle = '#edf2e9';
+      for (let i = 1; i < cols; i += 1) {
+        const px = x + (w * i) / cols;
+        const py = y + (h * i) / cols;
+        ctx.beginPath(); ctx.moveTo(px, y); ctx.lineTo(px, y + h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(x, py); ctx.lineTo(x + w, py); ctx.stroke();
+      }
+    }
+
+    function mapPoint(point, x, y, w, h) {
+      const scale = Math.min(w / imageSize[0], h / imageSize[1]);
+      const ox = x + (w - imageSize[0] * scale) / 2;
+      const oy = y + (h - imageSize[1] * scale) / 2;
+      return [ox + point[0] * scale, oy + point[1] * scale];
+    }
+
+    function drawPoints(lx, ly, lw, lh, rx, ry, rw, rh) {
+      const matches = report.matches_preview || [];
+      ctx.lineWidth = 1.4;
+      matches.forEach((match, index) => {
+        const l = mapPoint(match.left_xy, lx, ly, lw, lh);
+        const r = mapPoint(match.right_xy, rx, ry, rw, rh);
+        ctx.strokeStyle = 'rgba(14, 116, 144, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(l[0], l[1]);
+        ctx.lineTo(r[0], r[1]);
+        ctx.stroke();
+        drawDot(l[0], l[1], '#b45309', index + 1);
+        drawDot(r[0], r[1], '#047857', index + 1);
+      });
+    }
+
+    function drawDot(x, y, color, label) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#132018';
+      ctx.font = '10px system-ui, sans-serif';
+      ctx.fillText(String(label), x + 6, y - 6);
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+  </script>
+</body>
+</html>
