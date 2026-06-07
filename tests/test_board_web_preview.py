@@ -16,6 +16,7 @@ from board.backend.pipeline import (
     ProcessManager,
     build_media_graph_commands,
     build_record_pipeline,
+    build_stereo_record_pipeline,
     build_preview_pipeline,
     _iter_mjpeg_parts,
 )
@@ -70,8 +71,11 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     cmd = build_record_pipeline(cam, cfg, tmp_path / "out.mp4")
 
     assert "device=/dev/main" in cmd
+    assert "do-timestamp=true" in cmd
     assert "-e" in cmd
     assert "video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1" in cmd
+    assert "queue" in cmd
+    assert "max-size-buffers=4" in cmd
     assert "videoconvert" in cmd
     assert "bps=80000000" in cmd
     assert "bps-min=75000000" in cmd
@@ -86,6 +90,83 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     assert "h264parse" in cmd
     assert "mp4mux" in cmd
     assert "location=" + str(tmp_path / "out.mp4") in cmd
+
+
+def test_build_stereo_record_pipeline_uses_one_soft_synced_gst_pipeline(tmp_path: Path) -> None:
+    cameras = (
+        CameraConfig(name="cam1", mainpath_device="/dev/main1", selfpath_device="/dev/self1"),
+        CameraConfig(name="cam2", mainpath_device="/dev/main2", selfpath_device="/dev/self2"),
+    )
+    cfg = PipelineConfig()
+    output_paths = {
+        "cam1": tmp_path / "cam1.mp4",
+        "cam2": tmp_path / "cam2.mp4",
+    }
+
+    cmd = build_stereo_record_pipeline(cameras, cfg, output_paths)
+
+    assert cmd[:2] == ["gst-launch-1.0", "-e"]
+    assert "device=/dev/main1" in cmd
+    assert "device=/dev/main2" in cmd
+    assert cmd.count("do-timestamp=true") == 2
+    assert cmd.count("video/x-raw,format=NV21,width=2560,height=1440,framerate=30/1") == 2
+    assert cmd.count("mpph264enc") == 2
+    assert cmd.count("mp4mux") == 2
+    assert "location=" + str(tmp_path / "cam1.mp4") in cmd
+    assert "location=" + str(tmp_path / "cam2.mp4") in cmd
+
+
+def test_start_record_uses_single_process_for_dual_camera_soft_sync(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cameras = (
+        CameraConfig(name="cam1", mainpath_device="/dev/main1", selfpath_device="/dev/self1"),
+        CameraConfig(name="cam2", mainpath_device="/dev/main2", selfpath_device="/dev/self2"),
+    )
+    cfg = BoardConfig(
+        cameras=cameras,
+        recording_dir=tmp_path / "recordings",
+        snapshot_dir=tmp_path / "snapshots",
+        pipeline=PipelineConfig(),
+    )
+    manager = ProcessManager(cfg)
+    captured: list[list[str]] = []
+
+    class FakeProcess:
+        pid = 12345
+
+        def __init__(self, cmd: list[str], **kwargs: object) -> None:
+            captured.append(cmd)
+
+        def poll(self) -> int | None:
+            return None
+
+        def wait(self, timeout: float | None = None) -> int:
+            return 0
+
+    monkeypatch.setattr("board.backend.pipeline.configure_media_graph", lambda cameras, pipeline: None)
+    monkeypatch.setattr("board.backend.pipeline.subprocess.Popen", FakeProcess)
+    monkeypatch.setattr("board.backend.pipeline.os.getpgid", lambda pid: pid)
+    monkeypatch.setattr("board.backend.pipeline.os.killpg", lambda pgid, sig: None)
+
+    session = manager.start_record(session_time="20260607_120000")
+
+    assert session == "20260607_120000"
+    assert len(captured) == 1
+    assert "device=/dev/main1" in captured[0]
+    assert "device=/dev/main2" in captured[0]
+    assert cmd_has_location(captured[0], tmp_path / "recordings" / "session_20260607_120000_cam1.mp4")
+    assert cmd_has_location(captured[0], tmp_path / "recordings" / "session_20260607_120000_cam2.mp4")
+    assert manager.camera_status(cameras[0]).running
+    assert manager.camera_status(cameras[1]).running
+
+    manager.stop_record()
+    assert manager.mode == Mode.IDLE
+
+
+def cmd_has_location(cmd: list[str], path: Path) -> bool:
+    return "location=" + str(path) in cmd
 
 
 def test_build_preview_pipeline_uses_low_bandwidth_mainpath_stream() -> None:

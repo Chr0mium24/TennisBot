@@ -34,11 +34,40 @@ def build_record_pipeline(
     return [
         "gst-launch-1.0",
         "-e",
+        *_record_branch(cam, cfg, output_path, src_caps),
+    ]
+
+
+def build_stereo_record_pipeline(
+    cameras: tuple[CameraConfig, ...],
+    cfg: PipelineConfig,
+    output_paths: dict[str, Path],
+) -> list[str]:
+    src_caps = _source_caps(cfg)
+    cmd = ["gst-launch-1.0", "-e"]
+    for cam in cameras:
+        cmd.extend(_record_branch(cam, cfg, output_paths[cam.name], src_caps))
+    return cmd
+
+
+def _record_branch(
+    cam: CameraConfig,
+    cfg: PipelineConfig,
+    output_path: Path,
+    src_caps: str,
+) -> list[str]:
+    return [
         "v4l2src",
         f"device={cam.mainpath_device}",
         "io-mode=mmap",
+        "do-timestamp=true",
         "!",
         src_caps,
+        "!",
+        "queue",
+        "max-size-buffers=4",
+        "max-size-bytes=0",
+        "max-size-time=0",
         "!",
         "videoconvert",
         "!",
@@ -245,7 +274,7 @@ class ProcessManager:
     def camera_status(self, cam: CameraConfig) -> CameraStatus:
         with self._lock:
             for name, proc in self._processes.items():
-                if self._process_camera_name(name) == cam.name and proc.poll() is None:
+                if cam.name in self._process_camera_names(name) and proc.poll() is None:
                     return CameraStatus(name=cam.name, pid=proc.pid, running=True)
         return CameraStatus(name=cam.name, pid=None, running=False)
 
@@ -382,17 +411,33 @@ class ProcessManager:
                 session = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
             self._config.recording_dir.mkdir(parents=True, exist_ok=True)
             self._configure_media_graph()
-            for cam in self._config.cameras:
-                output_path = self._config.recording_dir / f"session_{session}_{cam.name}.mp4"
-                cmd = build_record_pipeline(cam, self._config.pipeline, output_path)
-                logger.info("Starting record %s: %s", cam.name, " ".join(cmd))
+            if len(self._config.cameras) > 1:
+                output_paths = {
+                    cam.name: self._config.recording_dir / f"session_{session}_{cam.name}.mp4"
+                    for cam in self._config.cameras
+                }
+                cmd = build_stereo_record_pipeline(self._config.cameras, self._config.pipeline, output_paths)
+                camera_key = "+".join(cam.name for cam in self._config.cameras)
+                logger.info("Starting soft-synced stereo record %s: %s", camera_key, " ".join(cmd))
                 proc = subprocess.Popen(
                     cmd,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
                     preexec_fn=os.setsid,
                 )
-                self._processes[f"record:{cam.name}"] = proc
+                self._processes[f"record:{camera_key}"] = proc
+            else:
+                for cam in self._config.cameras:
+                    output_path = self._config.recording_dir / f"session_{session}_{cam.name}.mp4"
+                    cmd = build_record_pipeline(cam, self._config.pipeline, output_path)
+                    logger.info("Starting record %s: %s", cam.name, " ".join(cmd))
+                    proc = subprocess.Popen(
+                        cmd,
+                        stdout=subprocess.DEVNULL,
+                        stderr=subprocess.DEVNULL,
+                        preexec_fn=os.setsid,
+                    )
+                    self._processes[f"record:{cam.name}"] = proc
             self._mode = Mode.RECORD
             self._recording_session = session
             self._recording_start = time.time()
@@ -532,20 +577,20 @@ class ProcessManager:
         return name.startswith("calibration:")
 
     @staticmethod
-    def _process_camera_name(name: str) -> str:
+    def _process_camera_names(name: str) -> set[str]:
         if name.startswith("preview:"):
             parts = name.split(":", 2)
             if len(parts) >= 2:
-                return parts[1]
+                return {parts[1]}
         if name.startswith("record:"):
             parts = name.split(":", 1)
             if len(parts) == 2:
-                return parts[1]
+                return {part for part in parts[1].split("+") if part}
         if name.startswith("calibration:"):
             parts = name.split(":", 2)
             if len(parts) >= 2:
-                return parts[1]
-        return name
+                return {parts[1]}
+        return {name}
 
 
 def _iter_mjpeg_parts(stream: BinaryIO) -> Iterator[bytes]:
