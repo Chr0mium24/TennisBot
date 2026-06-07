@@ -55,6 +55,21 @@ def test_board_static_pages_are_built_from_frontend_public() -> None:
         assert built.read_text(encoding="utf-8") == source.read_text(encoding="utf-8")
 
 
+def test_record_and_calibration_pages_use_external_typescript_bundles() -> None:
+    pages = {
+        "record.html": "/static/record.js",
+        "calibration.html": "/static/calibration.js",
+    }
+
+    for filename, bundle in pages.items():
+        html = Path("board/frontend/public", filename).read_text(encoding="utf-8")
+        assert f'<script type="module" src="{bundle}"></script>' in html
+        assert "<script>" not in html
+        assert "onclick=" not in html
+        assert "onchange=" not in html
+        assert Path("board/static", bundle.removeprefix("/static/")).is_file()
+
+
 def test_board_service_controller_rejects_unknown_service() -> None:
     controller = BoardServiceController()
 

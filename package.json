@@ -17,6 +17,7 @@
     "build:web": "cd web/app && bun run build",
     "typecheck:sim-tennisweb": "cd web/tennisweb && bun run typecheck",
     "build:sim-tennisweb": "cd web/tennisweb && bun run build",
+    "typecheck:board-frontend": "cd board/frontend && bun run typecheck",
     "typecheck:board-tennisweb": "cd board/frontend/tennisweb && bun run typecheck",
     "build:board-frontend": "cd board/frontend && bun run build"
   }

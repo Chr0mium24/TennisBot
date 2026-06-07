@@ -293,7 +293,7 @@ packages/tennis-contracts/src/coordinates.ts
 - 板端 `/` 已经是管理中心，展示关键健康信息、服务摘要和页面跳转。
 - 已增加 `/services` 服务管理页、白名单 systemd API 和 `tennisbot-board.service`。
 - 在不改变部署行为的前提下，继续把 `board/frontend` 内部整理为 `routes/*`。
-- 拆出 `record`、`calibration` 内联脚本。
+- `record`、`calibration` 内联脚本已经拆到 `board/frontend/src/*.ts`。
 - 调整 bun build，让源码继续输出到 `board/static`。
 - `board/backend` 已成为正式板端后端路径；`src/boardweb` 仅保留兼容层。
 
@@ -327,7 +327,7 @@ packages/tennis-contracts/src/coordinates.ts
 共享包和本机仿真迁入已经完成，后续推荐继续做：
 
 1. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 API 响应类型。
-2. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
-3. 继续把 `record`、`calibration` 页的内联脚本拆进 `board/frontend/src`，让板端页面源码更一致。
+2. 继续把 `board/frontend` 内部整理成更清晰的 route/shared 目录。
+3. 将轻量页面共用的 fetch、HTML escape 和状态渲染逻辑收敛成小工具模块。
 
 这一阶段的重点从“同步漂移”和“入口统一”转为“类型生成”和“板端页面源码整理”。

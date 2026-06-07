@@ -9,8 +9,8 @@
 | 路径 | 页面 | 服务文件 | 源码入口 | 说明 |
 | --- | --- | --- | --- | --- |
 | `/` | 板端总览 | `board/static/index.html` | `board/frontend/public/index.html` + `board/frontend/src/dashboard.ts` | 当前模式、相机状态、各功能入口 |
-| `/record` | 录制模式 | `board/static/record.html` | `board/frontend/public/record.html` | 预览、录制、快照、录制文件管理 |
-| `/calibration` | 标定模式 | `board/static/calibration.html` | `board/frontend/public/calibration.html` | Charuco 预览、稳定检测、保存双图 |
+| `/record` | 录制模式 | `board/static/record.html` + `board/static/record.js` | `board/frontend/public/record.html` + `board/frontend/src/record.ts` | 预览、录制、快照、录制文件管理 |
+| `/calibration` | 标定模式 | `board/static/calibration.html` + `board/static/calibration.js` | `board/frontend/public/calibration.html` + `board/frontend/src/calibration.ts` | Charuco 预览、稳定检测、保存双图 |
 | `/tennisweb` | 真实接球场景 | `board/static/tennisweb/index.html` | `board/frontend/tennisweb/index.html` | React/Three 场景和 rosbridge 小车位姿显示 |
 | `/services` | 服务管理 | `board/static/services.html` + `board/static/services.js` | `board/frontend/public/services.html` + `board/frontend/src/services.ts` | 白名单 systemd 状态、启停/重启和日志 |
 
@@ -31,6 +31,8 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 | `board/frontend/public/*.html` | `board/static/*.html` | 板端轻量页面的 HTML 源码 |
 | `board/frontend/public/board.css` | `board/static/board.css` | 板端轻量页面共享样式 |
 | `board/frontend/src/dashboard.ts` | `board/static/dashboard.js` | `/` 总览页脚本 |
+| `board/frontend/src/record.ts` | `board/static/record.js` | `/record` 录制页脚本 |
+| `board/frontend/src/calibration.ts` | `board/static/calibration.js` | `/calibration` 标定页脚本 |
 | `board/frontend/src/services.ts` | `board/static/services.js` | `/services` 服务管理页脚本 |
 | `board/frontend/tennisweb/index.html` | `board/static/tennisweb/index.html` | `/tennisweb` 的 Vite 开发入口 |
 

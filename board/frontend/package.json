@@ -1,13 +1,19 @@
 {
   "name": "tennisbot-boardweb-frontend",
   "private": true,
+  "packageManager": "bun@1.3.14",
   "type": "module",
   "scripts": {
     "build:pages": "mkdir -p ../static && rm -f ../static/live.html ../static/live.js && cp -R public/. ../static/",
     "build:dashboard": "bun build src/dashboard.ts --outfile ../static/dashboard.js --target browser",
+    "build:record": "bun build src/record.ts --outfile ../static/record.js --target browser",
+    "build:calibration": "bun build src/calibration.ts --outfile ../static/calibration.js --target browser",
     "build:services": "bun build src/services.ts --outfile ../static/services.js --target browser",
     "build:tennisweb": "cd tennisweb && bun install --frozen-lockfile && bun run build",
-    "build": "bun run build:pages && bun run build:dashboard && bun run build:services && bun run build:tennisweb"
+    "build": "bun run build:pages && bun run build:dashboard && bun run build:record && bun run build:calibration && bun run build:services && bun run build:tennisweb",
+    "typecheck": "tsc --noEmit"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
 }

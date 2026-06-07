@@ -37,8 +37,8 @@ board/
 | 路径 | 页面 | 技术形态 | 主要职责 |
 | --- | --- | --- | --- |
 | `/` | 板端总览 | HTML + `dashboard.ts` 构建产物 | 查看当前模式、相机状态，并进入各工作页面 |
-| `/record` | 录制模式 | HTML + 内联 JS | 双路预览、开始/停止录制、快照、录制文件管理 |
-| `/calibration` | 标定模式 | HTML + 内联 JS | Charuco 预览、稳定状态检测、保存双目标定图 |
+| `/record` | 录制模式 | HTML + `record.ts` 构建产物 | 双路预览、开始/停止录制、快照、录制文件管理 |
+| `/calibration` | 标定模式 | HTML + `calibration.ts` 构建产物 | Charuco 预览、稳定状态检测、保存双目标定图 |
 | `/tennisweb` | 真实接球场景 | React + Vite + Three.js | 共享 3D 场景和 rosbridge 小车位姿显示 |
 | `/services` | 服务管理 | HTML + `services.ts` 构建产物 | 查询白名单 systemd 服务、执行启停/重启、查看日志 |
 
@@ -110,6 +110,8 @@ bun run build
 
 - 复制 `board/frontend/public/` 到 `board/static/`
 - 构建 `dashboard.ts` 到 `board/static/dashboard.js`
+- 构建 `record.ts` 到 `board/static/record.js`
+- 构建 `calibration.ts` 到 `board/static/calibration.js`
 - 构建 `services.ts` 到 `board/static/services.js`
 - 构建 `tennisweb` 到 `board/static/tennisweb/`
 
