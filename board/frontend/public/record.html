@@ -24,7 +24,6 @@
     <a href="/">总览</a>
     <a class="active" href="/record">录制模式</a>
     <a href="/calibration">标定模式</a>
-    <a href="/live">实时跟踪</a>
     <a href="/tennisweb">真实接球</a>
     <a href="/services">服务管理</a>
   </nav>
@@ -130,9 +129,9 @@ function updateUI(mode) {
   $('statusText').textContent = mode.toUpperCase();
   $('btnRecord').textContent = mode === 'record' ? 'Stop Record' : 'Start Record';
   $('btnRecord').className = mode === 'record' ? 'btn-record is-recording' : 'btn-record';
-	  $('btnRecord').disabled = mode === 'calibration' || mode === 'tracking';
-	  $('btnPreview').disabled = mode === 'calibration' || mode === 'tracking';
-	  $('btnSnap').disabled = mode === 'record' || mode === 'calibration' || mode === 'tracking';
+	  $('btnRecord').disabled = mode === 'calibration';
+	  $('btnPreview').disabled = mode === 'calibration';
+	  $('btnSnap').disabled = mode === 'record' || mode === 'calibration';
   updatePreviewButton();
   updateBatchButtons();
   updateRowButtons();

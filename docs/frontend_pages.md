@@ -11,8 +11,7 @@
 | `/` | 板端总览 | `board/static/index.html` | `board/frontend/public/index.html` + `board/frontend/src/dashboard.ts` | 当前模式、相机状态、各功能入口 |
 | `/record` | 录制模式 | `board/static/record.html` | `board/frontend/public/record.html` | 预览、录制、快照、录制文件管理 |
 | `/calibration` | 标定模式 | `board/static/calibration.html` | `board/frontend/public/calibration.html` | Charuco 预览、稳定检测、保存双图 |
-| `/live` | 实时跟踪 | `board/static/live.html` + `board/static/live.js` | `board/frontend/public/live.html` + `board/frontend/src/live.ts` | 跟踪启停、轨迹 canvas、左右叠加帧 |
-| `/tennisweb` | 真实接球 | `board/static/tennisweb/index.html` | `board/frontend/tennisweb/index.html` | React/Three 真实接球场景，发布 ROS 目标 |
+| `/tennisweb` | 真实接球场景 | `board/static/tennisweb/index.html` | `board/frontend/tennisweb/index.html` | React/Three 场景和 rosbridge 小车位姿显示 |
 | `/services` | 服务管理 | `board/static/services.html` + `board/static/services.js` | `board/frontend/public/services.html` + `board/frontend/src/services.ts` | 白名单 systemd 状态、启停/重启和日志 |
 
 启动方式：
@@ -32,7 +31,6 @@ uv run uvicorn board.backend.app:app --host 127.0.0.1 --port 8000
 | `board/frontend/public/*.html` | `board/static/*.html` | 板端轻量页面的 HTML 源码 |
 | `board/frontend/public/board.css` | `board/static/board.css` | 板端轻量页面共享样式 |
 | `board/frontend/src/dashboard.ts` | `board/static/dashboard.js` | `/` 总览页脚本 |
-| `board/frontend/src/live.ts` | `board/static/live.js` | `/live` 实时跟踪页脚本 |
 | `board/frontend/src/services.ts` | `board/static/services.js` | `/services` 服务管理页脚本 |
 | `board/frontend/tennisweb/index.html` | `board/static/tennisweb/index.html` | `/tennisweb` 的 Vite 开发入口 |
 
@@ -90,13 +88,13 @@ bun run dev:web
 
 根目录 `TennisWeb/` 已删除；`.gitignore` 仍保留该路径，防止以后临时 checkout 被误提交。旧的仓库外 `/home/cr/Codes/TennisWeb/` 可作为历史来源参考，但当前正式源码在 `web/tennisweb/`。
 
-这个 TennisWeb 是完整的 React/Three/Vite 可视化与 ROS2/Gazebo 联动前端，保留浏览器侧自动/手动发球和仿真联动流程。板端 `/tennisweb` 是真实相机版本，去掉了浏览器侧发球模拟，改为调用板端 `/api/tracking/*` 和上传双目视频。两边通过 `packages/tennis-contracts`、`packages/tennis-ros`、`packages/tennis-scene` 共享协议、坐标、ROS topic、rosbridge 封装、球场和小车 3D 场景。
+这个 TennisWeb 是完整的 React/Three/Vite 可视化与 ROS2/Gazebo 联动前端，保留浏览器侧自动/手动发球和仿真联动流程。板端 `/tennisweb` 当前是真实场景外壳：复用 `packages/tennis-scene` 渲染球场和小车，并通过 `packages/tennis-ros` 订阅 rosbridge 小车位姿；旧的板端 `/api/tracking/*` 和上传双目视频流程已移除。
 
 ## 数量总结
 
 按“用户可见功能页面”计数：
 
-- 板端 Web：6 个页面，分别是 `/`、`/record`、`/calibration`、`/live`、`/tennisweb`、`/services`。
+- 板端 Web：5 个页面，分别是 `/`、`/record`、`/calibration`、`/tennisweb`、`/services`。
 - 本机工具：3 类页面，分别是 YOLO 标注器、Charuco 帧对复核、轨迹报告。
 - 本机工作台：1 个仓库内 Bun/Vite 应用，路径是 `web/app/`。
 - 本机仿真 TennisWeb：1 个仓库内 Bun/Vite 应用，路径是 `web/tennisweb/`。
@@ -106,12 +104,10 @@ bun run dev:web
 - `board/frontend/public/index.html`
 - `board/frontend/public/record.html`
 - `board/frontend/public/calibration.html`
-- `board/frontend/public/live.html`
 - `board/frontend/public/services.html`
 - `board/static/index.html`
 - `board/static/record.html`
 - `board/static/calibration.html`
-- `board/static/live.html`
 - `board/static/services.html`
 - `board/static/tennisweb/index.html`
 - `board/frontend/tennisweb/index.html`

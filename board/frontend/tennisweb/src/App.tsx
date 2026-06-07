@@ -1,132 +1,22 @@
-import { useEffect, useRef, useState } from 'react';
-import { Crosshair, LayoutDashboard, Radio, Settings } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Crosshair, LayoutDashboard, Settings } from 'lucide-react';
 import { TennisScene } from '@tennisbot/tennis-scene';
-import { publishTargetPose, subscribeRobotPose } from '@tennisbot/tennis-ros';
+import { subscribeRobotPose } from '@tennisbot/tennis-ros';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
-import { CameraFeed } from './components/ui/CameraFeed.jsx';
-import {
-  fetchBoardTrackingStatus,
-  frameImageUrl,
-  startBoardTracking,
-  statusToTelemetry,
-  statusToWorldState,
-  stopBoardTracking,
-  uploadTrackingVideos,
-  type BoardTrackingStatus,
-} from './utils/boardTracking.js';
-import type { RobotPose, TrackingSourceMode } from '@tennisbot/tennis-contracts';
+import type { RobotPose, TelemetryData, TennisWorldState } from '@tennisbot/tennis-contracts';
 
 function App() {
-  const [sourceMode, setSourceMode] = useState<TrackingSourceMode>('camera');
-  const [boardStatus, setBoardStatus] = useState<BoardTrackingStatus | null>(null);
-  const [boardMessage, setBoardMessage] = useState('等待启动板端跟踪');
-  const [boardBusy, setBoardBusy] = useState(false);
   const [robotPose, setRobotPose] = useState<RobotPose | null>(null);
-  const lastPublishedTargetRef = useRef('');
-
-  const telemetry = statusToTelemetry(boardStatus, sourceMode);
-  const worldState = statusToWorldState(boardStatus, sourceMode, robotPose);
-  const feeds = telemetry?.feeds ?? [];
-  const wideFeed = feeds.find((feed) => feed.id === 'wide');
-  const teleFeed = feeds.find((feed) => feed.id === 'tele');
-  const leftFrameUrl = frameImageUrl('left', boardStatus);
-  const rightFrameUrl = frameImageUrl('right', boardStatus);
-
-  useEffect(() => {
-    let cancelled = false;
-    let timer: number | undefined;
-
-    const poll = async () => {
-      try {
-        const status = await fetchBoardTrackingStatus();
-        if (cancelled) return;
-        setBoardStatus(status);
-        setBoardMessage(status.message || '板端跟踪状态已更新');
-        publishBoardTarget(status);
-      } catch (error) {
-        if (!cancelled) setBoardMessage(error instanceof Error ? error.message : String(error));
-      }
-    };
-
-    void poll();
-    timer = window.setInterval(poll, 90);
-    return () => {
-      cancelled = true;
-      if (timer) window.clearInterval(timer);
-    };
-  }, []);
+  const worldState = useMemo(() => createWorldState(robotPose), [robotPose]);
+  const telemetry = useMemo(() => createTelemetry(robotPose), [robotPose]);
+  const rosMessage = robotPose
+    ? `小车位姿 x=${robotPose.x.toFixed(2)}, y=${robotPose.y.toFixed(2)}, yaw=${robotPose.yaw.toFixed(2)}`
+    : '等待 rosbridge 小车位姿';
 
   useEffect(() => {
     const sub = subscribeRobotPose(setRobotPose);
     return () => sub.unsubscribe();
   }, []);
-
-  const publishBoardTarget = (status: BoardTrackingStatus) => {
-    if (!status.active || !status.healthy || !status.target) return;
-    const target = status.target;
-    const key = [
-      target.frame_id,
-      target.gazebo_position_m.x.toFixed(3),
-      target.gazebo_position_m.y.toFixed(3),
-      target.time_to_target_sec.toFixed(3),
-    ].join(':');
-    if (key === lastPublishedTargetRef.current) return;
-    lastPublishedTargetRef.current = key;
-    publishTargetPose(
-      { x: target.gazebo_position_m.x, y: target.gazebo_position_m.y },
-      target.time_to_target_sec,
-    );
-  };
-
-  const startCameraTracking = async () => {
-    setBoardBusy(true);
-    try {
-      await startBoardTracking('camera');
-      const status = await fetchBoardTrackingStatus();
-      setBoardStatus(status);
-      setBoardMessage(status.message);
-    } catch (error) {
-      setBoardMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBoardBusy(false);
-    }
-  };
-
-  const startUploadedTracking = async (left: File, right: File) => {
-    setBoardBusy(true);
-    try {
-      const uploaded = await uploadTrackingVideos(left, right);
-      if (!uploaded.upload_id) throw new Error('上传成功但缺少 upload_id');
-      await startBoardTracking('upload', uploaded.upload_id);
-      const status = await fetchBoardTrackingStatus();
-      setBoardStatus(status);
-      setBoardMessage(status.message);
-    } catch (error) {
-      setBoardMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBoardBusy(false);
-    }
-  };
-
-  const stopTracking = async () => {
-    setBoardBusy(true);
-    try {
-      await stopBoardTracking();
-      const status = await fetchBoardTrackingStatus();
-      setBoardStatus(status);
-      setBoardMessage(status.message);
-      lastPublishedTargetRef.current = '';
-    } catch (error) {
-      setBoardMessage(error instanceof Error ? error.message : String(error));
-    } finally {
-      setBoardBusy(false);
-    }
-  };
-
-  const changeSourceMode = (mode: TrackingSourceMode) => {
-    setSourceMode(mode);
-    lastPublishedTargetRef.current = '';
-  };
 
   return (
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
@@ -138,7 +28,7 @@ function App() {
               <Crosshair size={17} />
               真实接球场景
             </div>
-            <p className="mt-1 text-xs text-stone-600">板端视频解算小球轨迹，预测落点并发送小车目标。</p>
+            <p className="mt-1 text-xs text-stone-600">当前保留 ROS 小车位姿可视化，接球跟踪后端待接入。</p>
           </div>
 
           <nav className="absolute right-5 top-5 flex gap-2">
@@ -152,32 +42,68 @@ function App() {
             </a>
           </nav>
 
-          <div className="pointer-events-auto absolute left-5 bottom-5 flex w-[420px] max-w-[calc(100vw-2.5rem)] flex-col gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold text-stone-600">
-              <Radio size={14} />
-              摄像头预览
-            </div>
-            <div className="flex flex-col gap-2">
-              <CameraFeed feed={wideFeed} imageSrc={leftFrameUrl} />
-              <CameraFeed feed={teleFeed} imageSrc={rightFrameUrl} />
-            </div>
-          </div>
         </section>
 
-        <ControlPanel
-          telemetry={telemetry}
-          sourceMode={sourceMode}
-          boardTrackingActive={!!boardStatus?.active}
-          boardTrackingMessage={boardMessage}
-          boardTrackingBusy={boardBusy}
-          onSourceModeChange={changeSourceMode}
-          onStartCameraTracking={startCameraTracking}
-          onStartUploadedTracking={startUploadedTracking}
-          onStopBoardTracking={stopTracking}
-        />
+        <ControlPanel telemetry={telemetry} rosMessage={rosMessage} robotPose={robotPose} />
       </div>
     </main>
   );
+}
+
+function createWorldState(robotPose: RobotPose | null): TennisWorldState {
+  return {
+    source: 'real-camera',
+    ball: {
+      position: null,
+      observation: null,
+      velocity: null,
+      trail: [],
+      prediction: [],
+    },
+    target: {
+      position: null,
+      timeToTargetSec: null,
+      locked: false,
+    },
+    robot: {
+      pose: robotPose,
+    },
+    status: {
+      active: robotPose !== null,
+      healthy: robotPose !== null,
+      message: robotPose ? 'rosbridge pose received' : 'waiting for rosbridge pose',
+      phase: robotPose ? 'robot-pose' : 'idle',
+    },
+  };
+}
+
+function createTelemetry(robotPose: RobotPose | null): TelemetryData | null {
+  return {
+    elapsed: 0,
+    phase: robotPose ? 'robot-pose' : 'idle',
+    autoMode: false,
+    landed: false,
+    caughtCount: 0,
+    catchAttempt: {
+      status: 'idle',
+      arrivedAt: null,
+      ballEventAt: null,
+      leadTime: null,
+      distance: null,
+    },
+    landingTime: 0,
+    timeToLanding: 0,
+    ball: null,
+    estimate: null,
+    predicted: null,
+    observedVelocity: null,
+    car: {
+      position: robotPose ? { x: robotPose.x, y: robotPose.y, z: robotPose.z } : null,
+      yaw: robotPose?.yaw ?? 0,
+      speed: 0,
+    },
+    feeds: [],
+  };
 }
 
 export default App;

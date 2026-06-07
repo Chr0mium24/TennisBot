@@ -1,13 +1,10 @@
-import asyncio
 import importlib
 from pathlib import Path
 from io import BytesIO
 
 import pytest
-from fastapi import HTTPException
 
 from board.backend.app import app as board_app
-from board.backend.app import tracking_frame, tracking_start, tracking_status, tracking_upload
 from board.backend.config import BoardConfig, CameraConfig, PipelineConfig
 from board.backend.models import Mode
 from board.backend.pipeline import (
@@ -33,9 +30,11 @@ def test_board_web_root_is_overview_and_record_has_dedicated_route() -> None:
 
     assert "/" in route_paths
     assert "/record" in route_paths
+    assert "/live" not in route_paths
     assert "/services" in route_paths
     assert "板端总览" in root_html
     assert 'href="/record"' in root_html
+    assert 'href="/live"' not in root_html
     assert 'href="/services"' in root_html
     assert "录制模式" in record_html
     assert 'class="active" href="/record"' in record_html
@@ -47,7 +46,6 @@ def test_board_static_pages_are_built_from_frontend_public() -> None:
         "index.html",
         "record.html",
         "calibration.html",
-        "live.html",
         "services.html",
     ]
 
@@ -260,21 +258,6 @@ def test_build_media_graph_commands_configures_rk3576_camera() -> None:
         "-V",
         '"rkisp-isp-subdev":2 [fmt:YUYV8_2X8/3840x2160 crop:(0,0)/3840x2160 colorspace:smpte170m quantization:full-range]',
     ] in commands
-
-
-def test_tracking_api_reports_removed_backend_feature() -> None:
-    start = asyncio.run(tracking_start())
-    status = asyncio.run(tracking_status())
-    upload = asyncio.run(tracking_upload())
-
-    assert start.ok is False
-    assert "removed" in start.message
-    assert status.active is False
-    assert "removed" in status.message
-    assert upload.ok is False
-    with pytest.raises(HTTPException) as exc:
-        asyncio.run(tracking_frame("left"))
-    assert exc.value.status_code == 404
 
 
 def test_preview_mode_can_start_and_stop_without_camera_processes(tmp_path: Path) -> None:

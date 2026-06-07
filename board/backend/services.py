@@ -47,12 +47,6 @@ MANAGED_SERVICES: tuple[ManagedServiceDef, ...] = (
         can_restart=True,
     ),
     ManagedServiceDef(
-        id="tracking",
-        name="实时跟踪服务",
-        description="独立部署时的双目跟踪 worker",
-        unit="tennisbot-tracking.service",
-    ),
-    ManagedServiceDef(
         id="rosbridge",
         name="ROS bridge",
         description="浏览器到 ROS2 的 websocket bridge",

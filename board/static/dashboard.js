@@ -37,7 +37,7 @@ function renderCamera(id, camera) {
   $(id).textContent = camera.running ? `运行中 #${camera.pid ?? "-"}` : "空闲";
 }
 function markActiveCard(mode) {
-  const activePage = mode === "record" || mode === "preview" ? "record" : mode === "tracking" ? "live" : mode;
+  const activePage = mode === "record" || mode === "preview" ? "record" : mode;
   document.querySelectorAll("[data-page]").forEach((card) => {
     card.classList.toggle("active", card.dataset.page === activePage);
   });
@@ -85,8 +85,6 @@ function modeLabel(mode) {
       return "录制";
     case "calibration":
       return "标定";
-    case "tracking":
-      return "跟踪";
   }
 }
 function formatBytes(bytes) {

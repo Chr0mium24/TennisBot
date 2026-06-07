@@ -191,7 +191,7 @@ bash board/scripts/record_board_stereo.sh /data/stereo/session_001
 
 ## 板端 Web 控制
 
-板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，标定页在 `/calibration`，实时跟踪页在 `/live`，真实接球页在 `/tennisweb`，服务管理页在 `/services`。`/services` 只管理后端白名单里的 systemd unit，不能执行任意 shell 命令。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
+板端 Web 服务位于 `board/`，后端在 `board/backend/`，前端源码在 `board/frontend/`，静态产物在 `board/static/`。根路径 `/` 是板端总览，录制页在 `/record`，标定页在 `/calibration`，真实接球场景页在 `/tennisweb`，服务管理页在 `/services`。`/tennisweb` 当前保留共享 3D 场景和 rosbridge 小车位姿显示；板端 OpenCV tracking/upload API 已下线。`/services` 只管理后端白名单里的 systemd unit，不能执行任意 shell 命令。架构说明见 [board/docs/board_web_architecture.md](board/docs/board_web_architecture.md)，全仓库浏览器页面清单见 [docs/frontend_pages.md](docs/frontend_pages.md)，后续项目重构规划见 [docs/project_restructure_plan.md](docs/project_restructure_plan.md)。
 
 服务脚本：
 

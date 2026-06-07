@@ -32,7 +32,6 @@ board/
     config.py
     models.py
     pipeline.py
-    live_tracking.py
     services.py
     run_server.py
 
@@ -41,7 +40,6 @@ board/
       overview/
       record/
       calibration/
-      live/
       tennisweb/
     shared/
     package.json
@@ -51,10 +49,8 @@ board/
     index.html
     record.html
     calibration.html
-    live.html
     services.html
     dashboard.js
-    live.js
     services.js
     tennisweb/
 
@@ -108,7 +104,7 @@ docs/
 `board` 是板端完整项目，不只是前端加后端。它应包含：
 
 - FastAPI 后端和 API 模型。
-- GStreamer 相机预览、录制、标定和跟踪管线。
+- GStreamer 相机预览、录制和标定管线。
 - 板端页面源码和静态产物。
 - RK3576 服务安装、启动、重启脚本和 systemd unit。
 - RK3576/IMX415 media graph 配置和 UVC 配置脚本。
@@ -150,7 +146,7 @@ docs/
 
 ### 不共享内容
 
-- 板端相机启停、上传视频、跟踪状态轮询。
+- 板端相机启停、录制和标定页面流程。
 - 本机浏览器侧发球模拟。
 - 本机 Gazebo/control stack 启动方式。
 - 板端录制、标定、文件下载页面。
@@ -197,8 +193,8 @@ export interface TennisWorldState {
 
 ```text
 board/frontend/routes/tennisweb/
-  BoardTrackingAdapter
-    /api/tracking/status -> TennisWorldState
+  BoardRuntimeAdapter
+    rosbridge robot pose -> TennisWorldState
 
 web/tennisweb/
   SimulationAdapter
@@ -253,7 +249,7 @@ packages/tennis-contracts/src/coordinates.ts
 
 ## 后端类型同步
 
-板端后端的真实 API 类型来自 `board/backend/models.py`。前端目前仍手写 `BoardTrackingStatus` adapter，长期容易漂移。
+板端后端的真实 API 类型来自 `board/backend/models.py`。前端应避免手写大块 API 响应类型，长期容易漂移。
 
 建议路线：
 
@@ -262,7 +258,7 @@ packages/tennis-contracts/src/coordinates.ts
 3. 用 `openapi-typescript` 生成前端 API 类型。
 4. `board/frontend` 和共享 contract 只引用生成类型或由生成类型转换出的稳定领域类型。
 
-这样可以避免 `TrackingStatusResponse` 增删字段后，前端类型忘记更新。
+这样可以避免 Pydantic 响应模型增删字段后，前端类型忘记更新。
 
 ## 迁移步骤
 
@@ -330,7 +326,7 @@ packages/tennis-contracts/src/coordinates.ts
 
 共享包和本机仿真迁入已经完成，后续推荐继续做：
 
-1. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 `BoardTrackingStatus`。
+1. 用 `openapi-typescript` 从 `board/backend/models.py`/FastAPI OpenAPI 生成前端 API 类型，替换手写 API 响应类型。
 2. 把 `board/frontend` 的 `record`、`calibration` 内联脚本拆成 TypeScript route 源码。
 3. 继续把 `record`、`calibration` 页的内联脚本拆进 `board/frontend/src`，让板端页面源码更一致。
 

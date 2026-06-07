@@ -72,7 +72,6 @@ board/
     config.py
     models.py
     pipeline.py
-    live_tracking.py
     services.py
 
   frontend/
@@ -80,7 +79,6 @@ board/
       overview/
       record/
       calibration/
-      live/
       tennisweb/
       services/
     shared/
@@ -91,7 +89,6 @@ board/
     index.html
     record.html
     calibration.html
-    live.html
     services.html
     tennisweb/
 
@@ -130,7 +127,6 @@ http://<board-ip>/
   管理中心
   - 当前模式
   - 相机状态
-  - tracking 状态
   - rosbridge 状态
   - 录制状态
   - 磁盘空间
@@ -152,23 +148,14 @@ http://<board-ip>/
   - 保存左右图
   - 标定结果检查
 
-/live
-  实时跟踪
-  - 跟踪启停
-  - 左右叠加帧
-  - 轨迹 canvas
-  - 当前检测/三角化/预测状态
-
 /tennisweb
   真实接球 3D 页面
-  - 真实相机或上传双目视频
-  - 落点预测
-  - 发布 ROS 目标
-  - 显示小车和网球状态
+  - 共享 3D 球场和小车
+  - rosbridge 小车位姿显示
+  - 后续真实跟踪接入入口
 
 /services
   服务管理
-  - tracking 服务启停
   - camera/recorder 服务启停
   - rosbridge 状态
   - 日志查看
@@ -190,7 +177,6 @@ http://<board-ip>/
 
 ```text
 tennisbot-board.service       板端管理后台
-tennisbot-tracking.service    实时跟踪服务
 rosbridge.service             ROS bridge
 camera-recorder.service       相机录制服务
 ```
@@ -217,9 +203,9 @@ packages/
   - 仿真目标发布
 
 板端真实 TennisWeb
-  - 板端 `/api/tracking/*`
-  - 真实相机或上传双目视频
-  - 真实落点预测和小车目标发布
+  - rosbridge 小车位姿输入
+  - 共享真实场景渲染
+  - 后续真实跟踪 adapter 接入
 ```
 
 这样能保证两边视觉、坐标和通信协议同步，同时不把仿真逻辑塞进板端，也不把真实硬件依赖塞进本机工作台。

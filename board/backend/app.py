@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import AsyncGenerator
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query, Response
+from fastapi import FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.background import BackgroundTask
@@ -33,8 +33,6 @@ try:
         ServiceLogsResponse,
         ServicesStatusResponse,
         StatusResponse,
-        TrackingStatusResponse,
-        TrackingUploadResponse,
     )
     from board.backend.pipeline import PREVIEW_BOUNDARY, ProcessManager
     from board.backend.services import BoardServiceController, collect_board_health
@@ -56,8 +54,6 @@ except ModuleNotFoundError:
         ServiceLogsResponse,
         ServicesStatusResponse,
         StatusResponse,
-        TrackingStatusResponse,
-        TrackingUploadResponse,
     )
     from pipeline import PREVIEW_BOUNDARY, ProcessManager
     from services import BoardServiceController, collect_board_health
@@ -115,14 +111,6 @@ async def calibration() -> HTMLResponse:
     if calibration_path.exists():
         return HTMLResponse(content=calibration_path.read_text(encoding="utf-8"))
     return HTMLResponse(content="<h1>TennisBot Calibration</h1><p>No calibration.html found</p>")
-
-
-@app.get("/live", response_class=HTMLResponse)
-async def live_tracking() -> HTMLResponse:
-    live_path = STATIC_DIR / "live.html"
-    if live_path.exists():
-        return HTMLResponse(content=live_path.read_text(encoding="utf-8"))
-    return HTMLResponse(content="<h1>TennisBot Live Tracking</h1><p>No live.html found</p>")
 
 
 @app.get("/tennisweb", response_class=HTMLResponse)
@@ -188,34 +176,6 @@ async def service_logs(service_id: str, lines: int = Query(120, ge=1, le=500)) -
         return service_controller.logs(service_id, lines=lines)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
-
-
-@app.post("/api/tracking/start", response_model=CommandResponse)
-async def tracking_start() -> CommandResponse:
-    return CommandResponse(ok=False, message="Backend OpenCV tracking has been removed")
-
-
-@app.post("/api/tracking/stop", response_model=CommandResponse)
-async def tracking_stop() -> CommandResponse:
-    manager.stop_tracking()
-    return CommandResponse(ok=True, message="Tracking is disabled")
-
-
-@app.get("/api/tracking/status", response_model=TrackingStatusResponse)
-async def tracking_status() -> TrackingStatusResponse:
-    return TrackingStatusResponse(message="Backend OpenCV tracking has been removed")
-
-
-@app.post("/api/tracking/upload", response_model=TrackingUploadResponse)
-async def tracking_upload() -> TrackingUploadResponse:
-    return TrackingUploadResponse(ok=False, message="Backend OpenCV tracking has been removed")
-
-
-@app.get("/api/tracking/frame/{side}")
-async def tracking_frame(side: str) -> Response:
-    if side not in {"left", "right"}:
-        raise HTTPException(status_code=404, detail="Tracking frame side must be left or right")
-    raise HTTPException(status_code=404, detail="Backend OpenCV tracking has been removed")
 
 
 @app.post("/api/preview/start", response_model=CommandResponse)

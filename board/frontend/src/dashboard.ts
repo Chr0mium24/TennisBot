@@ -5,7 +5,7 @@ interface CameraStatus {
 }
 
 interface BoardStatus {
-  mode: "idle" | "preview" | "record" | "calibration" | "tracking";
+  mode: "idle" | "preview" | "record" | "calibration";
   cameras: CameraStatus[];
   recording_session: string | null;
   recording_start_time: number | null;
@@ -82,7 +82,7 @@ function renderCamera(id: string, camera: CameraStatus | undefined): void {
 }
 
 function markActiveCard(mode: BoardStatus["mode"]): void {
-  const activePage = mode === "record" || mode === "preview" ? "record" : mode === "tracking" ? "live" : mode;
+  const activePage = mode === "record" || mode === "preview" ? "record" : mode;
   document.querySelectorAll<HTMLElement>("[data-page]").forEach((card) => {
     card.classList.toggle("active", card.dataset.page === activePage);
   });
@@ -137,8 +137,6 @@ function modeLabel(mode: BoardStatus["mode"]): string {
       return "录制";
     case "calibration":
       return "标定";
-    case "tracking":
-      return "跟踪";
   }
 }
 

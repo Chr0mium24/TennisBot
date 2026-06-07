@@ -4,17 +4,13 @@ This is the board-integrated TennisWeb frontend. It is plain source inside the
 `TennisBotCV` repository, not a submodule, and it does not include the original
 `Tennis_Robot_Chassis` ROS workspace.
 
-## Modes
-
-- Real camera: starts board `/api/tracking/start` with `source=camera`, then
-  uses the existing board YOLO, stereo triangulation, Kalman state estimate, and
-  landing target prediction.
-- Uploaded video: uploads a left/right stereo pair to `/api/tracking/upload`,
-  starts tracking with `source=upload`, and publishes predicted landing targets.
+## Runtime
 
 The standalone desktop TennisWeb project keeps the browser-side serve simulator.
-This board build is real-scene only, so it can run on the RK board with just the
-camera/upload tracking controls.
+This board build is a real-scene shell for the RK board: it renders the shared
+Three.js court and subscribes to robot pose through rosbridge. The old board
+OpenCV tracking/upload API has been removed from the board backend, so this app
+does not start camera tracking or publish landing targets by itself.
 
 ## Commands
 
