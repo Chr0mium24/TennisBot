@@ -86,10 +86,10 @@ def test_build_record_pipeline_matches_board_mp4_defaults(tmp_path: Path) -> Non
     assert "device=/dev/main" in cmd
     assert "do-timestamp=true" in cmd
     assert "-e" in cmd
-    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
+    assert "video/x-raw,format=NV12,width=3840,height=2160,framerate=30/1" in cmd
     assert "queue" in cmd
     assert "max-size-buffers=4" in cmd
-    assert "videoconvert" in cmd
+    assert "videoconvert" not in cmd
     assert "bps=80000000" in cmd
     assert "bps-min=75000000" in cmd
     assert "bps-max=85000000" in cmd
@@ -137,7 +137,8 @@ def test_build_stereo_record_pipeline_uses_one_soft_synced_gst_pipeline(tmp_path
     assert "device=/dev/main1" in cmd
     assert "device=/dev/main2" in cmd
     assert cmd.count("do-timestamp=true") == 2
-    assert cmd.count("video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1") == 2
+    assert cmd.count("video/x-raw,format=NV12,width=3840,height=2160,framerate=30/1") == 2
+    assert "videoconvert" not in cmd
     assert cmd.count("mpph264enc") == 2
     assert cmd.count("mp4mux") == 2
     assert "location=" + str(tmp_path / "cam1.mp4") in cmd
@@ -219,7 +220,7 @@ def test_build_preview_pipeline_can_use_selfpath_stream() -> None:
     cmd = build_preview_pipeline(cam, cfg, use_selfpath=True)
 
     assert "device=/dev/self" in cmd
-    assert "video/x-raw,format=NV21,width=3840,height=2160,framerate=30/1" in cmd
+    assert "video/x-raw,format=NV12,width=3840,height=2160,framerate=30/1" in cmd
     assert "videocrop" not in cmd
     assert "video/x-raw,format=RGB,width=320,height=180" in cmd
 

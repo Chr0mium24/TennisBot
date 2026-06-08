@@ -37,7 +37,7 @@ class PipelineConfig:
     width: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_WIDTH", 3840))
     height: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_HEIGHT", 2160))
     fps: int = field(default_factory=lambda: _env_int("TENNISBOT_CAPTURE_FPS", 30))
-    source_format: str = field(default_factory=lambda: _env_str("TENNISBOT_CAPTURE_FORMAT", "NV21"))
+    source_format: str = field(default_factory=lambda: _env_str("TENNISBOT_CAPTURE_FORMAT", "NV12"))
     sensor_width: int = field(default_factory=lambda: _env_int("TENNISBOT_SENSOR_WIDTH", 3840))
     sensor_height: int = field(default_factory=lambda: _env_int("TENNISBOT_SENSOR_HEIGHT", 2160))
     record_bps: int = field(default_factory=lambda: _env_int("TENNISBOT_RECORD_BPS", 80_000_000))

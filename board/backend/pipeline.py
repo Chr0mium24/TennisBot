@@ -69,8 +69,6 @@ def _record_branch(
         "max-size-bytes=0",
         "max-size-time=0",
         "!",
-        "videoconvert",
-        "!",
         "mpph264enc",
         f"bps={cfg.record_bps}",
         f"bps-min={cfg.record_bps_min}",
