@@ -13,6 +13,7 @@ import numpy as np
 
 
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png"}
+CALIBRATION_CRITERIA = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-9)
 
 
 def main() -> int:
@@ -273,6 +274,7 @@ def calibrate_charuco_camera(
             imageSize=image_size,
             cameraMatrix=None,
             distCoeffs=None,
+            criteria=CALIBRATION_CRITERIA,
         )
 
     object_points = []
@@ -293,6 +295,7 @@ def calibrate_charuco_camera(
         imageSize=image_size,
         cameraMatrix=None,
         distCoeffs=None,
+        criteria=CALIBRATION_CRITERIA,
     )
 
 

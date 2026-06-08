@@ -10,6 +10,7 @@ import cv2
 import numpy as np
 
 
+MONO_CALIBRATION_CRITERIA = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 100, 1e-9)
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src"
 
@@ -185,6 +186,7 @@ def _calibrate_charuco_camera(
             imageSize=image_size,
             cameraMatrix=None,
             distCoeffs=None,
+            criteria=MONO_CALIBRATION_CRITERIA,
         )
 
     object_points = []
@@ -205,6 +207,7 @@ def _calibrate_charuco_camera(
         imageSize=image_size,
         cameraMatrix=None,
         distCoeffs=None,
+        criteria=MONO_CALIBRATION_CRITERIA,
     )
 
 
