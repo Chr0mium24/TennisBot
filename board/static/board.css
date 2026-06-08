@@ -752,6 +752,23 @@ tr:hover td {
   min-height: 88px;
 }
 
+.sample-preview-slot {
+  width: 132px;
+  aspect-ratio: 16 / 9;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, .48);
+  border: 1px dashed var(--border);
+  border-radius: 6px;
+}
+
+.sample-preview-button {
+  min-height: 30px;
+  padding: 4px 10px;
+  font-size: .76rem;
+  white-space: nowrap;
+}
+
 .sample-card img {
   width: 132px;
   aspect-ratio: 16 / 9;
@@ -783,6 +800,24 @@ tr:hover td {
 
 .sample-meta small {
   width: 100%;
+}
+
+.sample-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sample-actions a {
+  color: var(--accent);
+  font-size: .76rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.sample-actions a:hover {
+  text-decoration: underline;
 }
 
 .sample-meta button {

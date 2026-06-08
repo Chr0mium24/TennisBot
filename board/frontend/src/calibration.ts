@@ -157,18 +157,26 @@ function stageLabel(stage: string): string {
 
 function sampleCell(sample: CalibrationImageSample | null): string {
   if (!sample) return '<div class="sample-card missing"><span class="muted">未保存</span></div>';
-  const imageUrl = `${encodeURI(sample.image_url)}?t=${Date.now()}`;
+  const imageUrl = encodeURI(sample.image_url);
+  const previewLabel = `${escapeHtml(sample.camera)} ${escapeHtml(sample.filename)}`;
   return [
     '<div class="sample-card">',
-    `<img src="${imageUrl}" alt="${escapeHtml(sample.camera)} ${escapeHtml(sample.filename)}">`,
+    '<div class="sample-preview-slot">',
+    '<button class="btn-light sample-preview-button" ' +
+      `data-sample-preview-url="${escapeHtml(imageUrl)}" ` +
+      `data-sample-preview-alt="${previewLabel}">加载预览</button>`,
+    "</div>",
     '<div class="sample-meta">',
     `<strong>${escapeHtml(sample.camera)}</strong>`,
     `<span class="pill good">${stageLabel(sample.stage)}</span>`,
     `<small>${escapeHtml(sample.filename)}</small>`,
+    '<div class="sample-actions">',
+    `<a href="${escapeHtml(imageUrl)}" target="_blank" rel="noopener">打开原图</a>`,
     '<button class="btn-danger" ' +
       `data-delete-stage="${escapeHtml(sample.stage)}" ` +
       `data-delete-camera="${escapeHtml(sample.camera)}" ` +
       `data-delete-file="${escapeHtml(sample.filename)}">删除</button>`,
+    "</div>",
     "</div>",
     "</div>",
   ].join("");
@@ -277,6 +285,29 @@ async function deleteCalibrationImage(stage: string, camera: string, filename: s
   await fetchCalibrationImages();
 }
 
+function loadSamplePreview(button: HTMLElement): void {
+  const imageUrl = button.dataset.samplePreviewUrl;
+  if (!imageUrl) return;
+  const slot = button.closest(".sample-preview-slot");
+  if (!(slot instanceof HTMLElement)) return;
+
+  button.textContent = "加载中";
+  (button as HTMLButtonElement).disabled = true;
+
+  const image = new Image();
+  image.alt = button.dataset.samplePreviewAlt || "标定样本预览";
+  image.decoding = "async";
+  image.onload = () => {
+    slot.replaceChildren(image);
+  };
+  image.onerror = () => {
+    button.textContent = "重试预览";
+    (button as HTMLButtonElement).disabled = false;
+    setMessage("预览图加载失败", false);
+  };
+  image.src = `${imageUrl}?t=${Date.now()}`;
+}
+
 function isPreviewMode(value: string): value is PreviewMode {
   return value === "cam1" || value === "cam2" || value === "stereo";
 }
@@ -289,6 +320,12 @@ function wireEvents(): void {
     const previewButton = target.closest("[data-preview]") as HTMLElement | null;
     if (previewButton?.dataset.preview && isPreviewMode(previewButton.dataset.preview)) {
       previewMode(previewButton.dataset.preview);
+      return;
+    }
+
+    const samplePreviewButton = target.closest("[data-sample-preview-url]") as HTMLElement | null;
+    if (samplePreviewButton) {
+      loadSamplePreview(samplePreviewButton);
       return;
     }
 
