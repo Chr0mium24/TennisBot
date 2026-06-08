@@ -40,6 +40,7 @@ class LabelPoint:
 
 FIELDNAMES = [
     "frame_id",
+    "right_frame_id",
     "timestamp",
     "left_x",
     "left_y",
@@ -119,8 +120,8 @@ def main() -> int:
     left_labels = read_labels(Path(args.left_labels), left_prefix, left_size, args.class_id)
     right_labels = read_labels(Path(args.right_labels), right_prefix, right_size, args.class_id)
 
-    common_frames = sorted(set(left_labels) & set(right_labels))
-    rows = triangulate_label_pairs(common_frames, left_labels, right_labels, calib, fps)
+    common_frames = label_pair_left_frame_ids(left_labels, right_labels, args.right_frame_offset)
+    rows = triangulate_label_pairs(common_frames, left_labels, right_labels, calib, fps, args.right_frame_offset)
     if not rows:
         raise RuntimeError("No valid stereo label pairs found.")
 
@@ -150,6 +151,7 @@ def main() -> int:
             "right_video": args.right_video,
             "left_labels": str(Path(args.left_labels)),
             "right_labels": str(Path(args.right_labels)),
+            "right_frame_offset": args.right_frame_offset,
             "common_labeled_frames": len(common_frames),
             "valid_triangulated_frames": len(rows),
             "selected_frames": [int(row["frame_id"]) for row in selected_rows],
@@ -166,6 +168,7 @@ def main() -> int:
         "right_labels": str(Path(args.right_labels)),
         "left_prefix": left_prefix,
         "right_prefix": right_prefix,
+        "right_frame_offset": args.right_frame_offset,
         "fps": fps,
         "left_size": {"width": left_size[0], "height": left_size[1]},
         "right_size": {"width": right_size[0], "height": right_size[1]},
@@ -213,6 +216,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--class-id", type=int, default=0)
     parser.add_argument("--fps", type=float, default=0.0)
+    parser.add_argument(
+        "--right-frame-offset",
+        type=int,
+        default=0,
+        help="Pair left label frame N with right label frame N+offset.",
+    )
     parser.add_argument("--select", choices=["longest", "all", "range"], default="longest")
     parser.add_argument("--frame-start", type=int, default=0)
     parser.add_argument("--frame-end", type=int, default=0)
@@ -294,17 +303,26 @@ def read_labels(label_dir: Path, prefix: str, image_size: tuple[int, int], class
     return labels
 
 
+def label_pair_left_frame_ids(
+    left_labels: dict[int, LabelPoint],
+    right_labels: dict[int, LabelPoint],
+    right_frame_offset: int,
+) -> list[int]:
+    return sorted(frame_id for frame_id in left_labels if frame_id + right_frame_offset in right_labels)
+
+
 def triangulate_label_pairs(
     frame_ids: list[int],
     left_labels: dict[int, LabelPoint],
     right_labels: dict[int, LabelPoint],
     calib: dict[str, np.ndarray],
     fps: float,
+    right_frame_offset: int = 0,
 ) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for frame_id in frame_ids:
         left = left_labels[frame_id]
-        right = right_labels[frame_id]
+        right = right_labels[frame_id + right_frame_offset]
         left_xy = (left.x_px, left.y_px)
         right_xy = (right.x_px, right.y_px)
         point = triangulate_raw(calib, left_xy, right_xy)
@@ -316,6 +334,7 @@ def triangulate_label_pairs(
         rows.append(
             {
                 "frame_id": int(frame_id),
+                "right_frame_id": int(right.frame_id),
                 "timestamp": round(frame_id / fps, 6),
                 "left_x": round(left.x_px, 3),
                 "left_y": round(left.y_px, 3),

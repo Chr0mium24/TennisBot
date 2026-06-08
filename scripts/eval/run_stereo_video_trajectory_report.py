@@ -525,7 +525,14 @@ def rows_for_frame_offset(
         if right and not left:
             right_only += 1
         if left and right:
-            row = triangulate_detection_pair(frame_id, fps, left, right, calib)
+            row = triangulate_detection_pair(
+                frame_id,
+                fps,
+                left,
+                right,
+                calib,
+                right_frame_id=frame_id + right_frame_offset,
+            )
             if row is not None:
                 rows.append(row)
     return rows, left_only, right_only
@@ -585,6 +592,7 @@ def triangulate_detection_pair(
     left: dict[str, float],
     right: dict[str, float],
     calib: dict[str, np.ndarray],
+    right_frame_id: int | None = None,
 ) -> dict[str, object] | None:
     left_xy = (left["x"], left["y"])
     right_xy = (right["x"], right["y"])
@@ -596,6 +604,7 @@ def triangulate_detection_pair(
     confidence = min(left["confidence"], right["confidence"])
     return {
         "frame_id": int(frame_id),
+        "right_frame_id": int(frame_id if right_frame_id is None else right_frame_id),
         "timestamp": round(frame_id / fps, 6),
         "left_x": round(left["x"], 3),
         "left_y": round(left["y"], 3),
@@ -729,8 +738,10 @@ def build_report(
 
 
 def report_frame(row: dict[str, object]) -> dict[str, Any]:
+    right_frame_id = int(row.get("right_frame_id") or row["frame_id"])
     return {
         "frameId": int(row["frame_id"]),
+        "rightFrameId": right_frame_id,
         "timestamp": float(row["timestamp"]),
         "left": {
             "x": float(row["left_x"]),

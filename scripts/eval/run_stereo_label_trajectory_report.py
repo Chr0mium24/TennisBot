@@ -19,6 +19,7 @@ from stereo_eval_geometry import load_calibration  # noqa: E402
 from stereo_yolo_labels_trajectory import (  # noqa: E402
     add_velocities,
     build_fit,
+    label_pair_left_frame_ids,
     preprocess_trajectory_rows,
     read_labels,
     triangulate_label_pairs,
@@ -51,10 +52,10 @@ def main() -> int:
     left_points = read_labels(left_labels_dir, left_prefix, left_size, args.class_id)
     right_points = read_labels(right_labels_dir, right_prefix, right_size, args.class_id)
 
-    common_frames = sorted(set(left_points) & set(right_points))
-    rows = triangulate_label_pairs(common_frames, left_points, right_points, calib, fps)
+    common_frames = label_pair_left_frame_ids(left_points, right_points, args.right_frame_offset)
+    rows = triangulate_label_pairs(common_frames, left_points, right_points, calib, fps, args.right_frame_offset)
     if not rows:
-      raise RuntimeError("No valid stereo label pairs found for the selected videos.")
+        raise RuntimeError("No valid stereo label pairs found for the selected videos.")
 
     add_velocities(rows, fps)
     all_csv = output_dir / "trajectory_yolo_video_all.csv"
@@ -84,6 +85,7 @@ def main() -> int:
             "right_labels": str(right_labels_dir),
             "left_prefix": left_prefix,
             "right_prefix": right_prefix,
+            "right_frame_offset": args.right_frame_offset,
             "common_labeled_frames": len(common_frames),
             "valid_triangulated_frames": len(rows),
             "selected_frames": [int(row["frame_id"]) for row in selected_rows],
@@ -134,6 +136,12 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--output-dir", required=True)
     parser.add_argument("--class-id", type=int, default=0)
     parser.add_argument("--fps", type=float, default=0.0)
+    parser.add_argument(
+        "--right-frame-offset",
+        type=int,
+        default=0,
+        help="Pair left label frame N with right label frame N+offset.",
+    )
     parser.add_argument("--frame-start", type=int, default=0)
     parser.add_argument("--frame-end", type=int, default=0)
     parser.add_argument("--select", choices=["longest", "all", "range"], default="longest")
@@ -235,6 +243,7 @@ def build_report(
             "right_labels": relpath(Path(args.right_labels), repo_root),
             "left_prefix": args.left_prefix or left_video.stem,
             "right_prefix": args.right_prefix or right_video.stem,
+            "right_frame_offset": args.right_frame_offset,
             "calibration": relpath(calibration_path, repo_root),
             "class_id": args.class_id,
             "frame_start": args.frame_start,

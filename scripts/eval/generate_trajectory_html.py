@@ -505,6 +505,7 @@ HTML_TEMPLATE = Template(
       previewImage.src = p.image;
       const rows = [
         kv('3D point', 'x=' + p.x3d.toFixed(4) + ' m, y=' + p.y3d.toFixed(4) + ' m, z=' + p.z3d.toFixed(4) + ' m'),
+        kv('Video frames', 'left=' + p.frame_id + ', right=' + p.right_frame_id),
         kv('Left pixel', p.left_x.toFixed(1) + ', ' + p.left_y.toFixed(1)),
         kv('Right pixel', p.right_x.toFixed(1) + ', ' + p.right_y.toFixed(1)),
         kv('Epipolar error', p.epipolar_error_px.toFixed(3) + ' px'),
@@ -739,7 +740,8 @@ def main() -> int:
     points = []
     for row in obs_rows:
         frame_id = int(row["frame_id"])
-        image_path = assets_dir / f"frame_{frame_id:03d}_pair.jpg"
+        right_frame_id = int(row.get("right_frame_id") or frame_id)
+        image_path = assets_dir / f"frame_{frame_id:03d}_right_{right_frame_id:03d}_pair.jpg"
         save_pair_crop(
             left_video=Path(args.left_video),
             right_video=Path(args.right_video),
@@ -750,6 +752,7 @@ def main() -> int:
         points.append(
             {
                 "frame_id": frame_id,
+                "right_frame_id": right_frame_id,
                 "timestamp": float(row["timestamp"]),
                 "left_x": float(row["left_x"]),
                 "left_y": float(row["left_y"]),
@@ -847,15 +850,19 @@ def save_pair_crop(
     crop_size: int,
 ) -> None:
     frame_id = int(row["frame_id"])
+    right_frame_id = int(row.get("right_frame_id") or frame_id)
     left = read_video_frame(left_video, frame_id)
-    right = read_video_frame(right_video, frame_id)
-    left_crop = crop_with_marker(left, float(row["left_x"]), float(row["left_y"]), crop_size, "LEFT")
-    right_crop = crop_with_marker(right, float(row["right_x"]), float(row["right_y"]), crop_size, "RIGHT")
+    right = read_video_frame(right_video, right_frame_id)
+    left_crop = crop_with_marker(left, float(row["left_x"]), float(row["left_y"]), crop_size, f"LEFT {frame_id}")
+    right_crop = crop_with_marker(right, float(row["right_x"]), float(row["right_y"]), crop_size, f"RIGHT {right_frame_id}")
     height = max(left_crop.shape[0], right_crop.shape[0])
     left_crop = pad_to_height(left_crop, height)
     right_crop = pad_to_height(right_crop, height)
     pair = cv2.hconcat([left_crop, right_crop])
-    label = f"frame {frame_id}  t={float(row['timestamp']):.3f}s  z={float(row['z3d']):.2f}m"
+    label = (
+        f"left {frame_id} / right {right_frame_id}  "
+        f"t={float(row['timestamp']):.3f}s  z={float(row['z3d']):.2f}m"
+    )
     cv2.rectangle(pair, (0, 0), (pair.shape[1], 44), (0, 0, 0), -1)
     cv2.putText(pair, label, (16, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.85, (245, 245, 245), 2, cv2.LINE_AA)
     if not cv2.imwrite(str(output_path), pair):
@@ -888,7 +895,9 @@ def crop_with_marker(frame, x: float, y: float, size: int, label: str):
     local = (cx - x0, cy - y0)
     cv2.circle(crop, local, 38, (0, 230, 255), 7, cv2.LINE_AA)
     cv2.circle(crop, local, 8, (0, 230, 255), -1, cv2.LINE_AA)
-    cv2.rectangle(crop, (0, 0), (106, 34), (0, 0, 0), -1)
+    text_size, _ = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, 0.72, 2)
+    label_width = min(crop.shape[1], text_size[0] + 20)
+    cv2.rectangle(crop, (0, 0), (label_width, 34), (0, 0, 0), -1)
     cv2.putText(crop, label, (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.72, (245, 245, 245), 2, cv2.LINE_AA)
     return crop
 
