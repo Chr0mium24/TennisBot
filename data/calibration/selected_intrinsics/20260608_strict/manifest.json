@@ -1,0 +1,35 @@
+{
+  "promoted_at": "2026-06-08T09:11:43+08:00",
+  "purpose": "Selected mono intrinsics for the next stereo calibration pass.",
+  "image_size": [3840, 2160],
+  "detection": {
+    "detect_width": 1920,
+    "scaled_to_image_size": true
+  },
+  "files": {
+    "cam1": {
+      "path": "data/calibration/selected_intrinsics/20260608_strict/cam1_intrinsics.json",
+      "source_path": "runs/calibration_reviews/cam1_20260608_combined_minus_163202_detect1920_strict/cam1_intrinsics_detect1920_scaled4k.json",
+      "sha256": "4e9621e9bb5c1a3319a3668ef083e0def99d8302f7227bf9a9fb5e0ff8c06d1b",
+      "image_count": 67,
+      "valid_image_count": 66,
+      "detection_reprojection_error_px": 0.44186439642237335,
+      "reprojection_error_px": 0.8837287928447467,
+      "selection": "Strict ChArUco calibration from the combined cam1 set, excluding cam1_intrinsics_20260607_163202_416.jpg.",
+      "excluded_images": [
+        "cam1_intrinsics_20260607_163202_416.jpg"
+      ]
+    },
+    "cam2": {
+      "path": "data/calibration/selected_intrinsics/20260608_strict/cam2_intrinsics.json",
+      "source_path": "runs/calibration_reviews/cam2_20260608_0049_0059_detect1920_fullres/cam2_intrinsics_detect1920_scaled4k.json",
+      "sha256": "753e50e45e39e544610098cf9a2aa030936c1ed0d7f42efd0ad14dc806f38fa9",
+      "image_count": 34,
+      "valid_image_count": 34,
+      "detection_reprojection_error_px": 0.47228380115156293,
+      "reprojection_error_px": 0.9445676023031259,
+      "selection": "Strict ChArUco calibration from the cam2 20260608_0049-0059 UTC batch.",
+      "excluded_images": []
+    }
+  }
+}
