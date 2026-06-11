@@ -8,6 +8,7 @@ Date: 2026-06-11
 - Board frontend source and generated static assets: `board/frontend`, `board/static`
 - Board deployment and service helpers: `board/deploy`, `board/scripts`
 - Hardware helper scripts and references: `board/hardware`
+- Standalone recording utility: `scripts/data/record_stereo_video.py`
 - Compatibility import package: `src/boardweb`
 - Tests: `tests/test_board_web_preview.py`
 
