@@ -55,6 +55,30 @@ def test_hardware_audit_help_explains_audit_ready_update(capsys: pytest.CaptureF
     assert "Completion audit Markdown to update after the Audit Ready gate passes" in normalized_help
 
 
+def test_hardware_status_help_explains_final_command_chain(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "status", "--help"])
+
+    normalized_help = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    assert "without opening cameras" in normalized_help
+    assert "hardware finalize, audit, and complete commands" in normalized_help
+    assert "Final hardware completion bundle JSON output path used by hardware complete" in normalized_help
+    assert "Where hardware audit writes the Audit Ready completion audit" in normalized_help
+
+
+def test_hardware_finalize_help_explains_audit_ready_handoff(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "finalize", "--help"])
+
+    normalized_help = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    assert "write final validation/status/evidence files" in normalized_help
+    assert "update the completion audit to Audit Ready" in normalized_help
+    assert "prepare paths for hardware complete" in normalized_help
+    assert "Final status-bound hardware evidence Markdown output path" in normalized_help
+
+
 def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:
     probe_report_path = tmp_path / "probe.json"
     capture_dir = tmp_path / "capture"

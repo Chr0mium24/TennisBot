@@ -249,6 +249,9 @@ Results:
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware completion CLI help coverage.
 - Added regression coverage for `hardware audit --help` so the Audit Ready completion-audit handoff remains visible in the CLI itself.
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware audit CLI help coverage; full Python suite is now 74 tests.
+- Expanded `hardware status --help` and `hardware finalize --help` with default artifact paths, final command-chain descriptions, Audit Ready handoff wording, and final completion bundle output descriptions.
+- Added regression coverage for `hardware status --help` and `hardware finalize --help`, so the full `status -> finalize -> audit -> complete` hardware evidence chain remains visible in the CLI itself.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware status/finalize CLI help coverage; full Python suite is now 76 tests.
 
 ## Next Implementation Slice
 
