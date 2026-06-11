@@ -31,8 +31,12 @@ bun run build
 - checkerboard, ChArUco, and phase-screen target generation;
 - detector, solver, method, metric, and simulator registries;
 - synthetic, rendered passive, and phase decode experiment contracts;
+- first-class `calibrate run`, `compare mono`, and `compare stereo` CLI surfaces;
 - runtime package export with JSON and OpenCV YAML;
-- TypeScript/Bun artifact review UI.
+- TypeScript/Bun artifact review UI;
+- artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
+
+Current automated verification passes `uv run pytest -q` with 74 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 ## Documentation
 
