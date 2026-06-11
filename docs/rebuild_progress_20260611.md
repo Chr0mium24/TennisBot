@@ -322,6 +322,9 @@ Results:
 - Added an experiment definition contract test for every `experiments/definitions/*.yaml`; each definition must pass config validation, use an experiment id matching its filename, write to `runs/experiments/<id>`, reference registered method ids, reference registered metric ids, and keep dataset topology aligned with method topology.
 - `uv run pytest tests/unit/test_experiment_config.py tests/integration/test_experiment_definition_contract.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_simulate_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the experiment definition contract work.
 - `uv run pytest -q` passed after the experiment definition contract work; the full Python suite is now 146 tests.
+- Added a default capture config contract test for every `configs/default_*_capture.yaml`; each config must use schema version 1, write under `captures/local/`, define valid camera dimensions, and keep mono target/detector/method plugin references compatible with the registered plugins.
+- `uv run pytest tests/integration/test_capture_config_contract.py tests/integration/test_capture_passive_cli.py tests/integration/test_capture_gui_cli.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_definition_contract.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the capture config contract work.
+- `uv run pytest -q` passed after the capture config contract work; the full Python suite is now 150 tests.
 
 ## Next Implementation Slice
 
