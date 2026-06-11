@@ -144,7 +144,9 @@ Results:
 - Refinement modules now provide OpenCV mono intrinsic refinement with an intrinsic guess and robust residual-ball outlier masking.
 - The registered `synthetic.session` simulator now returns ready mono/stereo synthetic observations and ground truth instead of a placeholder blocked payload.
 - `uv run pytest tests/unit/test_app_and_refinement.py tests/unit/test_simulation_prediction_and_imaging.py -q` passed after GUI/refinement/simulator work: 8 tests.
+- Added `docs/completion_audit_20260611.md` as the current completion audit.
+- Audit result: core architecture and synthetic/dataflow/package/report pieces are implemented, but the full rebuild goal remains active because local OpenCV/Qt-style capture GUI, hardware-backed real comparisons, and first-class compare/calibrate CLI surfaces are not yet proven complete.
 
 ## Next Implementation Slice
 
-1. Run a completion audit against the architecture documents and close any remaining unsupported slices that the audit identifies.
+1. Implement first-class `calibrate` and `compare` CLI surfaces or complete/revise the local desktop GUI requirement identified by the audit.
