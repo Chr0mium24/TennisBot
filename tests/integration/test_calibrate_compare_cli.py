@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from camera_calib_lab.cli import main
+from camera_calib_lab.diagnostics.hardware_validation import hardware_completion_bundle_markdown
 from camera_calib_lab.io.json_io import write_json
 
 
@@ -525,9 +526,13 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert completion_report["completion_bundle_markdown_output"] == str(completion_report_markdown_path)
     assert any(check["name"] == "completion bundle json output written" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion bundle markdown output written" and check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion bundle json output written" and check["evidence"]["final_readback_matches"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion bundle markdown output written" and check["evidence"]["final_readback_matches"] for check in completion_report["checks"])
     assert any(check["name"] == "completion audit cites current status path" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion audit cites current evidence path" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion audit decision requires hardware complete" and check["accepted"] for check in completion_report["checks"])
+    assert json.loads(completion_report_path.read_text(encoding="utf-8")) == completion_report
+    assert completion_report_markdown == hardware_completion_bundle_markdown(completion_report)
     assert "# Hardware Completion Bundle" in completion_report_markdown
     assert "- accepted: true" in completion_report_markdown
     assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown

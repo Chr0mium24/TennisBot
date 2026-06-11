@@ -764,67 +764,72 @@ def write_hardware_completion_bundle_outputs(
     output_path: Path | None,
     markdown_output_path: Path | None,
 ) -> dict[str, Any]:
-    output_checks: list[dict[str, Any]] = []
-    json_evidence: dict[str, Any] | None = None
-    markdown_evidence: dict[str, Any] | None = None
     candidate = hardware_completion_bundle_output_result(
         result,
         output_path=output_path,
-        json_check=None,
+        json_check=completion_bundle_output_check("completion bundle json output written", output_path)
+        if output_path is not None
+        else None,
         markdown_output_path=markdown_output_path,
-        markdown_check=None,
+        markdown_check=completion_bundle_output_check("completion bundle markdown output written", markdown_output_path)
+        if markdown_output_path is not None
+        else None,
     )
+    json_evidence: dict[str, Any] | None = None
+    markdown_evidence: dict[str, Any] | None = None
     if output_path is not None:
         json_evidence = {"output": str(output_path)}
         try:
             write_json(output_path, candidate)
-            json_evidence["readback_matches"] = json.loads(output_path.read_text(encoding="utf-8")) == candidate
+            json_evidence["final_readback_matches"] = json.loads(output_path.read_text(encoding="utf-8")) == candidate
         except (OSError, json.JSONDecodeError) as exc:
-            json_evidence["readback_matches"] = False
+            json_evidence["final_readback_matches"] = False
             json_evidence["error"] = f"{output_path}: {exc}"
     if markdown_output_path is not None:
         markdown_evidence = {"output": str(markdown_output_path)}
         try:
             content = hardware_completion_bundle_markdown(candidate)
             write_text(markdown_output_path, content)
-            markdown_evidence["readback_matches"] = markdown_output_path.read_text(encoding="utf-8") == content
+            markdown_evidence["final_readback_matches"] = markdown_output_path.read_text(encoding="utf-8") == content
         except OSError as exc:
-            markdown_evidence["readback_matches"] = False
+            markdown_evidence["final_readback_matches"] = False
             markdown_evidence["error"] = f"{markdown_output_path}: {exc}"
-    if json_evidence is not None:
-        output_checks.append(
-            {
-                "name": "completion bundle json output written",
-                "accepted": json_evidence.get("readback_matches") is True,
-                "evidence": json_evidence,
-            }
-        )
-    if markdown_evidence is not None:
-        output_checks.append(
-            {
-                "name": "completion bundle markdown output written",
-                "accepted": markdown_evidence.get("readback_matches") is True,
-                "evidence": markdown_evidence,
-            }
-        )
+    if (
+        (json_evidence is None or json_evidence.get("final_readback_matches") is True)
+        and (markdown_evidence is None or markdown_evidence.get("final_readback_matches") is True)
+    ):
+        return candidate
     final = hardware_completion_bundle_output_result(
         result,
         output_path=output_path,
-        json_check=output_checks[0] if json_evidence is not None else None,
+        json_check=completion_bundle_output_check("completion bundle json output written", output_path, evidence=json_evidence)
+        if output_path is not None
+        else None,
         markdown_output_path=markdown_output_path,
-        markdown_check=output_checks[-1] if markdown_evidence is not None else None,
+        markdown_check=completion_bundle_output_check("completion bundle markdown output written", markdown_output_path, evidence=markdown_evidence)
+        if markdown_output_path is not None
+        else None,
     )
-    if output_path is not None and final != candidate:
+    if output_path is not None:
         try:
             write_json(output_path, final)
         except OSError:
             pass
-    if markdown_output_path is not None and final != candidate:
+    if markdown_output_path is not None:
         try:
             write_text(markdown_output_path, hardware_completion_bundle_markdown(final))
         except OSError:
             pass
     return final
+
+
+def completion_bundle_output_check(
+    name: str,
+    path: Path | None,
+    evidence: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    check_evidence = evidence if evidence is not None else {"output": str(path), "final_readback_matches": True}
+    return {"name": name, "accepted": check_evidence.get("final_readback_matches") is True, "evidence": check_evidence}
 
 
 def hardware_completion_bundle_output_result(
@@ -843,7 +848,7 @@ def hardware_completion_bundle_output_result(
             else {
                 "name": "completion bundle json output written",
                 "accepted": True,
-                "evidence": {"output": str(output_path), "readback_matches": True},
+                "evidence": {"output": str(output_path), "final_readback_matches": True},
             }
         )
     if markdown_output_path is not None:
@@ -854,7 +859,7 @@ def hardware_completion_bundle_output_result(
             else {
                 "name": "completion bundle markdown output written",
                 "accepted": True,
-                "evidence": {"output": str(markdown_output_path), "readback_matches": True},
+                "evidence": {"output": str(markdown_output_path), "final_readback_matches": True},
             }
         )
     updated["issue_count"] = sum(1 for item in updated["checks"] if not item.get("accepted"))
