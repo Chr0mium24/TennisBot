@@ -209,7 +209,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_audit.add_argument("--evidence", default="runs/experiments/hardware_evidence.md", help="Status-bound hardware evidence Markdown.")
     hardware_audit.add_argument("--output", default="", help="Optional hardware completion-audit JSON output path.")
     hardware_audit.add_argument("--markdown-output", default="", help="Optional hardware completion-audit Markdown output path.")
-    hardware_audit.add_argument("--completion-audit", default="", help="Completion audit Markdown to update after the audit-ready gate passes.")
+    hardware_audit.add_argument("--completion-audit", default="", help="Completion audit Markdown to update after the Audit Ready gate passes.")
     hardware_audit.add_argument("--completion-audit-output", default="", help="Where to write the updated completion audit; defaults to the input path when omitted.")
     hardware_audit.set_defaults(handler=hardware_audit_run)
     hardware_complete = hardware_subparsers.add_parser(

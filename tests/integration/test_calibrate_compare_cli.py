@@ -34,11 +34,25 @@ def test_hardware_complete_help_explains_artifact_only_final_bundle(capsys: pyte
         main(["hardware", "complete", "--help"])
 
     help_text = capsys.readouterr().out
+    normalized_help = " ".join(help_text.split())
     assert exc.value.code == 0
-    assert "artifact-only final hardware completion bundle" in help_text
-    assert "does not reopen cameras or regenerate captures" in help_text
-    assert "Final hardware completion bundle JSON output path" in help_text
-    assert "Final hardware completion bundle Markdown output path" in help_text
+    assert "artifact-only final hardware completion bundle" in normalized_help
+    assert "does not reopen cameras or regenerate captures" in normalized_help
+    assert "Final hardware completion bundle JSON output path" in normalized_help
+    assert "Final hardware completion bundle Markdown output path" in normalized_help
+
+
+def test_hardware_audit_help_explains_audit_ready_update(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "audit", "--help"])
+
+    help_text = capsys.readouterr().out
+    normalized_help = " ".join(help_text.split())
+    assert exc.value.code == 0
+    assert "update the completion audit to Audit Ready" in normalized_help
+    assert "Final hardware status JSON written by hardware finalize" in normalized_help
+    assert "Status-bound hardware evidence Markdown" in normalized_help
+    assert "Completion audit Markdown to update after the Audit Ready gate passes" in normalized_help
 
 
 def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:

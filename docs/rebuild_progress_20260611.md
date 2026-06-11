@@ -247,6 +247,8 @@ Results:
 - Clarified final hardware gate wording: `hardware complete` is artifact-only rather than read-only, because it verifies saved evidence without reopening cameras but still writes final bundle JSON/Markdown.
 - Expanded `hardware audit --help` and `hardware complete --help` with artifact paths, audit-ready wording, and final bundle output descriptions so real hardware execution can follow the CLI without opening the protocol document first.
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware completion CLI help coverage.
+- Added regression coverage for `hardware audit --help` so the Audit Ready completion-audit handoff remains visible in the CLI itself.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware audit CLI help coverage; full Python suite is now 74 tests.
 
 ## Next Implementation Slice
 
