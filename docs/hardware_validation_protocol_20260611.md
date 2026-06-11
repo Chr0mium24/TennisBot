@@ -103,7 +103,9 @@ uv run camera-calib-lab capture phase-gui \
   --device 0
 ```
 
-The phase GUI writes the `phase.screen` target assets, which default to a multi-frequency XY fringe sequence (`fringe_xy_multifrequency`), displays each generated phase frame fullscreen, waits briefly for the display to refresh, and captures synchronized camera frame sequences.
+The phase GUI writes the `phase.screen` target assets, which default to a multi-frequency XY fringe sequence (`fringe_xy_multifrequency`).
+For each requested view, it first shows a live camera preview so the camera/screen pose can be adjusted; pressing Space then switches to the generated XY phase frames, displays each phase frame fullscreen, waits briefly for the display to refresh, and captures the full synchronized camera frame sequence automatically.
+Here `--views` means the number of camera/screen poses to capture, not the number of phase images; each view contains the complete generated phase sequence.
 
 Then compare strict and relaxed phase gates against the captured phase session:
 

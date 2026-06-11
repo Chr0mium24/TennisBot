@@ -7,7 +7,14 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from camera_calib_lab.app.display_windows import destroy_window, make_fullscreen, show_frame, wait_key
+from camera_calib_lab.app.display_windows import (
+    destroy_window,
+    make_fullscreen,
+    preview_display_size,
+    resized_preview_frame,
+    show_frame,
+    wait_key,
+)
 from camera_calib_lab.app.keyboard import is_capture_key, is_quit_key
 from camera_calib_lab.app.overlay import draw_status_overlay
 from camera_calib_lab.capture.devices import FrameSource, OpenCVCameraSource
@@ -69,7 +76,7 @@ class PhaseCaptureApp:
         status = "ready"
         try:
             for view_index in range(self.view_count):
-                if not self.wait_for_capture(view_index, phase_manifest):
+                if not self.wait_for_capture(view_index, source):
                     status = "partial"
                     break
                 frame_set, record = self.capture_phase_view(source, phase_manifest, view_index)
@@ -80,16 +87,15 @@ class PhaseCaptureApp:
             self.window_closer(self.display_window_name)
         return self.write_session(phase_manifest, frames, records, status)
 
-    def wait_for_capture(self, view_index: int, phase_manifest: dict[str, Any]) -> bool:
-        first_frame = self.read_phase_frame(phase_manifest["frames"][0])
-        preview = draw_status_overlay(
-            first_frame,
-            [
-                f"phase target={self.target.target_id}",
-                f"view={view_index + 1:03d}/{self.view_count}  space=capture sequence  q/esc=finish",
-            ],
-        )
+    def wait_for_capture(self, view_index: int, source: FrameSource) -> bool:
         while True:
+            preview = phase_camera_preview_frame(
+                source.read(),
+                [
+                    f"phase target={self.target.target_id}",
+                    f"view={view_index + 1:03d}/{self.view_count}  space=auto-capture xy sequence  q/esc=finish",
+                ],
+            )
             self.frame_display(self.display_window_name, preview)
             key = self.key_reader(30)
             if is_quit_key(key):
@@ -184,3 +190,9 @@ class PhaseCaptureApp:
         if image is None:
             raise ValueError(f"unreadable phase target frame: {path}")
         return image
+
+
+def phase_camera_preview_frame(frame: np.ndarray, status_lines: list[str]) -> np.ndarray:
+    display_size = preview_display_size(frame.shape)
+    preview = resized_preview_frame(frame, display_size)
+    return draw_status_overlay(preview, status_lines)

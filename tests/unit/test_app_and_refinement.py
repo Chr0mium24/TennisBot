@@ -8,7 +8,7 @@ import numpy as np
 
 from camera_calib_lab.app.display_windows import preview_display_size, resized_preview_frame
 from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp, passive_preview_frame, scaled_points
-from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
+from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp, phase_camera_preview_frame
 from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, dry_run_target_frame
 from camera_calib_lab.contracts.camera import CameraSpec
@@ -92,8 +92,18 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
     assert manifest["status"] == "ready"
     assert manifest["frame_set_count"] == 1
     assert key_reader.call_count == manifest["phase_frame_count"] + 1
+    assert fake_frames[0].mean() == 90.0
+    assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")).mean() == 91.0
     assert (tmp_path / "phase_session" / "session.json").exists()
-    assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")) is not None
+
+
+def test_phase_camera_preview_uses_live_camera_frame_before_sequence_capture() -> None:
+    frame = np.full((2160, 3840, 3), 90, dtype=np.uint8)
+
+    preview = phase_camera_preview_frame(frame, ["space=auto-capture xy sequence"])
+
+    assert preview.shape == (720, 1280, 3)
+    assert preview[200, 200].mean() == 90.0
 
 
 def test_passive_preview_scales_large_camera_frames_to_resizable_window_size() -> None:
