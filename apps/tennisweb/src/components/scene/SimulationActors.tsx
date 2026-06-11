@@ -14,8 +14,9 @@ import {
   startReturn,
   syncTrajectory,
 } from '../../utils/robotSimulation.js';
-import { getRobotStart, observeBall, rayFromProjection } from '../../utils/tracking.js';
+import { getRobotStart, rayFromProjection } from '../../utils/tracking.js';
 import { vectorToPlain } from '../../utils/vector.js';
+import { useVisionPipeline } from '../../vision/useVisionPipeline.js';
 import { RobotCar } from '@tennisbot/tennis-scene';
 import { connect, publishTargetPose, subscribeRobotPose } from '@tennisbot/tennis-ros';
 import { gazeboToThree, threeToGazebo } from '@tennisbot/tennis-contracts';
@@ -31,6 +32,7 @@ import type {
   TrackingObservation,
   VideoReplayPrediction,
 } from '../../types';
+import type { VisionPipelineConfig } from '../../vision/types.js';
 
 extend({ Line: THREE.Line });
 
@@ -48,6 +50,7 @@ interface SimulationActorsProps {
   autoMode: boolean;
   paused: boolean;
   cameraRigOffset: CameraRigOffset;
+  visionConfig: VisionPipelineConfig;
   lockRobot: boolean;
   videoReplay: VideoReplayPrediction | null;
   selectedReplay: LocalTrajectoryReplay | null;
@@ -63,6 +66,7 @@ export function SimulationActors({
   autoMode,
   paused,
   cameraRigOffset,
+  visionConfig,
   lockRobot,
   videoReplay,
   selectedReplay,
@@ -86,6 +90,7 @@ export function SimulationActors({
   const lastTargetRef = useRef<{ x: number; y: number; t: number }>({ x: NaN, y: NaN, t: 0 });
   const lastTargetSentAt = useRef(0);
   const staticRobot = useRef(getRobotStart());
+  const visionPipeline = useVisionPipeline(visionConfig);
 
   useEffect(() => {
     connect();
@@ -150,12 +155,18 @@ export function SimulationActors({
         ? new THREE.Vector3(videoReplay.velocity.x, videoReplay.velocity.y, videoReplay.velocity.z)
         : null;
       const replayObservation = replayBall
-        ? observeBall(replayBall, { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset, {
+        ? visionPipeline.observe({
+            truthBall: replayBall,
+            robot: { position: sim.robotPosition, yaw: sim.robotYaw },
+            cameraRigOffset,
             enableNoise: false,
             timestamp: videoReplay.timestamp,
             noiseRunId: launchTick,
           })
-        : observeBall(new THREE.Vector3(0, 0, 1000), { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset, {
+        : visionPipeline.observe({
+            truthBall: new THREE.Vector3(0, 0, 1000),
+            robot: { position: sim.robotPosition, yaw: sim.robotYaw },
+            cameraRigOffset,
             enableNoise: false,
             timestamp: videoReplay.timestamp,
             noiseRunId: launchTick,
@@ -169,6 +180,7 @@ export function SimulationActors({
         robotRef,
         predictedRef,
         estimateRef,
+        trajectoryRef,
         rayWideRef,
         rayTeleRef,
         ball: replayBall,
@@ -176,6 +188,7 @@ export function SimulationActors({
         predicted: replayPredicted,
         sim,
         trackingObservation,
+        overlays: visionConfig.overlays,
       });
 
       onTelemetry(createReplayTelemetry(sim, trackingObservation, replayBall, replayVelocity, replayPredicted, videoReplay));
@@ -186,16 +199,22 @@ export function SimulationActors({
       sim.phaseStartedAt += delta;
       const phaseTime = Math.max(0, clock.elapsedTime - sim.phaseStartedAt);
       const state = getProjectileStateFrom(sim.ballStart, sim.ballVelocity, phaseTime);
-      const trackingObservation = observeBall(state.position, {
-        position: sim.robotPosition,
-        yaw: sim.robotYaw,
-      }, cameraRigOffset, { timestamp: phaseTime, noiseRunId: launchTick });
+      const trackingObservation = visionPipeline.observe({
+        truthBall: state.position,
+        robot: {
+          position: sim.robotPosition,
+          yaw: sim.robotYaw,
+        },
+        cameraRigOffset,
+        timestamp: phaseTime,
+        noiseRunId: launchTick,
+      });
       const trackingEnabled = sim.phase === 'serve';
       const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
       const predicted = trackingEnabled
         ? getPredictedLanding(sim, estimate, phaseTime)
         : sim.predictedLanding;
-      updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation });
+      updateObjects({ ballRef, robotRef, predictedRef, estimateRef, trajectoryRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation, overlays: visionConfig.overlays });
       if (!logOnceRef.current) {
         logOnceRef.current = true;
         console.log('=== PAUSED DEBUG ===', {
@@ -239,10 +258,16 @@ export function SimulationActors({
 
     const phaseTime = Math.max(0, clock.elapsedTime - sim.phaseStartedAt);
     const state = getProjectileStateFrom(sim.ballStart, sim.ballVelocity, phaseTime);
-    const trackingObservation = observeBall(state.position, {
-      position: sim.robotPosition,
-      yaw: sim.robotYaw,
-    }, cameraRigOffset, { timestamp: phaseTime, noiseRunId: launchTick });
+    const trackingObservation = visionPipeline.observe({
+      truthBall: state.position,
+      robot: {
+        position: sim.robotPosition,
+        yaw: sim.robotYaw,
+      },
+      cameraRigOffset,
+      timestamp: phaseTime,
+      noiseRunId: launchTick,
+    });
     const trackingEnabled = sim.phase === 'serve';
     const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
     const predicted = trackingEnabled
@@ -280,7 +305,7 @@ export function SimulationActors({
       sim.nextAutoAt = clock.elapsedTime + AUTO_DELAY;
     }
 
-    updateObjects({ ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation });
+    updateObjects({ ballRef, robotRef, predictedRef, estimateRef, trajectoryRef, rayWideRef, rayTeleRef, ball: state.position, estimate, predicted, sim, trackingObservation, overlays: visionConfig.overlays });
 
     if (clock.elapsedTime - sim.lastTelemetryAt > 0.016) {
       sim.lastTelemetryAt = clock.elapsedTime;
@@ -330,6 +355,7 @@ interface UpdateObjectsParams {
   robotRef: React.RefObject<THREE.Group | null>;
   predictedRef: React.RefObject<THREE.Mesh | null>;
   estimateRef: React.RefObject<THREE.Mesh | null>;
+  trajectoryRef: React.RefObject<THREE.Line | null>;
   rayWideRef: React.RefObject<THREE.Line | null>;
   rayTeleRef: React.RefObject<THREE.Line | null>;
   ball: THREE.Vector3 | null;
@@ -337,11 +363,12 @@ interface UpdateObjectsParams {
   predicted: THREE.Vector3 | null;
   sim: SimState;
   trackingObservation: TrackingObservation;
+  overlays: VisionPipelineConfig['overlays'];
 }
 
 function updateObjects({
-  ballRef, robotRef, predictedRef, estimateRef, rayWideRef, rayTeleRef,
-  ball, estimate, predicted, sim, trackingObservation,
+  ballRef, robotRef, predictedRef, estimateRef, trajectoryRef, rayWideRef, rayTeleRef,
+  ball, estimate, predicted, sim, trackingObservation, overlays,
 }: UpdateObjectsParams): void {
   if (ballRef.current) {
     ballRef.current.visible = Boolean(ball);
@@ -350,27 +377,33 @@ function updateObjects({
   robotRef.current?.position.copy(sim.robotPosition);
   robotRef.current?.rotation.set(0, sim.robotYaw, 0);
   if (predictedRef.current) {
-    predictedRef.current.visible = Boolean(predicted);
+    predictedRef.current.visible = overlays.showPrediction && Boolean(predicted);
     if (predicted) predictedRef.current.position.set(predicted.x, 0.08, predicted.z);
   }
 
-  if (estimateRef.current && estimate) {
+  if (trajectoryRef.current) {
+    trajectoryRef.current.visible = overlays.showTrajectory;
+  }
+
+  if (estimateRef.current && estimate && overlays.showCenters) {
     estimateRef.current.visible = true;
     estimateRef.current.position.copy(estimate);
   } else if (estimateRef.current) {
     estimateRef.current.visible = false;
   }
 
-  updateRay(rayWideRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'wide') ?? null);
-  updateRay(rayTeleRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'tele') ?? null);
+  updateRay(rayWideRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'wide') ?? null, overlays.showRays);
+  updateRay(rayTeleRef.current, trackingObservation?.feeds?.find((f: CameraFeedObs) => f.id === 'tele') ?? null, overlays.showRays);
 }
 
 function updateRay(
   line: THREE.Line | null,
   feed: CameraFeedObs | null | undefined,
+  showRays: boolean,
 ): void {
   if (!line) return;
-  if (!feed?.projection?.visible) {
+  line.visible = showRays;
+  if (!showRays || !feed?.projection?.visible) {
     line.geometry.dispose();
     line.geometry = new THREE.BufferGeometry();
     return;

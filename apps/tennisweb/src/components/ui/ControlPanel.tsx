@@ -1,8 +1,13 @@
 import { useMemo, useState } from 'react';
-import { Pause, Play, RotateCcw, SlidersHorizontal, Activity, Video, Camera } from 'lucide-react';
+import { Pause, Play, RotateCcw, SlidersHorizontal, Activity, Video, Camera, Eye, Server } from 'lucide-react';
 import { TelemetryReadout } from './TelemetryReadout.jsx';
 import { CameraRigReadout } from './CameraRigReadout.jsx';
 import { Field } from './Field.jsx';
+import {
+  BACKEND_YOLO_PENDING_STATUS,
+  DEFAULT_VISION_BACKEND_STATUS,
+  REPLAY_REPORT_STATUS,
+} from '../../vision/config.js';
 import type {
   CameraInputMode,
   CameraRigOffset,
@@ -13,6 +18,7 @@ import type {
   TelemetryData,
   VideoReplayPrediction,
 } from '../../types';
+import type { VisionBackendStatus, VisionPipelineConfig, VisionPipelineMode } from '../../vision/types.js';
 import type { ChangeEvent } from 'react';
 
 interface ControlPanelProps {
@@ -29,6 +35,8 @@ interface ControlPanelProps {
   onCameraInputModeChange: (value: CameraInputMode) => void;
   cameraRigOffset: CameraRigOffset;
   onCameraRigOffsetChange: (value: CameraRigOffset) => void;
+  visionConfig: VisionPipelineConfig;
+  onVisionConfigChange: (value: VisionPipelineConfig) => void;
   videoPairs: LocalStereoVideoPair[];
   selectedVideoId: string;
   onSelectedVideoIdChange: (value: string) => void;
@@ -60,6 +68,8 @@ export function ControlPanel({
   onCameraInputModeChange,
   cameraRigOffset,
   onCameraRigOffsetChange,
+  visionConfig,
+  onVisionConfigChange,
   videoPairs,
   selectedVideoId,
   onSelectedVideoIdChange,
@@ -79,6 +89,7 @@ export function ControlPanel({
   const [activeTab, setActiveTab] = useState('tracking');
   const tabs = [
     { id: 'tracking', label: '追踪', icon: Activity },
+    { id: 'vision', label: '视觉', icon: Eye },
     { id: 'launch', label: '发射', icon: SlidersHorizontal },
     { id: 'video', label: '视频', icon: Video },
   ];
@@ -89,6 +100,52 @@ export function ControlPanel({
   const clampedDuration = Number.isFinite(videoDuration) ? videoDuration : 0;
   const sliderMax = clampedDuration > 0 ? clampedDuration : 1;
   const sliderValue = Math.min(videoCurrentTime, sliderMax);
+  const visionStatus = getVisionBackendStatus(visionConfig);
+  const recentDetectionCount = telemetry?.feeds.reduce(
+    (count, feed) => count + (feed.detection ? 1 : 0),
+    0,
+  ) ?? null;
+
+  const updateVisionMode = (mode: VisionPipelineMode) => {
+    onVisionConfigChange({
+      ...visionConfig,
+      mode,
+      yolo: {
+        ...visionConfig.yolo,
+        enabled: mode === 'backend-yolo' ? visionConfig.yolo.enabled : false,
+      },
+    });
+  };
+
+  const updateYolo = (patch: Partial<VisionPipelineConfig['yolo']>) => {
+    onVisionConfigChange({
+      ...visionConfig,
+      yolo: {
+        ...visionConfig.yolo,
+        ...patch,
+      },
+    });
+  };
+
+  const updateNoise = (patch: Partial<VisionPipelineConfig['noise']>) => {
+    onVisionConfigChange({
+      ...visionConfig,
+      noise: {
+        ...visionConfig.noise,
+        ...patch,
+      },
+    });
+  };
+
+  const updateOverlays = (patch: Partial<VisionPipelineConfig['overlays']>) => {
+    onVisionConfigChange({
+      ...visionConfig,
+      overlays: {
+        ...visionConfig.overlays,
+        ...patch,
+      },
+    });
+  };
 
   return (
     <aside className="control-panel flex h-[42vh] min-w-0 flex-col overflow-hidden bg-[#fbfcf8] lg:h-screen">
@@ -103,6 +160,283 @@ export function ControlPanel({
       <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden">
         <div className="grid min-w-0 gap-5 px-4 py-5 sm:px-6">
           {activeTab === 'tracking' ? <TelemetryReadout telemetry={telemetry} /> : null}
+
+          {activeTab === 'vision' ? (
+            <>
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                  <Eye size={16} />
+                  管线模式
+                </div>
+                <div className="mt-3 grid grid-cols-3 gap-2 rounded-md bg-stone-100 p-1">
+                  {(
+                    [
+                      ['truth-noisy', '仿真噪声'],
+                      ['backend-yolo', '后端 YOLO'],
+                      ['replay-report', '回放报告'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      type="button"
+                      onClick={() => updateVisionMode(mode)}
+                      className={`inline-flex h-9 min-w-0 items-center justify-center rounded px-1.5 text-sm font-medium transition ${
+                        visionConfig.mode === mode
+                          ? 'bg-white text-stone-950 shadow-sm'
+                          : 'text-stone-600 hover:bg-white/65 hover:text-stone-900'
+                      }`}
+                    >
+                      <span className="truncate">{label}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm font-semibold text-stone-900">
+                    <Server size={16} />
+                    后端状态
+                  </div>
+                  <span
+                    className={`rounded px-2.5 py-1 text-xs font-semibold ${
+                      visionStatus.ok
+                        ? 'bg-emerald-50 text-emerald-800'
+                        : 'bg-amber-50 text-amber-800'
+                    }`}
+                  >
+                    {visionStatus.ok ? '就绪' : '未连接'}
+                  </span>
+                </div>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-stone-500">模型</dt>
+                  <dd className="text-right text-stone-900">{formatStatusText(visionStatus.modelName)}</dd>
+                  <dt className="text-stone-500">版本</dt>
+                  <dd className="text-right text-stone-900">{formatStatusText(visionStatus.modelVersion)}</dd>
+                  <dt className="text-stone-500">来源</dt>
+                  <dd className="text-right text-stone-900">{formatStatusText(visionStatus.source)}</dd>
+                  <dt className="text-stone-500">FPS</dt>
+                  <dd className="text-right text-stone-900">{formatStatusNumber(visionStatus.fps)}</dd>
+                  <dt className="text-stone-500">latency</dt>
+                  <dd className="text-right text-stone-900">{formatLatency(visionStatus.latencyMs)}</dd>
+                </dl>
+                <div className="mt-3 rounded-md bg-stone-50 px-3 py-2 text-sm text-stone-600">
+                  {visionStatus.message}
+                </div>
+              </div>
+
+              <Field label="后端地址" value={visionConfig.backendUrl}>
+                <input
+                  type="text"
+                  value={visionConfig.backendUrl}
+                  onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                    onVisionConfigChange({ ...visionConfig, backendUrl: event.target.value })
+                  }
+                  className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none transition focus:border-emerald-700"
+                />
+              </Field>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+                  <div>
+                    <div className="font-semibold text-stone-900">YOLO 推理</div>
+                    <div className="mt-1 text-stone-500">{visionConfig.mode === 'backend-yolo' ? 'backend-yolo' : '仅后端模式启用'}</div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={visionConfig.yolo.enabled}
+                    disabled={visionConfig.mode !== 'backend-yolo'}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => updateYolo({ enabled: event.target.checked })}
+                    className="h-5 w-5 accent-emerald-700 disabled:opacity-40"
+                  />
+                </label>
+                <Field label="confidence" value={visionConfig.yolo.confidenceThreshold.toFixed(2)}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={visionConfig.yolo.confidenceThreshold}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateYolo({ confidenceThreshold: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                    disabled={visionConfig.mode !== 'backend-yolo'}
+                  />
+                </Field>
+                <Field label="IoU" value={visionConfig.yolo.iouThreshold.toFixed(2)}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="1"
+                    step="0.01"
+                    value={visionConfig.yolo.iouThreshold}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateYolo({ iouThreshold: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                    disabled={visionConfig.mode !== 'backend-yolo'}
+                  />
+                </Field>
+                <Field label="max detections" value={`${visionConfig.yolo.maxDetections}`}>
+                  <input
+                    type="range"
+                    min="1"
+                    max="50"
+                    step="1"
+                    value={visionConfig.yolo.maxDetections}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateYolo({ maxDetections: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                    disabled={visionConfig.mode !== 'backend-yolo'}
+                  />
+                </Field>
+                <Field label="target class" value={visionConfig.yolo.targetClass}>
+                  <input
+                    type="text"
+                    value={visionConfig.yolo.targetClass}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => updateYolo({ targetClass: event.target.value })}
+                    className="h-10 w-full rounded-md border border-stone-300 bg-white px-3 text-sm text-stone-900 outline-none transition focus:border-emerald-700 disabled:bg-stone-100"
+                    disabled={visionConfig.mode !== 'backend-yolo'}
+                  />
+                </Field>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <label className="flex cursor-pointer items-center justify-between gap-3 text-sm">
+                  <div className="font-semibold text-stone-900">模拟误差</div>
+                  <input
+                    type="checkbox"
+                    checked={visionConfig.noise.enabled}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) => updateNoise({ enabled: event.target.checked })}
+                    className="h-5 w-5 accent-emerald-700"
+                  />
+                </label>
+                <Field label="detector center RMS" value={`${visionConfig.noise.detectorCenterRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={visionConfig.noise.detectorCenterRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ detectorCenterRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="mono bias" value={`${visionConfig.noise.monoCalibrationBiasRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="20"
+                    step="0.1"
+                    value={visionConfig.noise.monoCalibrationBiasRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ monoCalibrationBiasRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="mono residual" value={`${visionConfig.noise.monoCalibrationResidualRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={visionConfig.noise.monoCalibrationResidualRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ monoCalibrationResidualRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="stereo bias" value={`${visionConfig.noise.stereoCalibrationBiasRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="30"
+                    step="0.1"
+                    value={visionConfig.noise.stereoCalibrationBiasRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ stereoCalibrationBiasRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="stereo residual" value={`${visionConfig.noise.stereoCalibrationResidualRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={visionConfig.noise.stereoCalibrationResidualRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ stereoCalibrationResidualRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+                <Field label="render jitter" value={`${visionConfig.noise.renderJitterRmsPx.toFixed(2)} px`}>
+                  <input
+                    type="range"
+                    min="0"
+                    max="10"
+                    step="0.1"
+                    value={visionConfig.noise.renderJitterRmsPx}
+                    onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                      updateNoise({ renderJitterRmsPx: Number(event.target.value) })
+                    }
+                    className="accent-emerald-700"
+                  />
+                </Field>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="text-sm font-semibold text-stone-900">Overlay</div>
+                <div className="mt-3 grid gap-3 text-sm">
+                  {(
+                    [
+                      ['showBoxes', '检测框'],
+                      ['showCenters', '中心点'],
+                      ['showRays', '射线'],
+                      ['showTrajectory', '轨迹'],
+                      ['showPrediction', '落点'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label key={key} className="flex cursor-pointer items-center justify-between gap-3">
+                      <span className="text-stone-700">{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={visionConfig.overlays[key]}
+                        onChange={(event: ChangeEvent<HTMLInputElement>) =>
+                          updateOverlays({ [key]: event.target.checked })
+                        }
+                        className="h-5 w-5 accent-emerald-700"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="rounded-md border border-stone-200 bg-white p-4">
+                <div className="text-sm font-semibold text-stone-900">当前指标</div>
+                <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+                  <dt className="text-stone-500">检测框</dt>
+                  <dd className="text-right text-stone-900">{recentDetectionCount ?? '--'}</dd>
+                  <dt className="text-stone-500">三角化</dt>
+                  <dd className="text-right text-stone-900">{telemetry?.estimate ? '成功' : '--'}</dd>
+                  <dt className="text-stone-500">重投影</dt>
+                  <dd className="text-right text-stone-900">{formatMetricPixels(telemetry?.vision?.reprojectionErrorPx)}</dd>
+                  <dt className="text-stone-500">epipolar</dt>
+                  <dd className="text-right text-stone-900">{formatMetricPixels(telemetry?.vision?.epipolarErrorPx)}</dd>
+                  <dt className="text-stone-500">落点预测</dt>
+                  <dd className="text-right text-stone-900">{formatPredictionPoint(telemetry?.predicted ?? null)}</dd>
+                </dl>
+              </div>
+            </>
+          ) : null}
 
           {activeTab === 'launch' ? (
             <>
@@ -410,7 +744,7 @@ export function ControlPanel({
       <div className="shrink-0 border-b border-stone-200 px-3 py-3 sm:px-6">
         <div
           className="grid min-w-0 gap-1 rounded-md bg-stone-100 p-1 sm:gap-2"
-          style={{ gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' }}
+          style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}
         >
           {tabs.map((tab) => {
             const Icon = tab.icon;
@@ -470,6 +804,36 @@ export function ControlPanel({
       </div>
     </aside>
   );
+}
+
+function getVisionBackendStatus(config: VisionPipelineConfig): VisionBackendStatus {
+  if (config.mode === 'backend-yolo') {
+    return {
+      ...BACKEND_YOLO_PENDING_STATUS,
+      message: `${BACKEND_YOLO_PENDING_STATUS.message} (${config.backendUrl})`,
+    };
+  }
+  if (config.mode === 'replay-report') return REPLAY_REPORT_STATUS;
+  return DEFAULT_VISION_BACKEND_STATUS;
+}
+
+function formatStatusText(value: string | null): string {
+  return value ?? '--';
+}
+
+function formatStatusNumber(value: number | null): string {
+  if (typeof value !== 'number') return '--';
+  return value.toFixed(1);
+}
+
+function formatLatency(value: number | null): string {
+  if (typeof value !== 'number') return '--';
+  return `${value.toFixed(1)} ms`;
+}
+
+function formatMetricPixels(value: number | null | undefined): string {
+  if (typeof value !== 'number') return '--';
+  return `${value.toFixed(2)} px`;
 }
 
 function formatVideoTime(value: number): string {

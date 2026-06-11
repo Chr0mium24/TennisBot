@@ -4,6 +4,7 @@ import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
+import { DEFAULT_VISION_PIPELINE_CONFIG } from './vision/config.js';
 import { createRandomServe } from './utils/randomServe.js';
 import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
 import { localStereoVideos } from 'virtual:local-stereo-videos';
@@ -18,6 +19,7 @@ import type {
   LocalTrajectoryReplay,
   VideoReplayPrediction,
 } from './types';
+import type { VisionPipelineConfig } from './vision/types.js';
 
 const DEFAULT_CAMERA_RIG_OFFSET: CameraRigOffset = {
   lateral: 0,
@@ -34,6 +36,7 @@ function App() {
   const [telemetry, setTelemetry] = useState<TelemetryData | null>(null);
   const [cameraInputMode, setCameraInputMode] = useState<CameraInputMode>('simulated');
   const [cameraRigOffset, setCameraRigOffset] = useState<CameraRigOffset>(DEFAULT_CAMERA_RIG_OFFSET);
+  const [visionConfig, setVisionConfig] = useState<VisionPipelineConfig>(DEFAULT_VISION_PIPELINE_CONFIG);
   const [replayOffset, setReplayOffset] = useState<ReplayOffset>(DEFAULT_REPLAY_OFFSET);
   const [selectedVideoId, setSelectedVideoId] = useState(localStereoVideos[0]?.id ?? '');
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -186,6 +189,7 @@ function App() {
             cameraFeeds={cameraPreviewFeeds}
             cameraPreviewTargets={{ wide: widePreviewRef, tele: telePreviewRef }}
             cameraRigOffset={cameraRigOffset}
+            visionConfig={visionConfig}
             lockRobot={cameraInputMode === 'real-video'}
             videoReplay={cameraInputMode === 'real-video' ? videoPrediction : null}
             selectedReplay={selectedReplay}
@@ -261,6 +265,8 @@ function App() {
           onCameraInputModeChange={setCameraInputMode}
           cameraRigOffset={cameraRigOffset}
           onCameraRigOffsetChange={setCameraRigOffset}
+          visionConfig={visionConfig}
+          onVisionConfigChange={setVisionConfig}
           videoPairs={videoPairs}
           selectedVideoId={selectedVideo?.id ?? ''}
           onSelectedVideoIdChange={setSelectedVideoId}

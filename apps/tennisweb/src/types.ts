@@ -106,7 +106,7 @@ export interface TrackingObservation {
   feeds: CameraFeedObs[];
   estimatedBall: THREE.Vector3 | null;
   frameId: number;
-  pipeline: 'simulated_detector_triangulation';
+  pipeline: string;
   imageSize: CameraImageSize;
   noise: VisionNoiseModel;
   reprojectionErrorPx: number | null;
