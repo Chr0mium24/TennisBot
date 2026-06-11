@@ -133,8 +133,9 @@ def hardware_status_report(
         validation_output,
         evidence_output,
     )
-    final_reports_saved = not missing_final_report_paths(validation_output, evidence_output)
-    accepted = bool(probe["accepted"] and validation["accepted"] and final_reports_saved)
+    final_report_checks = validate_final_report_artifacts(validation_output, evidence_output, validation)
+    final_reports_accepted = all(item["accepted"] for item in final_report_checks)
+    accepted = bool(probe["accepted"] and validation["accepted"] and final_reports_accepted)
     next_commands = hardware_next_commands(
         probe_report_path=probe_report_path,
         capture_dir=capture_dir,
@@ -152,6 +153,7 @@ def hardware_status_report(
         "status": "ready" if accepted else "partial",
         "probe": probe,
         "validation": validation,
+        "final_report_checks": final_report_checks,
         "missing_paths": [str(path) for path in missing],
         "next_commands": next_commands if not accepted else [],
         "notes": [
@@ -205,6 +207,40 @@ def missing_final_report_paths(validation_output: Path, evidence_output: Path) -
     return [path for path in [validation_output, validation_output.with_suffix(".md"), evidence_output] if not path.exists()]
 
 
+def validate_final_report_artifacts(
+    validation_output: Path,
+    evidence_output: Path,
+    expected_validation: dict[str, Any],
+) -> list[dict[str, Any]]:
+    validation_markdown_output = validation_output.with_suffix(".md")
+    saved_validation = read_json(validation_output)
+    saved_validation_markdown = read_text(validation_markdown_output)
+    saved_evidence_markdown = read_text(evidence_output)
+    expected_validation_markdown = hardware_validation_markdown(expected_validation)
+    expected_evidence_markdown = hardware_evidence_markdown(expected_validation, validation_path=validation_output)
+    return [
+        check("final validation json exists", validation_output.exists(), str(validation_output)),
+        check("final validation markdown exists", validation_markdown_output.exists(), str(validation_markdown_output)),
+        check("final evidence markdown exists", evidence_output.exists(), str(evidence_output)),
+        check("final validation json is accepted", saved_validation.get("accepted") is True, saved_validation.get("accepted")),
+        check("final validation json has no issues", saved_validation.get("issue_count") == 0, saved_validation.get("issue_count")),
+        check("final validation json matches current artifacts", saved_validation == expected_validation, validation_output_compare_evidence(saved_validation, expected_validation)),
+        check("final validation markdown matches current artifacts", saved_validation_markdown == expected_validation_markdown, str(validation_markdown_output)),
+        check("final evidence markdown matches current artifacts", saved_evidence_markdown == expected_evidence_markdown, str(evidence_output)),
+    ]
+
+
+def validation_output_compare_evidence(saved_validation: dict[str, Any], expected_validation: dict[str, Any]) -> dict[str, Any]:
+    return {
+        "saved_status": saved_validation.get("status"),
+        "expected_status": expected_validation.get("status"),
+        "saved_accepted": saved_validation.get("accepted"),
+        "expected_accepted": expected_validation.get("accepted"),
+        "saved_issue_count": saved_validation.get("issue_count"),
+        "expected_issue_count": expected_validation.get("issue_count"),
+    }
+
+
 def hardware_next_commands(
     probe_report_path: Path,
     capture_dir: Path,
@@ -238,6 +274,7 @@ def hardware_next_commands(
 def hardware_status_markdown(report: dict[str, Any]) -> str:
     probe = report.get("probe", {}) if isinstance(report.get("probe", {}), dict) else {}
     validation = report.get("validation", {}) if isinstance(report.get("validation", {}), dict) else {}
+    final_report_checks = report.get("final_report_checks", [])
     lines = [
         "# Hardware Validation Status",
         "",
@@ -258,6 +295,8 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
     lines.extend(checks_markdown(probe.get("checks", [])))
     lines.extend(["", "## Validation Failed Checks", ""])
     lines.extend(checks_markdown(validation.get("checks", [])))
+    lines.extend(["", "## Final Report Failed Checks", ""])
+    lines.extend(checks_markdown(final_report_checks))
     lines.extend(["", "## Next Commands", ""])
     next_commands = report.get("next_commands", [])
     if next_commands:
@@ -541,6 +580,12 @@ def read_json(path: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise ValueError(f"{path} must contain a JSON object")
     return payload
+
+
+def read_text(path: Path) -> str:
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8")
 
 
 def check(name: str, accepted: bool, evidence: Any) -> dict[str, Any]:

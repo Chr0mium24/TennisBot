@@ -204,6 +204,7 @@ Results:
 - Added `hardware evidence` to turn a saved `hardware_validation.json` into a completion-audit Markdown evidence file. The command writes evidence for both pass and fail cases, but returns success only when `accepted=true`.
 - Replaced the remaining stereo rectification placeholder module with the actual `rectification_y_residuals` helper used by the OpenCV stereo extrinsics solver.
 - Tightened `hardware status` so completion remains `partial` until `hardware_validation.json`, `hardware_validation.md`, and `hardware_evidence.md` are saved, and the generated next commands include the final `hardware evidence` step.
+- Tightened final-report validation again so `hardware status` rejects stale validation JSON, validation Markdown, or evidence Markdown that does not match the current artifacts.
 
 ## Next Implementation Slice
 

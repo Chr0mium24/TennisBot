@@ -10,6 +10,7 @@ from camera_calib_lab.diagnostics.hardware_validation import (
     hardware_validation_markdown,
     probe_hardware_environment,
     validate_hardware_artifacts,
+    validate_final_report_artifacts,
 )
 
 
@@ -365,6 +366,47 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert "--markdown-output" in result["next_commands"][-2]
     assert "hardware evidence" in result["next_commands"][-1]
     assert "--validation" in result["next_commands"][-1]
+    assert any(check["name"] == "final validation json exists" and not check["accepted"] for check in result["final_report_checks"])
+
+
+def test_final_report_artifacts_accept_matching_saved_evidence(tmp_path: Path) -> None:
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    result = {
+        "schema_version": 1,
+        "accepted": True,
+        "status": "ready",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+        "issue_count": 0,
+    }
+    write_json(validation_path, result)
+    validation_path.with_suffix(".md").write_text(hardware_validation_markdown(result), encoding="utf-8")
+    evidence_path.write_text(hardware_evidence_markdown(result, validation_path=validation_path), encoding="utf-8")
+
+    checks = validate_final_report_artifacts(validation_path, evidence_path, result)
+
+    assert all(check["accepted"] for check in checks)
+
+
+def test_final_report_artifacts_reject_stale_evidence_markdown(tmp_path: Path) -> None:
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    result = {
+        "schema_version": 1,
+        "accepted": True,
+        "status": "ready",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+        "issue_count": 0,
+    }
+    write_json(validation_path, result)
+    validation_path.with_suffix(".md").write_text(hardware_validation_markdown(result), encoding="utf-8")
+    evidence_path.write_text("# Old Hardware Evidence\n", encoding="utf-8")
+
+    checks = validate_final_report_artifacts(validation_path, evidence_path, result)
+
+    assert any(check["name"] == "final evidence markdown matches current artifacts" and not check["accepted"] for check in checks)
 
 
 def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -> None:

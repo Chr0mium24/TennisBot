@@ -32,7 +32,7 @@ uv run camera-calib-lab hardware status \
   --markdown-output runs/experiments/hardware_status.md
 ```
 
-The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved.
+The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved and match the current hardware artifacts.
 
 ## Passive Mono Validation
 
@@ -148,6 +148,7 @@ Acceptance evidence:
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
 - `hardware_evidence.md` has `accepted=true`, no failed checks, and an accepted-check evidence list suitable for the completion audit.
+- `hardware status` reports no final-report failures, proving the saved JSON/Markdown evidence is current rather than stale.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
