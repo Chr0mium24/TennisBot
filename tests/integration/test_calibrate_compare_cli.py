@@ -421,6 +421,9 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert all(check["accepted"] for check in status["final_report_checks"])
     assert all(check["accepted"] for check in audit["checks"])
     assert "# Hardware Completion Audit Gate" in audit_markdown
+    assert f"- completion_audit_path: `{completion_audit_path}`" in audit_markdown
+    assert f"- completion_audit_output: `{completion_audit_output_path}`" in audit_markdown
+    assert "- completion_audit_updated: true" in audit_markdown
     assert "final_status_accepted: true" in evidence
     assert "| Achieved |" in evidence
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
@@ -515,6 +518,9 @@ def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: P
     assert "exactly one real USB-camera requirement row" in audit["completion_audit_error"]
     assert any(check["name"] == "completion audit updated" and not check["accepted"] for check in audit["checks"])
     assert "# Hardware Completion Audit Gate" in audit_markdown
+    assert f"- completion_audit_path: `{completion_audit_path}`" in audit_markdown
+    assert "- completion_audit_updated: false" in audit_markdown
+    assert "completion_audit_error" in audit_markdown
     assert not completion_audit_output_path.exists()
 
 

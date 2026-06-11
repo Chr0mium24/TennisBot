@@ -568,10 +568,17 @@ def completion_audit_markdown(result: dict[str, Any]) -> str:
         f"- issue_count: {result.get('issue_count', 'unknown')}",
         f"- status_path: `{result.get('status_path', '')}`",
         f"- evidence_path: `{result.get('evidence_path', '')}`",
+        f"- completion_audit_path: `{result.get('completion_audit_path', '')}`",
+        f"- completion_audit_output: `{result.get('completion_audit_output', '')}`",
+        f"- completion_audit_updated: {str(result.get('completion_audit_updated', False)).lower()}",
+    ]
+    if result.get("completion_audit_error"):
+        lines.append(f"- completion_audit_error: `{result.get('completion_audit_error')}`")
+    lines.extend([
         "",
         "## Failed Checks",
         "",
-    ]
+    ])
     lines.extend(checks_markdown(result.get("checks", [])))
     lines.extend(["", "## Check Evidence", ""])
     lines.extend(check_evidence_markdown(result.get("checks", [])))
