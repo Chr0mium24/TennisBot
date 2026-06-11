@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.experiments.runner import run_experiment_config
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
@@ -13,6 +14,7 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
+from camera_calib_lab.targets.charuco import write_charuco_board_image
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -29,6 +31,16 @@ def build_parser() -> argparse.ArgumentParser:
     plugin_subparsers = plugins.add_subparsers(dest="plugin_command", required=True)
     list_plugins = plugin_subparsers.add_parser("list", help="List registered built-in plugins.")
     list_plugins.set_defaults(handler=plugins_list)
+
+    target = subparsers.add_parser("target", help="Generate and inspect calibration targets.")
+    target_subparsers = target.add_subparsers(dest="target_command", required=True)
+    generate_target = target_subparsers.add_parser("generate", help="Generate a target image.")
+    generate_target.add_argument("--target", default="charuco.board")
+    generate_target.add_argument("--output", required=True)
+    generate_target.add_argument("--width", type=int, default=1600)
+    generate_target.add_argument("--height", type=int, default=1100)
+    generate_target.add_argument("--margin-px", type=int, default=40)
+    generate_target.set_defaults(handler=target_generate)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -51,6 +63,22 @@ def plugins_list(_args: argparse.Namespace) -> int:
         "simulators": simulator_registry.ids(),
     }
     print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def target_generate(args: argparse.Namespace) -> int:
+    load_builtin_plugins()
+    target = target_registry.get(args.target)
+    spec = target.default_spec()
+    if spec.target_type != "charuco":
+        raise ValueError("target generate currently supports charuco.board")
+    metadata = write_charuco_board_image(
+        TargetSpec(target_id=spec.target_id, target_type=spec.target_type, parameters=spec.parameters),
+        Path(args.output),
+        image_size=(int(args.width), int(args.height)),
+        margin_px=int(args.margin_px),
+    )
+    print(json.dumps(metadata, indent=2, sort_keys=True))
     return 0
 
 
