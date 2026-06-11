@@ -5,6 +5,7 @@ Static TypeScript/Bun review workbench for CameraCalibLab JSON artifacts.
 ## Build
 
 ```bash
+bun test
 bun run build
 ```
 

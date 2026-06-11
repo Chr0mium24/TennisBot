@@ -119,8 +119,10 @@ Results:
 - The review UI loads CameraCalibLab JSON artifacts in the browser and renders experiment, package, verification, capture, observation, and calibration summaries with metric tables and raw JSON detail.
 - `cd frontend/review && bun run build` completed successfully and generated the review app bundle.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after review UI work: 20 tests.
+- Added Bun smoke tests for review artifact classification and summary facts.
+- `cd frontend/review && bun test` passed: 2 tests.
+- `cd frontend/review && bun run build` passed after review smoke coverage.
 
 ## Next Implementation Slice
 
-1. Add review UI smoke coverage for representative JSON fixtures.
-2. Extend the UI toward capture-session image review once image artifact paths are served by a local static host.
+1. Extend the UI toward capture-session image review once image artifact paths are served by a local static host.
