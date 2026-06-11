@@ -472,7 +472,7 @@ def hardware_evidence_markdown(
 ) -> str:
     accepted = result.get("accepted") is True
     status_accepted = None if status_result is None else status_result.get("accepted") is True
-    audit_accepted = accepted and status_accepted is not False
+    audit_accepted = accepted and status_accepted is True
     lines = [
         "# Hardware Validation Evidence",
         "",
@@ -489,8 +489,10 @@ def hardware_evidence_markdown(
     lines.extend(["", "## Completion Audit Update", ""])
     if audit_accepted:
         lines.append(
-            "- Hardware validation is accepted; the completion audit can cite this evidence for the real USB-camera gate."
+            "- Hardware validation and final status are accepted; the completion audit can cite this status-bound evidence for the real USB-camera gate."
         )
+    elif accepted and status_accepted is None:
+        lines.append("- Hardware validation is accepted, but final status is not bound; run `hardware finalize` and `hardware audit` before marking the real USB-camera gate complete.")
     elif accepted and status_accepted is False:
         lines.append("- Hardware validation is accepted, but final status is not accepted; do not mark the real USB-camera gate complete.")
     else:
@@ -501,7 +503,7 @@ def hardware_evidence_markdown(
             [
                 "| Requirement | Evidence | Status |",
                 "|---|---|---|",
-                "| Real USB camera method comparisons | `hardware finalize` accepted the saved real passive/phase artifacts, validation JSON/Markdown, evidence Markdown, and final status reports; see this evidence file and `hardware_status.md` for full pass/fail check evidence | Achieved |",
+                "| Real USB camera method comparisons | `hardware finalize` accepted the saved real passive/phase artifacts, validation JSON/Markdown, status-bound evidence Markdown, and final status reports; `hardware audit` accepted this evidence for completion-audit update; see this evidence file, `hardware_status.md`, and `hardware_completion_audit.md` for full pass/fail check evidence | Achieved |",
             ]
         )
     else:
@@ -509,7 +511,7 @@ def hardware_evidence_markdown(
             [
                 "| Requirement | Evidence | Status |",
                 "|---|---|---|",
-                "| Real USB camera method comparisons | Hardware validation is not accepted; keep the completion audit row incomplete until `hardware finalize` returns success and final reports show `accepted=true` | Incomplete |",
+                "| Real USB camera method comparisons | Hardware validation is not completion-audit ready; keep the completion audit row incomplete until `hardware finalize` and `hardware audit` return success with status-bound evidence | Incomplete |",
             ]
         )
     lines.extend(["", "## Inputs", ""])

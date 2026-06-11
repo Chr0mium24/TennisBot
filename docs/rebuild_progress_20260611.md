@@ -217,6 +217,7 @@ Results:
 - Added `hardware audit` to verify final status/evidence files are accepted and contain a status-bound achieved audit snippet before updating the completion audit.
 - Added a gated completion-audit updater to `hardware audit`; accepted status-bound hardware evidence can rewrite the Real USB-camera audit row to Achieved, while rejected evidence refuses to write an updated audit.
 - Updated `hardware status` next commands to include the final `hardware audit --completion-audit ...` step and to record audit output/completion-audit paths in status inputs.
+- Tightened `hardware_evidence.md` generation so accepted validation without an accepted final status binding still keeps the completion-audit row Incomplete; only status-bound accepted evidence can emit Achieved.
 
 ## Next Implementation Slice
 

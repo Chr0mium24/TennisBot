@@ -614,7 +614,7 @@ def test_hardware_validation_markdown_keeps_accepted_evidence(tmp_path: Path) ->
     assert "pass - capture source is real: `\"real\"`" in markdown
 
 
-def test_hardware_evidence_markdown_summarizes_completion_gate(tmp_path: Path) -> None:
+def test_hardware_evidence_markdown_requires_status_binding_before_completion(tmp_path: Path) -> None:
     result = {
         "accepted": True,
         "status": "ready",
@@ -632,7 +632,41 @@ def test_hardware_evidence_markdown_summarizes_completion_gate(tmp_path: Path) -
 
     assert "# Hardware Validation Evidence" in markdown
     assert "- accepted: true" in markdown
-    assert "completion audit can cite this evidence" in markdown
+    assert "final status is not bound" in markdown
+    assert "## Completion Audit Snippet" in markdown
+    assert "| Real USB camera method comparisons |" in markdown
+    assert "| Incomplete |" in markdown
+    assert "| Achieved |" not in markdown
+    assert "probe accepted hardware environment" in markdown
+    assert "phase comparison ranks method phase.mono.reprojection.relaxed" in markdown
+
+
+def test_hardware_evidence_markdown_summarizes_status_bound_completion_gate(tmp_path: Path) -> None:
+    result = {
+        "accepted": True,
+        "status": "ready",
+        "issue_count": 0,
+        "probe_report_path": "runs/experiments/hardware_probe.json",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [
+            {"name": "probe accepted hardware environment", "accepted": True, "evidence": True},
+            {"name": "capture is not dry-run", "accepted": True, "evidence": False},
+            {"name": "phase comparison ranks method phase.mono.reprojection.relaxed", "accepted": True, "evidence": ["phase.mono.reprojection.relaxed"]},
+        ],
+    }
+    status_result = {"accepted": True, "status": "ready"}
+
+    markdown = hardware_evidence_markdown(
+        result,
+        validation_path=tmp_path / "hardware_validation.json",
+        status_result=status_result,
+        status_path=tmp_path / "hardware_status.json",
+    )
+
+    assert "# Hardware Validation Evidence" in markdown
+    assert "- accepted: true" in markdown
+    assert "- final_status_accepted: true" in markdown
+    assert "status-bound evidence" in markdown
     assert "## Completion Audit Snippet" in markdown
     assert "| Real USB camera method comparisons |" in markdown
     assert "| Achieved |" in markdown
