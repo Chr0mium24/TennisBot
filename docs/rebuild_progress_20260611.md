@@ -222,6 +222,7 @@ Results:
 - Updated `hardware finalize` to write `hardware_completion_audit.json`/`.md` directly and update the completion audit only when that final gate accepts the status-bound evidence.
 - Added completion-audit update validation to the final hardware gate, so malformed or missing audit documents produce rejected gate JSON/Markdown instead of crashing or silently skipping the final update.
 - Expanded `hardware_completion_audit.md` to include completion-audit input/output paths, update status, and update errors so the final gate is self-describing without opening JSON.
+- Added a final completion-audit output write/readback check so unwritable audit destinations produce rejected gate JSON/Markdown instead of escaping as CLI errors.
 
 ## Next Implementation Slice
 

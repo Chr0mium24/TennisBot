@@ -696,7 +696,7 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
     audit_result = validate_completion_audit_evidence(status_output, evidence_output)
     audit_result, updated_audit = completion_audit_update_result(audit_result, completion_audit_path, completion_audit_output)
     if updated_audit is not None:
-        write_text(completion_audit_output, updated_audit)
+        audit_result = write_completion_audit_output(completion_audit_output, updated_audit, audit_result)
     write_json(audit_output, audit_result)
     write_text(audit_markdown_output, completion_audit_markdown(audit_result))
     print(json.dumps(status_result, indent=2, sort_keys=True))
@@ -710,13 +710,38 @@ def hardware_audit_run(args: argparse.Namespace) -> int:
         completion_audit_output = Path(args.completion_audit_output) if args.completion_audit_output else completion_audit_path
         result, updated_audit = completion_audit_update_result(result, completion_audit_path, completion_audit_output)
         if updated_audit is not None:
-            write_text(completion_audit_output, updated_audit)
+            result = write_completion_audit_output(completion_audit_output, updated_audit, result)
     if args.output:
         write_json(Path(args.output), result)
     if args.markdown_output:
         write_text(Path(args.markdown_output), completion_audit_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
+
+
+def write_completion_audit_output(path: Path, content: str, result: dict[str, Any]) -> dict[str, Any]:
+    updated = {**result, "checks": list(result.get("checks", []))}
+    try:
+        write_text(path, content)
+        saved_content = path.read_text(encoding="utf-8")
+        accepted = saved_content == content
+        evidence: dict[str, Any] = {"output": str(path)}
+        if not accepted:
+            evidence["error"] = "written content differs from rendered completion audit"
+    except OSError as exc:
+        accepted = False
+        evidence = {"output": str(path), "error": f"{path}: {exc}"}
+    updated["checks"].append({"name": "completion audit output written", "accepted": accepted, "evidence": evidence})
+    if accepted:
+        updated["completion_audit_output"] = str(path)
+        updated["completion_audit_updated"] = True
+    else:
+        updated["accepted"] = False
+        updated["status"] = "partial"
+        updated["completion_audit_updated"] = False
+        updated["completion_audit_error"] = str(evidence.get("error", "completion audit output write failed"))
+    updated["issue_count"] = sum(1 for item in updated["checks"] if not item["accepted"])
+    return updated
 
 
 def requested_method_ids(raw: str) -> list[str]:
