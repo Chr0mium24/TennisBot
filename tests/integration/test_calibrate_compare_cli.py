@@ -3,6 +3,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import pytest
+
 from camera_calib_lab.cli import main
 from camera_calib_lab.diagnostics.hardware_validation import hardware_completion_bundle_markdown
 from camera_calib_lab.io.json_io import write_json
@@ -25,6 +27,18 @@ def completion_audit_fixture() -> str:
             "",
         ]
     )
+
+
+def test_hardware_complete_help_explains_artifact_only_final_bundle(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "complete", "--help"])
+
+    help_text = capsys.readouterr().out
+    assert exc.value.code == 0
+    assert "artifact-only final hardware completion bundle" in help_text
+    assert "does not reopen cameras or regenerate captures" in help_text
+    assert "Final hardware completion bundle JSON output path" in help_text
+    assert "Final hardware completion bundle Markdown output path" in help_text
 
 
 def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:

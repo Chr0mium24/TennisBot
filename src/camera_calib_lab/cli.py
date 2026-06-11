@@ -199,22 +199,37 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_finalize.add_argument("--min-accepted-views", type=int, default=10)
     hardware_finalize.add_argument("--min-phase-views", type=int, default=3)
     hardware_finalize.set_defaults(handler=hardware_finalize_run)
-    hardware_audit = hardware_subparsers.add_parser("audit", help="Check whether final hardware evidence can update the completion audit.")
-    hardware_audit.add_argument("--status", default="runs/experiments/hardware_status.json")
-    hardware_audit.add_argument("--evidence", default="runs/experiments/hardware_evidence.md")
-    hardware_audit.add_argument("--output", default="")
-    hardware_audit.add_argument("--markdown-output", default="")
-    hardware_audit.add_argument("--completion-audit", default="")
-    hardware_audit.add_argument("--completion-audit-output", default="")
+    hardware_audit = hardware_subparsers.add_parser(
+        "audit",
+        help="Check whether final hardware evidence can update the completion audit.",
+        description="Verify saved final hardware status/evidence and, when requested, update the completion audit to Audit Ready.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    hardware_audit.add_argument("--status", default="runs/experiments/hardware_status.json", help="Final hardware status JSON written by hardware finalize.")
+    hardware_audit.add_argument("--evidence", default="runs/experiments/hardware_evidence.md", help="Status-bound hardware evidence Markdown.")
+    hardware_audit.add_argument("--output", default="", help="Optional hardware completion-audit JSON output path.")
+    hardware_audit.add_argument("--markdown-output", default="", help="Optional hardware completion-audit Markdown output path.")
+    hardware_audit.add_argument("--completion-audit", default="", help="Completion audit Markdown to update after the audit-ready gate passes.")
+    hardware_audit.add_argument("--completion-audit-output", default="", help="Where to write the updated completion audit; defaults to the input path when omitted.")
     hardware_audit.set_defaults(handler=hardware_audit_run)
-    hardware_complete = hardware_subparsers.add_parser("complete", help="Check whether final hardware evidence proves rebuild completion.")
-    hardware_complete.add_argument("--status", default="runs/experiments/hardware_status.json")
-    hardware_complete.add_argument("--evidence", default="runs/experiments/hardware_evidence.md")
-    hardware_complete.add_argument("--hardware-audit", default="runs/experiments/hardware_completion_audit.json")
-    hardware_complete.add_argument("--hardware-audit-markdown", default="runs/experiments/hardware_completion_audit.md")
-    hardware_complete.add_argument("--completion-audit", default="docs/completion_audit_20260611.md")
-    hardware_complete.add_argument("--output", default="")
-    hardware_complete.add_argument("--markdown-output", default="")
+    hardware_complete = hardware_subparsers.add_parser(
+        "complete",
+        help="Verify the artifact-only final hardware completion bundle.",
+        description=(
+            "Verify the artifact-only final hardware completion bundle from saved status/evidence, "
+            "hardware-audit JSON/Markdown, and the audit-ready completion audit, "
+            "then write and read back the final hardware completion bundle JSON/Markdown. "
+            "This command does not reopen cameras or regenerate captures."
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    hardware_complete.add_argument("--status", default="runs/experiments/hardware_status.json", help="Final hardware status JSON accepted by hardware finalize.")
+    hardware_complete.add_argument("--evidence", default="runs/experiments/hardware_evidence.md", help="Status-bound hardware evidence Markdown accepted by hardware audit.")
+    hardware_complete.add_argument("--hardware-audit", default="runs/experiments/hardware_completion_audit.json", help="Accepted hardware completion-audit JSON.")
+    hardware_complete.add_argument("--hardware-audit-markdown", default="runs/experiments/hardware_completion_audit.md", help="Markdown rendering that must match the hardware completion-audit JSON.")
+    hardware_complete.add_argument("--completion-audit", default="docs/completion_audit_20260611.md", help="Audit-ready completion audit Markdown updated by hardware audit.")
+    hardware_complete.add_argument("--output", default="", help="Final hardware completion bundle JSON output path.")
+    hardware_complete.add_argument("--markdown-output", default="", help="Final hardware completion bundle Markdown output path.")
     hardware_complete.set_defaults(handler=hardware_complete_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")

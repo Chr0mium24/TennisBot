@@ -245,6 +245,8 @@ Results:
 - Added a final completion evidence section to `hardware_completion_bundle.md`, so accepted bundles explicitly state that they are the final hardware gate evidence and rejected bundles state they cannot be used for completion.
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after the final completion evidence Markdown change.
 - Clarified final hardware gate wording: `hardware complete` is artifact-only rather than read-only, because it verifies saved evidence without reopening cameras but still writes final bundle JSON/Markdown.
+- Expanded `hardware audit --help` and `hardware complete --help` with artifact paths, audit-ready wording, and final bundle output descriptions so real hardware execution can follow the CLI without opening the protocol document first.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware completion CLI help coverage.
 
 ## Next Implementation Slice
 
