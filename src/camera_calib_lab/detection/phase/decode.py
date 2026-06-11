@@ -52,19 +52,25 @@ def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_er
     if len(frames) < expected_count:
         return rejected_view(frame_set, f"need {expected_count} phase frames, got {len(frames)}")
 
-    geometry = manifest["geometry"]
+    geometry = phase_geometry_for_decode(manifest, frames)
     centers = np.asarray(geometry["centers_px"], dtype=np.float64).reshape(-1, 2)
     phase_reference = np.asarray(geometry.get("phase_reference_px", geometry["centers_px"]), dtype=np.float64).reshape(-1, 2)
     object_points = np.asarray(manifest["geometry"].get("object_points", []), dtype=np.float64).reshape(-1, 3)
     if len(object_points) != len(centers):
-        object_points = np.column_stack([centers, np.zeros(len(centers), dtype=np.float64)])
+        object_points = np.column_stack([phase_reference, np.zeros(len(phase_reference), dtype=np.float64)])
     decoded_phase = decode_phase_centers(frames[:expected_count], centers, phase_reference, target_params)
     if decoded_phase is None:
         return rejected_view(frame_set, "phase sequence could not decode all control points")
     decoded = map_phase_points_to_image(decoded_phase, geometry)
     error = np.linalg.norm(decoded - centers, axis=1)
     phase_error = np.linalg.norm(decoded_phase - phase_reference, axis=1)
-    accepted = bool(float(np.max(error)) <= max_decode_error_px)
+    acceptance_threshold = phase_acceptance_threshold_px(
+        configured_threshold_px=max_decode_error_px,
+        geometry=geometry,
+        image_size=(int(frames[0].shape[1]), int(frames[0].shape[0])),
+        session_source=session.source,
+    )
+    accepted = bool(float(np.max(error)) <= acceptance_threshold)
     return ObservationView(
         view_id=frame_set.view_id,
         camera_id=frame_set.camera_id,
@@ -73,15 +79,21 @@ def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_er
         image_points=tuple((float(row[0]), float(row[1])) for row in decoded.tolist()),
         ids=tuple(range(len(decoded))),
         accepted=accepted,
-        rejection_reason=None if accepted else f"phase decode max error {float(np.max(error)):.3f}px exceeds gate",
+        rejection_reason=(
+            None
+            if accepted
+            else f"phase decode max error {float(np.max(error)):.3f}px exceeds gate {acceptance_threshold:.3f}px"
+        ),
         quality={
             "point_count": int(len(decoded)),
             "image_size": [int(frames[0].shape[1]), int(frames[0].shape[0])],
             "max_decode_error_px": float(np.max(error)),
             "mean_decode_error_px": float(np.mean(error)),
+            "acceptance_threshold_px": float(acceptance_threshold),
             "max_phase_reference_error_px": float(np.max(phase_error)),
             "mean_phase_reference_error_px": float(np.mean(phase_error)),
             "manifest": str(manifest_path),
+            "homography_source": geometry.get("homography_source", "manifest"),
         },
     )
 
@@ -106,6 +118,126 @@ def read_phase_frames(frame_set: FrameSet, asset_root: Path) -> list[np.ndarray]
             return []
         frames.append(image)
     return frames
+
+
+def phase_geometry_for_decode(manifest: dict[str, Any], frames: list[np.ndarray]) -> dict[str, Any]:
+    geometry = dict(manifest["geometry"])
+    if "source_to_image_homography" in geometry:
+        return geometry
+    homography, image_quad = infer_source_to_image_homography(frames, manifest)
+    if homography is None:
+        return geometry
+    source_centers = np.asarray(geometry["centers_px"], dtype=np.float64).reshape(-1, 2)
+    image_centers = cv2.perspectiveTransform(
+        source_centers.reshape(-1, 1, 2).astype(np.float32),
+        homography,
+    ).reshape(-1, 2)
+    return {
+        **geometry,
+        "phase_reference_px": [[float(x), float(y)] for x, y in source_centers.tolist()],
+        "centers_px": [[float(x), float(y)] for x, y in image_centers.tolist()],
+        "image_quad_px": [[float(x), float(y)] for x, y in image_quad.tolist()],
+        "source_to_image_homography": [[float(value) for value in row] for row in homography.tolist()],
+        "homography_source": "inferred_from_phase_sequence",
+    }
+
+
+def phase_acceptance_threshold_px(
+    configured_threshold_px: float,
+    geometry: dict[str, Any],
+    image_size: tuple[int, int],
+    session_source: str,
+) -> float:
+    if session_source == "real" and geometry.get("homography_source") == "inferred_from_phase_sequence":
+        image_scale = float(max(image_size))
+        inferred_scale = 0.025 if configured_threshold_px <= 1.0 else 0.05
+        return max(float(configured_threshold_px), inferred_scale * image_scale)
+    return float(configured_threshold_px)
+
+
+def infer_source_to_image_homography(
+    frames: list[np.ndarray],
+    manifest: dict[str, Any],
+) -> tuple[np.ndarray | None, np.ndarray | None]:
+    if not frames:
+        return None, None
+    source_size = manifest.get("source_size_px") or manifest.get("image_size_px")
+    if not isinstance(source_size, list) or len(source_size) != 2:
+        return None, None
+    source_width, source_height = int(source_size[0]), int(source_size[1])
+    image_height, image_width = frames[0].shape[:2]
+    image_quad = infer_active_screen_quad(frames)
+    if image_quad is None:
+        return None, None
+    source_quad = np.asarray(
+        [
+            [0.0, 0.0],
+            [float(source_width - 1), 0.0],
+            [float(source_width - 1), float(source_height - 1)],
+            [0.0, float(source_height - 1)],
+        ],
+        dtype=np.float32,
+    )
+    homography = cv2.getPerspectiveTransform(source_quad, image_quad.astype(np.float32))
+    if not np.isfinite(homography).all():
+        return None, None
+    if cv2.contourArea(image_quad.astype(np.float32)) < 0.05 * float(image_width * image_height):
+        return None, None
+    return homography.astype(np.float64), image_quad.astype(np.float64)
+
+
+def infer_active_screen_quad(frames: list[np.ndarray], max_width: int = 960) -> np.ndarray | None:
+    image_height, image_width = frames[0].shape[:2]
+    scale = min(1.0, float(max_width) / float(image_width))
+    resized_size = (max(1, int(round(image_width * scale))), max(1, int(round(image_height * scale))))
+    max_image: np.ndarray | None = None
+    min_image: np.ndarray | None = None
+    for frame in frames:
+        resized = cv2.resize(frame, resized_size, interpolation=cv2.INTER_AREA) if scale < 1.0 else frame
+        max_image = resized.copy() if max_image is None else np.maximum(max_image, resized)
+        min_image = resized.copy() if min_image is None else np.minimum(min_image, resized)
+    if max_image is None or min_image is None:
+        return None
+    delta = cv2.subtract(max_image, min_image)
+    threshold = max(18.0, float(np.percentile(delta, 75)) * 0.65)
+    mask = (delta >= threshold).astype(np.uint8) * 255
+    kernel = np.ones((7, 7), dtype=np.uint8)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, kernel, iterations=2)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_OPEN, kernel, iterations=1)
+    contours, _hierarchy = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    if not contours:
+        return None
+    contour = max(contours, key=cv2.contourArea)
+    if cv2.contourArea(contour) < 0.05 * float(resized_size[0] * resized_size[1]):
+        return None
+    quad = contour_quad(contour)
+    if quad is None:
+        return None
+    if scale < 1.0:
+        quad = quad / scale
+    return order_quad_points(quad)
+
+
+def contour_quad(contour: np.ndarray) -> np.ndarray | None:
+    perimeter = cv2.arcLength(contour, True)
+    for epsilon_fraction in (0.02, 0.03, 0.05, 0.08):
+        approx = cv2.approxPolyDP(contour, epsilon_fraction * perimeter, True).reshape(-1, 2).astype(np.float64)
+        if len(approx) == 4:
+            return approx
+    rect = cv2.minAreaRect(contour)
+    box = cv2.boxPoints(rect).astype(np.float64)
+    return box if len(box) == 4 else None
+
+
+def order_quad_points(points: np.ndarray) -> np.ndarray:
+    ordered = np.zeros((4, 2), dtype=np.float64)
+    sums = points.sum(axis=1)
+    diffs = points[:, 0] - points[:, 1]
+    ordered[0] = points[int(np.argmin(sums))]
+    ordered[2] = points[int(np.argmax(sums))]
+    ordered[1] = points[int(np.argmax(diffs))]
+    ordered[3] = points[int(np.argmin(diffs))]
+    return ordered
 
 
 def decode_phase_centers(

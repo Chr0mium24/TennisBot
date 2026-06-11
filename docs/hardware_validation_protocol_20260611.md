@@ -109,6 +109,21 @@ Here `--views` means the number of camera/screen poses to capture, not the numbe
 Each generated phase frame is held for 1 second and the camera buffer is flushed before saving the frame, so a 16-frame XY phase sequence takes a little over 16 seconds per view.
 If `phase_00.png` shows the live preview recursively instead of a fringe pattern, discard that run and recapture with the current phase GUI.
 
+Audit the saved sequence and optionally write strict detector observations before the comparison:
+
+```bash
+uv run camera-calib-lab capture audit \
+  --session captures/local/hardware_phase_session \
+  --output runs/experiments/hardware_phase_session_audit.json
+
+uv run camera-calib-lab capture detect \
+  --session captures/local/hardware_phase_session \
+  --detector phase.multifrequency_decode \
+  --output runs/experiments/hardware_phase_observations.json
+```
+
+The real-camera phase detector infers the screen-to-image homography from the active fringe sequence when the manifest does not already provide one. For real captured sessions with an inferred homography, strict and relaxed phase gates are scaled to the captured image size so the gate measures decode quality under real monitor/camera perspective rather than assuming synthetic source and camera pixels are identical.
+
 Then compare strict and relaxed phase gates against the captured phase session:
 
 ```bash
@@ -127,6 +142,7 @@ Acceptance evidence:
 - `phase.multifrequency_decode` can produce an `ObservationSet` with accepted views.
 - `hardware_phase_gate_compare/result.json` contains and ranks both strict and relaxed phase methods.
 - `hardware_phase_gate_compare/review.html` and `prediction.json` exist.
+- Calibration and comparison metrics record accepted view count, point count, `validation_rms_px`, and per-view RMS so the evidence can distinguish a working capture chain from a high-quality final calibration.
 
 ## Completion Gate
 

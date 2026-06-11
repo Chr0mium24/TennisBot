@@ -7,7 +7,11 @@ import numpy as np
 import pytest
 
 from camera_calib_lab.contracts.session import FrameSet
-from camera_calib_lab.detection.phase.decode import read_phase_frames
+from camera_calib_lab.detection.phase.decode import (
+    phase_acceptance_threshold_px,
+    phase_geometry_for_decode,
+    read_phase_frames,
+)
 
 
 def test_phase_frame_reader_uses_existing_repo_relative_capture_paths(
@@ -29,3 +33,46 @@ def test_phase_frame_reader_uses_existing_repo_relative_capture_paths(
 
     assert len(frames) == 1
     assert frames[0].shape == (12, 16)
+
+
+def test_phase_geometry_can_infer_image_homography_from_active_sequence() -> None:
+    frame_a = np.zeros((120, 160), dtype=np.uint8)
+    frame_b = np.zeros((120, 160), dtype=np.uint8)
+    frame_a[30:100, 20:125] = 40
+    frame_b[30:100, 20:125] = 220
+    manifest = {
+        "source_size_px": [100, 80],
+        "geometry": {
+            "centers_px": [[25.0, 20.0], [75.0, 60.0]],
+        },
+    }
+
+    geometry = phase_geometry_for_decode(manifest, [frame_a, frame_b])
+
+    assert geometry["homography_source"] == "inferred_from_phase_sequence"
+    assert "source_to_image_homography" in geometry
+    assert "image_quad_px" in geometry
+    assert geometry["centers_px"] != manifest["geometry"]["centers_px"]
+    assert geometry["phase_reference_px"] == manifest["geometry"]["centers_px"]
+
+
+def test_real_inferred_phase_homography_uses_image_scaled_acceptance_gate() -> None:
+    threshold = phase_acceptance_threshold_px(
+        configured_threshold_px=1.0,
+        geometry={"homography_source": "inferred_from_phase_sequence"},
+        image_size=(3840, 2160),
+        session_source="real",
+    )
+
+    assert threshold == 96.0
+
+
+def test_synthetic_phase_homography_keeps_configured_acceptance_gate() -> None:
+    threshold = phase_acceptance_threshold_px(
+        configured_threshold_px=1.0,
+        geometry={"homography_source": "inferred_from_phase_sequence"},
+        image_size=(640, 360),
+        session_source="synthetic",
+    )
+
+    assert threshold == 1.0
