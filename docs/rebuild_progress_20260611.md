@@ -54,6 +54,11 @@ Results:
 - `camera-calib-lab target generate --target checkerboard.board` generated a checkerboard PNG and metadata JSON.
 - `checkerboard.opencv` now detects generated checkerboard images and emits an `ObservationSet`.
 - `uv run pytest` passed after checkerboard target/detector work: 13 tests.
+- `rendered_passive_mono_smoke` now generates warped checkerboard and ChArUco images, runs detector plugins, solves mono intrinsics, and writes the standard artifact contract.
+- `rendered_passive_mono_smoke` status: `ready`.
+- Rendered passive smoke detection success rate: `1.0` for checkerboard and ChArUco.
+- Rendered passive smoke validation RMS: `2.4457252715925075 px` for checkerboard and `2.4751411412193693 px` for ChArUco.
+- `uv run pytest` passed after rendered passive smoke work: 14 tests.
 
 ## Next Implementation Slice
 
@@ -74,6 +79,14 @@ Updated next slice:
 
 1. Add a rendered ChArUco synthetic session path so `synthetic_mono_smoke` can exercise `charuco.opencv` instead of only synthetic observations.
 2. Add ChArUco multi-view image warping for detector-backed mono calibration.
-3. Add detector-backed mono calibration smoke for checkerboard and ChArUco rendered images.
-4. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-5. Add runtime package export from the synthetic stereo result.
+3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+4. Add runtime package export from the synthetic stereo result.
+5. Replace the current rendered passive homography smoke with a camera-model rendered passive smoke that has stronger ground-truth comparability.
+
+Updated next slice:
+
+1. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+2. Add runtime package export from the synthetic stereo result.
+3. Replace stereo proxy metrics with explicit epipolar and rectification residual computations.
+4. Add detector-backed stereo passive smoke using paired rendered views.
+5. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
