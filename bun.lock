@@ -567,7 +567,15 @@
 
     "@tennisbot/board-embed/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
+    "@tennisbot/board-embed/@tennisbot/tennis-ros": ["@tennisbot/tennis-ros@file:packages/tennis-ros", { "dependencies": { "@tennisbot/tennis-contracts": "file:../tennis-contracts", "roslib": "^2.1.0" }, "devDependencies": { "typescript": "^6.0.3" } }],
+
+    "@tennisbot/board-embed/@tennisbot/tennis-scene": ["@tennisbot/tennis-scene@file:packages/tennis-scene", { "dependencies": { "@tennisbot/tennis-contracts": "file:../tennis-contracts" }, "devDependencies": { "@react-three/drei": "^10.7.7", "@react-three/fiber": "^9.0.0", "@types/react": "^19.2.15", "@types/three": "^0.176.0", "react": "^19.0.0", "three": "^0.176.0", "typescript": "^6.0.3" }, "peerDependencies": { "@react-three/drei": "^10.7.7", "@react-three/fiber": "^9.0.0", "react": "^19.0.0", "three": "^0.176.0" } }],
+
     "@tennisbot/sim-tennisweb/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
+
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros": ["@tennisbot/tennis-ros@file:packages/tennis-ros", { "dependencies": { "@tennisbot/tennis-contracts": "file:../tennis-contracts", "roslib": "^2.1.0" }, "devDependencies": { "typescript": "^6.0.3" } }],
+
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene": ["@tennisbot/tennis-scene@file:packages/tennis-scene", { "dependencies": { "@tennisbot/tennis-contracts": "file:../tennis-contracts" }, "devDependencies": { "@react-three/drei": "^10.7.7", "@react-three/fiber": "^9.0.0", "@types/react": "^19.2.15", "@types/three": "^0.176.0", "react": "^19.0.0", "three": "^0.176.0", "typescript": "^6.0.3" }, "peerDependencies": { "@react-three/drei": "^10.7.7", "@react-three/fiber": "^9.0.0", "react": "^19.0.0", "three": "^0.176.0" } }],
 
     "@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
@@ -578,5 +586,13 @@
     "three-stdlib/fflate": ["fflate@0.6.10", "", {}, "sha512-IQrh3lEPM93wVCEczc9SaAOvkmcoQn/G8Bo1e8ZPlY3X3bnAxWaBdvTdvM1hP62iZp0BXWDy4vTAy4fF0+Dlpg=="],
 
     "tunnel-rat/zustand": ["zustand@4.5.7", "", { "dependencies": { "use-sync-external-store": "^1.2.2" }, "peerDependencies": { "@types/react": ">=16.8", "immer": ">=9.0.6", "react": ">=16.8" }, "optionalPeers": ["@types/react", "immer", "react"] }, "sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw=="],
+
+    "@tennisbot/board-embed/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+
+    "@tennisbot/board-embed/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
   }
 }
