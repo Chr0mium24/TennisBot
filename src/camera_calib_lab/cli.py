@@ -7,13 +7,14 @@ from typing import Sequence
 
 from camera_calib_lab.commands.calibrate import configure_calibrate
 from camera_calib_lab.commands.capture import configure_capture
+from camera_calib_lab.commands.compare import configure_compare
 from camera_calib_lab.commands.detect import configure_detect
 from camera_calib_lab.commands.experiment import configure_experiment
 from camera_calib_lab.commands.inspect import configure_inspect
 from camera_calib_lab.commands.package import configure_package
 from camera_calib_lab.commands.plugins import configure_plugins
+from camera_calib_lab.commands.simulate import configure_simulate
 from camera_calib_lab.commands.target import configure_target
-from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
 from camera_calib_lab.pipelines.hardware_pipeline import (
     render_hardware_evidence,
     run_hardware_audit,
@@ -22,11 +23,6 @@ from camera_calib_lab.pipelines.hardware_pipeline import (
     run_hardware_probe,
     run_hardware_status,
     run_hardware_validate,
-)
-from camera_calib_lab.pipelines.simulation_pipeline import (
-    run_session_prediction,
-    run_simulation_experiment,
-    run_simulation_session,
 )
 
 
@@ -45,38 +41,8 @@ def build_parser() -> argparse.ArgumentParser:
     configure_capture(subparsers)
     configure_detect(subparsers)
     configure_calibrate(subparsers)
-
-    compare = subparsers.add_parser("compare", help="Run method-comparison experiments.")
-    compare_subparsers = compare.add_subparsers(dest="compare_command", required=True)
-    compare_mono = compare_subparsers.add_parser("mono", help="Run a mono method comparison config.")
-    compare_mono.add_argument("--config", default="")
-    compare_mono.add_argument("--session", default="")
-    compare_mono.add_argument("--methods", default="")
-    compare_mono.add_argument("--output", default="")
-    compare_mono.set_defaults(handler=compare_mono_run)
-    compare_stereo = compare_subparsers.add_parser("stereo", help="Run a stereo method comparison config.")
-    compare_stereo.add_argument("--config", required=True)
-    compare_stereo.add_argument("--output", default="")
-    compare_stereo.set_defaults(handler=compare_stereo_run)
-
-    simulate = subparsers.add_parser("simulate", help="Generate synthetic simulation artifacts.")
-    simulate_subparsers = simulate.add_subparsers(dest="simulate_command", required=True)
-    simulate_session = simulate_subparsers.add_parser("session", help="Generate a synthetic observation session.")
-    simulate_session.add_argument("--config", required=True)
-    simulate_session.add_argument("--output", required=True)
-    simulate_session.set_defaults(handler=simulate_session_run)
-    simulate_phase_pattern = simulate_subparsers.add_parser("phase-pattern", help="Run a phase pattern simulation experiment.")
-    simulate_phase_pattern.add_argument("--config", required=True)
-    simulate_phase_pattern.add_argument("--output", required=True)
-    simulate_phase_pattern.set_defaults(handler=simulate_phase_pattern_run)
-    simulate_pose_coverage = simulate_subparsers.add_parser("pose-coverage", help="Run a pose coverage simulation experiment.")
-    simulate_pose_coverage.add_argument("--config", required=True)
-    simulate_pose_coverage.add_argument("--output", required=True)
-    simulate_pose_coverage.set_defaults(handler=simulate_pose_coverage_run)
-    simulate_predict = simulate_subparsers.add_parser("predict", help="Predict readiness from a saved capture session.")
-    simulate_predict.add_argument("--session", required=True)
-    simulate_predict.add_argument("--output", required=True)
-    simulate_predict.set_defaults(handler=simulate_predict_run)
+    configure_compare(subparsers)
+    configure_simulate(subparsers)
 
     configure_inspect(subparsers)
 
@@ -221,54 +187,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def simulate_session_run(args: argparse.Namespace) -> int:
-    manifest = run_simulation_session(Path(args.config), Path(args.output))
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") == "ready" else 1
-
-
-def simulate_phase_pattern_run(args: argparse.Namespace) -> int:
-    result = run_simulation_experiment(Path(args.config), Path(args.output), expected_experiment_id="phase_pattern_sweep")
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result.get("status") in {"ready", "partial"} else 1
-
-
-def simulate_pose_coverage_run(args: argparse.Namespace) -> int:
-    result = run_simulation_experiment(Path(args.config), Path(args.output), expected_experiment_id="pose_coverage_sweep")
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result.get("status") in {"ready", "partial"} else 1
-
-
-def simulate_predict_run(args: argparse.Namespace) -> int:
-    manifest = run_session_prediction(Path(args.session), Path(args.output))
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") == "ready" else 1
-
-
-def compare_mono_run(args: argparse.Namespace) -> int:
-    if args.session:
-        result = run_mono_session_comparison(
-            session_path=Path(args.session),
-            output_dir=Path(args.output) if args.output else None,
-            method_ids=requested_method_ids(str(args.methods or "")),
-        )
-        print(json.dumps(result, indent=2, sort_keys=True))
-        return 0 if str(result.get("status")) in {"ready", "partial"} else 1
-    return compare_run(args, expected_topology="mono")
-
-
-def compare_stereo_run(args: argparse.Namespace) -> int:
-    return compare_run(args, expected_topology="stereo")
-
-
-def compare_run(args: argparse.Namespace, expected_topology: str) -> int:
-    if not args.config:
-        raise ValueError(f"compare {expected_topology} requires --config")
-    result = run_comparison_config(Path(args.config), Path(args.output) if args.output else None, expected_topology)
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if str(result.get("status")) in {"ready", "partial"} else 1
-
-
 def hardware_validate_run(args: argparse.Namespace) -> int:
     result = run_hardware_validate(
         probe_report_path=Path(args.probe_report) if args.probe_report else None,
@@ -380,4 +298,3 @@ def hardware_complete_run(args: argparse.Namespace) -> int:
     )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
-

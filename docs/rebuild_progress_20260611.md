@@ -281,6 +281,7 @@ Results:
 - Started replacing placeholder command modules with real command adapters: `commands/plugins.py` now owns `plugins list` argument registration and handler wiring while the CLI only attaches the command group.
 - Replaced the placeholder `commands/target.py`, `commands/capture.py`, and `commands/detect.py` modules with real command adapters; the CLI now delegates those parser groups and handlers to command modules while they call the existing target, capture, and detection pipelines.
 - Replaced the placeholder `commands/calibrate.py`, `commands/experiment.py`, `commands/inspect.py`, and `commands/package.py` modules with real command adapters; the CLI now delegates those parser groups and handlers to command modules while they call the calibration, experiment, inspect, and package pipelines.
+- Replaced the placeholder `commands/compare.py` and `commands/simulate.py` modules with real command adapters; the CLI now delegates comparison and simulation parser groups and handlers to command modules while they call the comparison and simulation pipelines.
 
 ## Next Implementation Slice
 
