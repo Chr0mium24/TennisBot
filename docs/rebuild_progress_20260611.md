@@ -257,6 +257,8 @@ Results:
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after complete hardware protocol CLI help coverage; full Python suite is now 79 tests.
 - Verified `.gitignore` covers the hardware protocol output roots with `git check-ignore -v` for representative `captures/local/hardware_*`, `runs/experiments/hardware_*`, `runs/calibrations/hardware_*`, `calibration_packages/*`, and review UI `dist/` paths, and documented those ignored artifact roots in README.
 - Synced the main rebuild architecture document with the current implemented tree: `FrameSet` is documented as living with `CaptureSession` in `contracts/session.py`, the diagnostics layer now lists the hardware validation module, and the detector plugin examples include both strict and relaxed phase decoder ids.
+- Implemented the first-class `simulate session` CLI surface backed by the `synthetic.session` simulator registry; it writes `config.yaml`, `manifest.json`, `observations.json`, `ground_truth.json`, and `summary.md` for synthetic observation sessions.
+- Added integration coverage for `camera-calib-lab simulate session` and top-level CLI help visibility; `uv run pytest tests/integration/test_simulate_cli.py -q` passed with 2 tests.
 
 ## Next Implementation Slice
 

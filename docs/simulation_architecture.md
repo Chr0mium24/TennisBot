@@ -116,7 +116,7 @@ Recommended CLI:
 
 ```bash
 uv run camera-calib-lab simulate session \
-  --config experiments/definitions/synthetic_fast.yaml \
+  --config experiments/presets/synthetic_fast.yaml \
   --output captures/synthetic/fast001
 
 uv run camera-calib-lab simulate phase-pattern \

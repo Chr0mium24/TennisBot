@@ -36,6 +36,7 @@ from camera_calib_lab.experiments.runner import (
 )
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
+from camera_calib_lab.pipelines.simulation_pipeline import run_simulation_session
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
 from camera_calib_lab.registries.targets import target_registry
@@ -133,6 +134,13 @@ def build_parser() -> argparse.ArgumentParser:
     compare_stereo.add_argument("--config", required=True)
     compare_stereo.add_argument("--output", default="")
     compare_stereo.set_defaults(handler=compare_stereo_run)
+
+    simulate = subparsers.add_parser("simulate", help="Generate synthetic simulation artifacts.")
+    simulate_subparsers = simulate.add_subparsers(dest="simulate_command", required=True)
+    simulate_session = simulate_subparsers.add_parser("session", help="Generate a synthetic observation session.")
+    simulate_session.add_argument("--config", required=True)
+    simulate_session.add_argument("--output", required=True)
+    simulate_session.set_defaults(handler=simulate_session_run)
 
     hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
     hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
@@ -355,6 +363,12 @@ def experiment_run(args: argparse.Namespace) -> int:
     result = run_experiment_config(Path(args.config), output)
     print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
     return 0 if str(result.status) in {"ready", "partial"} else 1
+
+
+def simulate_session_run(args: argparse.Namespace) -> int:
+    manifest = run_simulation_session(Path(args.config), Path(args.output))
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0 if manifest.get("status") == "ready" else 1
 
 
 def capture_passive(args: argparse.Namespace) -> int:
