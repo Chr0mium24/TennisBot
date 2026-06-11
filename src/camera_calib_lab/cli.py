@@ -75,6 +75,25 @@ def build_parser() -> argparse.ArgumentParser:
     detect_capture.add_argument("--output", default="")
     detect_capture.set_defaults(handler=capture_detect)
 
+    calibrate = subparsers.add_parser("calibrate", help="Run calibration from a captured session.")
+    calibrate_subparsers = calibrate.add_subparsers(dest="calibrate_command", required=True)
+    run_calibration = calibrate_subparsers.add_parser("run", help="Detect and solve a captured session with a method.")
+    run_calibration.add_argument("--session", required=True)
+    run_calibration.add_argument("--method", default="")
+    run_calibration.add_argument("--output", default="")
+    run_calibration.set_defaults(handler=calibrate_run)
+
+    compare = subparsers.add_parser("compare", help="Run method-comparison experiments.")
+    compare_subparsers = compare.add_subparsers(dest="compare_command", required=True)
+    compare_mono = compare_subparsers.add_parser("mono", help="Run a mono method comparison config.")
+    compare_mono.add_argument("--config", required=True)
+    compare_mono.add_argument("--output", default="")
+    compare_mono.set_defaults(handler=compare_mono_run)
+    compare_stereo = compare_subparsers.add_parser("stereo", help="Run a stereo method comparison config.")
+    compare_stereo.add_argument("--config", required=True)
+    compare_stereo.add_argument("--output", default="")
+    compare_stereo.set_defaults(handler=compare_stereo_run)
+
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
     run_experiment = experiment_subparsers.add_parser("run", help="Run an experiment definition.")
@@ -230,15 +249,115 @@ def capture_detect(args: argparse.Namespace) -> int:
     return 0 if payload["status"] in {"ready", "partial"} else 1
 
 
+def calibrate_run(args: argparse.Namespace) -> int:
+    load_builtin_plugins()
+    session = read_capture_session(Path(args.session))
+    method_id = args.method or default_method_id_for_session(session.target.target_type, session.topology)
+    method = method_registry.get(method_id)
+    if method.topology != session.topology:
+        raise ValueError(f"{method_id} requires {method.topology} observations, but session is {session.topology}")
+    if method.target_id != session.target.target_id:
+        raise ValueError(f"{method_id} expects target {method.target_id}, but session uses {session.target.target_id}")
+    detector = detector_registry.get(method.detector_id)
+    solver = solver_registry.get(method.solver_id)
+    observations = detector.detect(session)
+    calibration = solver.solve(observations)
+    output_dir = Path(args.output) if args.output else Path("runs/calibrations") / f"{session.session_id}_{safe_id(method_id)}"
+    output_dir.mkdir(parents=True, exist_ok=True)
+    observations_path = output_dir / "observations.json"
+    calibration_path = output_dir / "calibration.json"
+    manifest_path = output_dir / "manifest.json"
+    summary_path = output_dir / "summary.md"
+    write_json(observations_path, observations.to_json_dict())
+    write_json(calibration_path, calibration.to_json_dict())
+    manifest = {
+        "schema_version": 1,
+        "status": str(calibration.status),
+        "session": str(args.session),
+        "method": method_id,
+        "target": session.target.to_json_dict(),
+        "detector": method.detector_id,
+        "solver": method.solver_id,
+        "artifacts": {
+            "observations": str(observations_path),
+            "calibration": str(calibration_path),
+            "summary": str(summary_path),
+        },
+        "metrics": calibration.metrics,
+    }
+    write_json(manifest_path, manifest)
+    summary_path.write_text(calibration_summary_markdown(manifest), encoding="utf-8")
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0 if str(calibration.status) in {"ready", "partial"} else 1
+
+
+def compare_mono_run(args: argparse.Namespace) -> int:
+    return compare_run(args, expected_topology="mono")
+
+
+def compare_stereo_run(args: argparse.Namespace) -> int:
+    return compare_run(args, expected_topology="stereo")
+
+
+def compare_run(args: argparse.Namespace, expected_topology: str) -> int:
+    output = Path(args.output) if args.output else None
+    result = run_experiment_config(Path(args.config), output)
+    topology = str(result.dataset.get("topology", ""))
+    if topology != expected_topology:
+        raise ValueError(f"compare {expected_topology} requires a {expected_topology} config, got {topology or 'unknown'}")
+    print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
+    return 0 if str(result.status) in {"ready", "partial"} else 1
+
+
 def detector_id_for_target(target_type: str) -> str:
     defaults = {
         "checkerboard": "checkerboard.opencv",
         "charuco": "charuco.opencv",
+        "circle_grid": "circle_grid.opencv",
         "phase_screen": "phase.multifrequency_decode",
     }
     if target_type not in defaults:
         raise ValueError(f"no default detector for target type: {target_type}")
     return defaults[target_type]
+
+
+def default_method_id_for_session(target_type: str, topology: str) -> str:
+    defaults = {
+        ("checkerboard", "mono"): "checkerboard.mono.opencv",
+        ("checkerboard", "stereo"): "checkerboard.stereo.opencv",
+        ("charuco", "mono"): "charuco.mono.opencv",
+        ("charuco", "stereo"): "charuco.stereo.opencv",
+        ("circle_grid", "mono"): "circle_grid.mono.opencv",
+        ("phase_screen", "mono"): "phase.mono.reprojection.strict",
+        ("phase_screen", "stereo"): "phase.stereo.reprojection.strict",
+    }
+    key = (target_type, topology)
+    if key not in defaults:
+        raise ValueError(f"no default method for target type {target_type} and topology {topology}")
+    return defaults[key]
+
+
+def safe_id(value: str) -> str:
+    return value.replace(".", "_").replace(":", "_").replace("/", "_")
+
+
+def calibration_summary_markdown(manifest: dict[str, object]) -> str:
+    metrics = manifest.get("metrics", {})
+    lines = [
+        f"# Calibration {manifest['method']}",
+        "",
+        f"- status: {manifest['status']}",
+        f"- session: {manifest['session']}",
+        f"- detector: {manifest['detector']}",
+        f"- solver: {manifest['solver']}",
+        "",
+        "## Metrics",
+        "",
+    ]
+    if isinstance(metrics, dict):
+        lines.extend(f"- {key}: {value}" for key, value in sorted(metrics.items()))
+    lines.append("")
+    return "\n".join(lines)
 
 
 def package_export(args: argparse.Namespace) -> int:

@@ -12,7 +12,6 @@ The remaining blockers for calling the rebuild complete are:
 
 1. The architecture document calls for local OpenCV/Qt-style capture GUI workflows. Current Python app modules are workflow wrappers, and the review surface is a Bun browser UI, not a local desktop capture GUI with live preview, keyboard capture, fullscreen target coordination, and review annotations.
 2. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic and dry-run local capture paths, but not real USB camera datasets.
-3. The CLI examples in the architecture include `detect run`, `calibrate run`, and `compare mono/stereo` surfaces. The current CLI supports target generation, passive capture, capture audit/detect, experiments, and package export/verify, but the named compare/calibrate surfaces are not yet first-class commands.
 
 ## Current Evidence
 
@@ -26,7 +25,7 @@ The remaining blockers for calling the rebuild complete are:
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
 - `uv run pytest -q` passed: 33 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
-- `rg -n "not_ported|NotImplemented|TODO|pass$|skeleton|not implemented" src docs README.md frontend/review` produced no matches after the GUI/refinement cleanup.
+- Placeholder keyword scan across source, docs, README, and the review frontend produced no matches after the GUI/refinement cleanup.
 
 ## Requirement Audit
 
@@ -48,9 +47,9 @@ The remaining blockers for calling the rebuild complete are:
 | Reports and review artifacts | `summary.md`, `review.html`, `ranking.csv`, `ranking.svg`, overlay writer, tests | Achieved |
 | Runtime package export and verify | package export/verify code and integration test, OpenCV YAML output | Achieved |
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
+| First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | Python app wrappers exist, but no live desktop preview/fullscreen synchronized capture UI | Incomplete |
 | Real USB camera method comparisons | No hardware-backed real dataset evidence in this repo | Incomplete |
-| Named compare/calibrate CLI surfaces | Config files and experiment runner exist, but example `compare`/`calibrate` commands are not first-class CLI paths | Partial |
 
 ## Image Data Flow Verification
 
@@ -81,6 +80,5 @@ Do not mark the active rebuild goal complete yet.
 
 The next implementation work should focus on one of:
 
-1. Add first-class `calibrate` and `compare` CLI commands that wrap the existing experiment/method infrastructure.
-2. Implement the local desktop capture GUI requirement or explicitly revise the architecture document if the Bun review UI is now the intended GUI scope.
-3. Add real-data comparison fixtures or a documented hardware validation protocol with saved results.
+1. Implement the local desktop capture GUI requirement or explicitly revise the architecture document if the Bun review UI is now the intended GUI scope.
+2. Add real-data comparison fixtures or a documented hardware validation protocol with saved results.

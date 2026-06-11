@@ -145,8 +145,14 @@ Results:
 - The registered `synthetic.session` simulator now returns ready mono/stereo synthetic observations and ground truth instead of a placeholder blocked payload.
 - `uv run pytest tests/unit/test_app_and_refinement.py tests/unit/test_simulation_prediction_and_imaging.py -q` passed after GUI/refinement/simulator work: 8 tests.
 - Added `docs/completion_audit_20260611.md` as the current completion audit.
-- Audit result: core architecture and synthetic/dataflow/package/report pieces are implemented, but the full rebuild goal remains active because local OpenCV/Qt-style capture GUI, hardware-backed real comparisons, and first-class compare/calibrate CLI surfaces are not yet proven complete.
+- Audit result: core architecture and synthetic/dataflow/package/report pieces are implemented, but the full rebuild goal remains active because local OpenCV/Qt-style capture GUI and hardware-backed real comparisons are not yet proven complete.
+- Added first-class `calibrate run`, `compare mono`, and `compare stereo` CLI surfaces.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q` passed after calibrate/compare CLI work: 2 tests.
+- `camera-calib-lab calibrate run --session captures/local/checkerboard_calibrate_smoke --output runs/calibrations/checkerboard_calibrate_smoke` completed with status `ready`.
+- `camera-calib-lab compare mono --config experiments/definitions/synthetic_mono_smoke.yaml --output runs/experiments/compare_mono_smoke` completed with recommendation `checkerboard.mono.opencv`.
+- `camera-calib-lab compare stereo --config experiments/definitions/synthetic_stereo_smoke.yaml --output runs/experiments/compare_stereo_smoke` completed with recommendation `charuco.stereo.opencv`.
+- Updated completion audit: first-class compare/calibrate CLI surfaces are now achieved; remaining blockers are local desktop capture GUI scope and hardware-backed real-data comparison evidence.
 
 ## Next Implementation Slice
 
-1. Implement first-class `calibrate` and `compare` CLI surfaces or complete/revise the local desktop GUI requirement identified by the audit.
+1. Complete or revise the local desktop GUI requirement identified by the audit, then add real-data comparison evidence or a hardware validation protocol.
