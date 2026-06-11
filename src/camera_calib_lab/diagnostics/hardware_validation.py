@@ -220,6 +220,8 @@ def hardware_validation_markdown(result: dict[str, Any]) -> str:
             lines.append(f"- {key}: `{value}`")
     lines.extend(["", "## Failed Checks", ""])
     lines.extend(checks_markdown(result.get("checks", [])))
+    lines.extend(["", "## Check Evidence", ""])
+    lines.extend(check_evidence_markdown(result.get("checks", [])))
     lines.append("")
     return "\n".join(lines)
 
@@ -235,6 +237,19 @@ def checks_markdown(checks: Any) -> list[str]:
         evidence = json.dumps(item.get("evidence"), sort_keys=True)
         lines.append(f"- {item.get('name', 'unknown check')}: `{evidence}`")
     return lines
+
+
+def check_evidence_markdown(checks: Any) -> list[str]:
+    if not isinstance(checks, list) or not checks:
+        return ["- none"]
+    lines = []
+    for item in checks:
+        if not isinstance(item, dict):
+            continue
+        status = "pass" if item.get("accepted") else "fail"
+        evidence = json.dumps(item.get("evidence"), sort_keys=True)
+        lines.append(f"- {status} - {item.get('name', 'unknown check')}: `{evidence}`")
+    return lines or ["- none"]
 
 
 def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dict[str, Any]]:

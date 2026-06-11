@@ -186,6 +186,8 @@ Results:
 - `hardware validate --markdown-output` is now covered by integration tests, and `hardware_validation_markdown` is covered by unit tests.
 - Updated the method comparison protocol so local real phase strict/relaxed and passive method comparisons require review, prediction, ranking, and final hardware validation JSON/Markdown evidence.
 - `uv run pytest -q` passed after final hardware Markdown coverage work: 51 tests.
+- Final hardware validation Markdown now includes full pass/fail check evidence, so accepted real-camera runs remain auditable even when there are no failed checks.
+- `uv run pytest -q` passed after accepted-evidence Markdown work: 52 tests.
 
 ## Next Implementation Slice
 

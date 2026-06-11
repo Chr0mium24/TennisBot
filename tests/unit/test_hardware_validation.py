@@ -171,3 +171,18 @@ def test_hardware_validation_markdown_summarizes_failed_checks(tmp_path: Path) -
     assert "capture is not dry-run" in markdown
     assert "capture has enough views" in markdown
     assert str(capture_dir) in markdown
+
+
+def test_hardware_validation_markdown_keeps_accepted_evidence(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    capture_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(capture_dir / "session.json", {"source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]})
+
+    result = validate_hardware_artifacts(capture_dir, min_accepted_views=2)
+    markdown = hardware_validation_markdown(result)
+
+    assert result["accepted"] is True
+    assert "## Check Evidence" in markdown
+    assert "pass - capture is not dry-run: `false`" in markdown
+    assert "pass - capture source is real: `\"real\"`" in markdown
