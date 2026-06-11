@@ -19,8 +19,10 @@ export const CAMERA_IMAGE_SIZE = { width: 3840, height: 2160 } as const;
 export const VISION_SAMPLE_RATE_HZ = 30;
 export const VISION_NOISE = {
   detectorCenterRmsPx: 0.6,
-  monoCalibrationRmsPx: 1,
-  stereoCalibrationRmsPx: 1,
+  monoCalibrationBiasRmsPx: 1,
+  monoCalibrationResidualRmsPx: 0,
+  stereoCalibrationBiasRmsPx: 6,
+  stereoCalibrationResidualRmsPx: 0,
   renderJitterRmsPx: 0.7,
 } as const;
 

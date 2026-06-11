@@ -49,8 +49,10 @@ export interface CameraImageSize {
 
 export interface VisionNoiseModel {
   detectorCenterRmsPx: number;
-  monoCalibrationRmsPx: number;
-  stereoCalibrationRmsPx: number;
+  monoCalibrationBiasRmsPx: number;
+  monoCalibrationResidualRmsPx: number;
+  stereoCalibrationBiasRmsPx: number;
+  stereoCalibrationResidualRmsPx: number;
   renderJitterRmsPx: number;
 }
 

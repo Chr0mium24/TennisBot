@@ -26,6 +26,7 @@ interface ObserveBallOptions {
   frameId?: number;
   enableNoise?: boolean;
   noise?: Partial<VisionNoiseModel>;
+  noiseRunId?: number | string;
 }
 
 type ProjectionMatrix = [
@@ -39,6 +40,11 @@ interface RectifiedPixel {
   y: number;
 }
 
+interface PixelNoise {
+  dxPx: number;
+  dyPx: number;
+}
+
 export function getRobotStart(): RobotState {
   return { position: new THREE.Vector3(0, 0.0, -5.8), yaw: 0 };
 }
@@ -50,13 +56,15 @@ export function observeBall(
   options: ObserveBallOptions = {},
 ): TrackingObservation {
   const frameId = getVisionFrameId(options);
+  const noiseRunId = String(options.noiseRunId ?? 'default');
   const noise = { ...VISION_NOISE, ...options.noise };
   const enableNoise = options.enableNoise !== false;
-  const stereoNoise = enableNoise ? sampleStereoPairNoise(frameId, noise) : { dxPx: 0, dyPx: 0 };
+  const stereoNoise = enableNoise ? sampleStereoPairNoise(frameId, noiseRunId, noise) : zeroPixelNoise();
 
   const feeds = CAMERA_MOUNTS.map((mount, index) => {
     const pose = getCameraPose(robot, mount, cameraRigOffset);
     const idealProjection = projectToCamera(ballPosition, pose, mount.fov);
+    const monoBias = enableNoise ? sampleMonoCalibrationBias(mount.id, noiseRunId, noise) : zeroPixelNoise();
     const detection = createSimulatedYoloDetection(
       ballPosition,
       idealProjection,
@@ -65,6 +73,7 @@ export function observeBall(
       index,
       frameId,
       noise,
+      monoBias,
       stereoNoise,
       enableNoise,
     );
@@ -174,7 +183,8 @@ function createSimulatedYoloDetection(
   mountIndex: number,
   frameId: number,
   noise: VisionNoiseModel,
-  stereoNoise: { dxPx: number; dyPx: number },
+  monoBias: PixelNoise,
+  stereoNoise: PixelNoise,
   enableNoise: boolean,
 ): SimulatedYoloDetection | null {
   if (!idealProjection.visible) return null;
@@ -183,10 +193,10 @@ function createSimulatedYoloDetection(
   const idealY = idealProjection.y * CAMERA_IMAGE_SIZE.height;
   const baseSeed = hashParts(frameId, mount.id);
   const independentDx = enableNoise
-    ? sampleCenterNoisePx(baseSeed, 'x', noise)
+    ? monoBias.dxPx + sampleFrameCenterNoisePx(baseSeed, 'x', noise)
     : 0;
   const independentDy = enableNoise
-    ? sampleCenterNoisePx(baseSeed, 'y', noise)
+    ? monoBias.dyPx + sampleFrameCenterNoisePx(baseSeed, 'y', noise)
     : 0;
   const pairSign = mountIndex === 0 ? -0.5 : 0.5;
   const dx = independentDx + pairSign * stereoNoise.dxPx;
@@ -207,19 +217,34 @@ function createSimulatedYoloDetection(
   };
 }
 
-function sampleCenterNoisePx(baseSeed: number, axis: 'x' | 'y', noise: VisionNoiseModel): number {
+function sampleFrameCenterNoisePx(baseSeed: number, axis: 'x' | 'y', noise: VisionNoiseModel): number {
   return (
     gaussian(`${baseSeed}:detector:${axis}`) * noise.detectorCenterRmsPx +
-    gaussian(`${baseSeed}:mono:${axis}`) * noise.monoCalibrationRmsPx +
+    gaussian(`${baseSeed}:mono-residual:${axis}`) * noise.monoCalibrationResidualRmsPx +
     gaussian(`${baseSeed}:render:${axis}`) * noise.renderJitterRmsPx
   );
 }
 
-function sampleStereoPairNoise(frameId: number, noise: VisionNoiseModel): { dxPx: number; dyPx: number } {
+function sampleMonoCalibrationBias(mountId: string, noiseRunId: string, noise: VisionNoiseModel): PixelNoise {
   return {
-    dxPx: gaussian(`stereo:${frameId}:x`) * noise.stereoCalibrationRmsPx,
-    dyPx: gaussian(`stereo:${frameId}:y`) * noise.stereoCalibrationRmsPx,
+    dxPx: gaussian(`mono-bias:${noiseRunId}:${mountId}:x`) * noise.monoCalibrationBiasRmsPx,
+    dyPx: gaussian(`mono-bias:${noiseRunId}:${mountId}:y`) * noise.monoCalibrationBiasRmsPx,
   };
+}
+
+function sampleStereoPairNoise(frameId: number, noiseRunId: string, noise: VisionNoiseModel): PixelNoise {
+  return {
+    dxPx:
+      gaussian(`stereo-bias:${noiseRunId}:x`) * noise.stereoCalibrationBiasRmsPx +
+      gaussian(`stereo-residual:${frameId}:x`) * noise.stereoCalibrationResidualRmsPx,
+    dyPx:
+      gaussian(`stereo-bias:${noiseRunId}:y`) * noise.stereoCalibrationBiasRmsPx +
+      gaussian(`stereo-residual:${frameId}:y`) * noise.stereoCalibrationResidualRmsPx,
+  };
+}
+
+function zeroPixelNoise(): PixelNoise {
+  return { dxPx: 0, dyPx: 0 };
 }
 
 function projectionFromDetection(

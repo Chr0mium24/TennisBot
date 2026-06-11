@@ -153,10 +153,12 @@ export function SimulationActors({
         ? observeBall(replayBall, { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset, {
             enableNoise: false,
             timestamp: videoReplay.timestamp,
+            noiseRunId: launchTick,
           })
         : observeBall(new THREE.Vector3(0, 0, 1000), { position: sim.robotPosition, yaw: sim.robotYaw }, cameraRigOffset, {
             enableNoise: false,
             timestamp: videoReplay.timestamp,
+            noiseRunId: launchTick,
           });
       const trackingObservation = replayBall
         ? replayObservation
@@ -187,7 +189,7 @@ export function SimulationActors({
       const trackingObservation = observeBall(state.position, {
         position: sim.robotPosition,
         yaw: sim.robotYaw,
-      }, cameraRigOffset, { timestamp: phaseTime });
+      }, cameraRigOffset, { timestamp: phaseTime, noiseRunId: launchTick });
       const trackingEnabled = sim.phase === 'serve';
       const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
       const predicted = trackingEnabled
@@ -240,7 +242,7 @@ export function SimulationActors({
     const trackingObservation = observeBall(state.position, {
       position: sim.robotPosition,
       yaw: sim.robotYaw,
-    }, cameraRigOffset, { timestamp: phaseTime });
+    }, cameraRigOffset, { timestamp: phaseTime, noiseRunId: launchTick });
     const trackingEnabled = sim.phase === 'serve';
     const estimate = trackingEnabled ? (trackingObservation.estimatedBall ?? sim.lastEstimate) : null;
     const predicted = trackingEnabled
@@ -496,14 +498,27 @@ function createReplayTelemetry(
 }
 
 function createVisionTelemetry(observation: TrackingObservation): NonNullable<TelemetryData['vision']> {
+  const monoCalibrationRmsPx = combinedRms(
+    observation.noise.monoCalibrationBiasRmsPx,
+    observation.noise.monoCalibrationResidualRmsPx,
+  );
+  const stereoCalibrationRmsPx = combinedRms(
+    observation.noise.stereoCalibrationBiasRmsPx,
+    observation.noise.stereoCalibrationResidualRmsPx,
+  );
+
   return {
     pipeline: observation.pipeline,
     frameId: observation.frameId,
     imageWidth: observation.imageSize.width,
     imageHeight: observation.imageSize.height,
     detectorCenterRmsPx: observation.noise.detectorCenterRmsPx,
-    monoCalibrationRmsPx: observation.noise.monoCalibrationRmsPx,
-    stereoCalibrationRmsPx: observation.noise.stereoCalibrationRmsPx,
+    monoCalibrationRmsPx,
+    monoCalibrationBiasRmsPx: observation.noise.monoCalibrationBiasRmsPx,
+    monoCalibrationResidualRmsPx: observation.noise.monoCalibrationResidualRmsPx,
+    stereoCalibrationRmsPx,
+    stereoCalibrationBiasRmsPx: observation.noise.stereoCalibrationBiasRmsPx,
+    stereoCalibrationResidualRmsPx: observation.noise.stereoCalibrationResidualRmsPx,
     renderJitterRmsPx: observation.noise.renderJitterRmsPx,
     reprojectionErrorPx: nullableFixed(observation.reprojectionErrorPx, 3),
     epipolarErrorPx: nullableFixed(observation.epipolarErrorPx, 3),
@@ -544,4 +559,8 @@ function createFeedTelemetry(
 
 function nullableFixed(value: number | null, digits: number): number | null {
   return typeof value === 'number' ? Number(value.toFixed(digits)) : null;
+}
+
+function combinedRms(...values: number[]): number {
+  return Number(Math.sqrt(values.reduce((sum, value) => sum + value * value, 0)).toFixed(3));
 }

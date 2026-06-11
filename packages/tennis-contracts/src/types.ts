@@ -101,7 +101,11 @@ export interface TelemetryVisionPayload {
   imageHeight: number;
   detectorCenterRmsPx: number;
   monoCalibrationRmsPx: number;
+  monoCalibrationBiasRmsPx: number;
+  monoCalibrationResidualRmsPx: number;
   stereoCalibrationRmsPx: number;
+  stereoCalibrationBiasRmsPx: number;
+  stereoCalibrationResidualRmsPx: number;
   renderJitterRmsPx: number;
   reprojectionErrorPx: number | null;
   epipolarErrorPx: number | null;

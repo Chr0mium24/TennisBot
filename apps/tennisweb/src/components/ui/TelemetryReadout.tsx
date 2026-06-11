@@ -19,8 +19,10 @@ export function TelemetryReadout({ telemetry }: TelemetryReadoutProps) {
         <dd className="text-right text-stone-900">{formatVector(telemetry?.estimate ?? null)}</dd>
         <dt className="text-stone-500">视觉链路</dt>
         <dd className="text-right text-stone-900">{formatVisionPipeline(telemetry?.vision?.pipeline)}</dd>
-        <dt className="text-stone-500">标定 RMS</dt>
-        <dd className="text-right text-stone-900">{formatCalibrationRms(telemetry?.vision)}</dd>
+        <dt className="text-stone-500">标定 bias</dt>
+        <dd className="text-right text-stone-900">{formatCalibrationBias(telemetry?.vision)}</dd>
+        <dt className="text-stone-500">标定 residual</dt>
+        <dd className="text-right text-stone-900">{formatCalibrationResidual(telemetry?.vision)}</dd>
         <dt className="text-stone-500">渲染扰动</dt>
         <dd className="text-right text-stone-900">{formatPixels(telemetry?.vision?.renderJitterRmsPx)}</dd>
         <dt className="text-stone-500">重投影</dt>
@@ -81,11 +83,18 @@ function formatVisionPipeline(value: string | undefined): string {
   return value;
 }
 
-function formatCalibrationRms(
+function formatCalibrationBias(
   vision: TelemetryData['vision'] | undefined,
 ): string {
   if (!vision) return '--';
-  return `${vision.monoCalibrationRmsPx.toFixed(1)} / ${vision.stereoCalibrationRmsPx.toFixed(1)} px`;
+  return `${vision.monoCalibrationBiasRmsPx.toFixed(1)} / ${vision.stereoCalibrationBiasRmsPx.toFixed(1)} px`;
+}
+
+function formatCalibrationResidual(
+  vision: TelemetryData['vision'] | undefined,
+): string {
+  if (!vision) return '--';
+  return `${vision.monoCalibrationResidualRmsPx.toFixed(1)} / ${vision.stereoCalibrationResidualRmsPx.toFixed(1)} px`;
 }
 
 function formatPixels(value: number | null | undefined): string {
