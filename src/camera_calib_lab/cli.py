@@ -38,6 +38,7 @@ from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
+from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
     run_simulation_experiment,
@@ -51,8 +52,6 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
-from camera_calib_lab.packaging.export import export_runtime_package
-from camera_calib_lab.packaging.verify import verify_runtime_package
 from camera_calib_lab.io.yaml_io import read_yaml, write_yaml
 
 
@@ -995,13 +994,13 @@ def write_text(path: Path, content: str) -> None:
 
 
 def package_export(args: argparse.Namespace) -> int:
-    package = export_runtime_package(Path(args.run), Path(args.output))
-    print(json.dumps(package.to_json_dict(), indent=2, sort_keys=True))
-    return 0 if str(package.status) == "ready" else 1
+    package = export_package_from_run(Path(args.run), Path(args.output))
+    print(json.dumps(package, indent=2, sort_keys=True))
+    return 0 if str(package.get("status")) == "ready" else 1
 
 
 def package_verify(args: argparse.Namespace) -> int:
     output = Path(args.output) if args.output else None
-    result = verify_runtime_package(Path(args.package_dir), output)
+    result = verify_package_dir(Path(args.package_dir), output)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result.get("accepted") else 1
