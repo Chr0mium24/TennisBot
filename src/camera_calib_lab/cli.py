@@ -135,6 +135,8 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--capture", default="captures/local/hardware_checkerboard_mono")
     hardware_status.add_argument("--calibration", default="runs/calibrations/hardware_checkerboard_mono")
     hardware_status.add_argument("--comparison", default="runs/experiments/hardware_mono_method_compare")
+    hardware_status.add_argument("--phase", default="captures/local/hardware_phase_session")
+    hardware_status.add_argument("--phase-comparison", default="runs/experiments/hardware_phase_gate_compare")
     hardware_status.add_argument("--validation-output", default="runs/experiments/hardware_validation.json")
     hardware_status.add_argument("--min-accepted-views", type=int, default=10)
     hardware_status.add_argument("--output", default="")
@@ -144,6 +146,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_validate.add_argument("--calibration", default="")
     hardware_validate.add_argument("--comparison", default="")
     hardware_validate.add_argument("--phase", default="")
+    hardware_validate.add_argument("--phase-comparison", default="")
     hardware_validate.add_argument("--min-accepted-views", type=int, default=10)
     hardware_validate.add_argument("--output", default="")
     hardware_validate.set_defaults(handler=hardware_validate_run)
@@ -496,6 +499,7 @@ def hardware_validate_run(args: argparse.Namespace) -> int:
         calibration_dir=Path(args.calibration) if args.calibration else None,
         comparison_dir=Path(args.comparison) if args.comparison else None,
         phase_dir=Path(args.phase) if args.phase else None,
+        phase_comparison_dir=Path(args.phase_comparison) if args.phase_comparison else None,
         min_accepted_views=int(args.min_accepted_views),
     )
     if args.output:
@@ -517,6 +521,8 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         capture_dir=Path(args.capture),
         calibration_dir=Path(args.calibration),
         comparison_dir=Path(args.comparison),
+        phase_dir=Path(args.phase),
+        phase_comparison_dir=Path(args.phase_comparison),
         validation_output=Path(args.validation_output),
         min_accepted_views=int(args.min_accepted_views),
     )

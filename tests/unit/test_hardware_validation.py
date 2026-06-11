@@ -14,9 +14,13 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     capture_dir = tmp_path / "capture"
     calibration_dir = tmp_path / "calibration"
     comparison_dir = tmp_path / "comparison"
+    phase_dir = tmp_path / "phase"
+    phase_comparison_dir = tmp_path / "phase_comparison"
     capture_dir.mkdir()
     calibration_dir.mkdir()
     comparison_dir.mkdir()
+    phase_dir.mkdir()
+    phase_comparison_dir.mkdir()
     write_json(
         capture_dir / "manifest.json",
         {"status": "ready", "dry_run": False, "frame_count": 12},
@@ -38,11 +42,43 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     )
     (comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
     write_json(comparison_dir / "prediction.json", {"status": "ready"})
+    write_json(phase_dir / "capture_manifest.json", {"status": "ready"})
+    write_json(
+        phase_dir / "session.json",
+        {
+            "source": "real",
+            "frames": [
+                {
+                    "view_id": "phase_view000",
+                    "frame_role": "phase_sequence",
+                    "frame_paths": ["frames/view000/frame000.png", "frames/view000/frame001.png"],
+                }
+            ],
+        },
+    )
+    write_json(phase_comparison_dir / "manifest.json", {"status": "ready"})
+    write_json(
+        phase_comparison_dir / "result.json",
+        {
+            "status": "ready",
+            "dataset": {"source": "real", "session": str(phase_dir)},
+            "rankings": [{"rank": 1, "method": "phase.mono.reprojection.strict", "score": 0.2}],
+        },
+    )
+    (phase_comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
+    write_json(phase_comparison_dir / "prediction.json", {"status": "ready"})
 
-    result = validate_hardware_artifacts(capture_dir, calibration_dir, comparison_dir)
+    result = validate_hardware_artifacts(
+        capture_dir,
+        calibration_dir,
+        comparison_dir,
+        phase_dir,
+        phase_comparison_dir=phase_comparison_dir,
+    )
 
     assert result["accepted"] is True
     assert result["issue_count"] == 0
+    assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
 
 
 def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:
@@ -83,6 +119,8 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
         capture_dir=tmp_path / "capture",
         calibration_dir=tmp_path / "calibration",
         comparison_dir=tmp_path / "comparison",
+        phase_dir=tmp_path / "phase",
+        phase_comparison_dir=tmp_path / "phase_comparison",
         validation_output=tmp_path / "hardware_validation.json",
         video_paths=[video0],
         env={"DISPLAY": ":0"},
@@ -93,3 +131,5 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert result["missing_paths"]
     assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
     assert any("capture passive-gui" in command for command in result["next_commands"])
+    assert any("capture phase-gui" in command for command in result["next_commands"])
+    assert any("phase.mono.reprojection.strict,phase.mono.reprojection.relaxed" in command for command in result["next_commands"])

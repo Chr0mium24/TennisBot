@@ -12,6 +12,7 @@ def validate_hardware_artifacts(
     comparison_dir: Path | None = None,
     phase_dir: Path | None = None,
     min_accepted_views: int = 10,
+    phase_comparison_dir: Path | None = None,
 ) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     checks.extend(validate_capture_dir(capture_dir, min_accepted_views=min_accepted_views))
@@ -21,6 +22,8 @@ def validate_hardware_artifacts(
         checks.extend(validate_comparison_dir(comparison_dir))
     if phase_dir is not None:
         checks.extend(validate_phase_dir(phase_dir))
+    if phase_comparison_dir is not None:
+        checks.extend(prefixed_checks("phase ", validate_comparison_dir(phase_comparison_dir)))
     accepted = all(check["accepted"] for check in checks)
     return {
         "schema_version": 1,
@@ -30,6 +33,7 @@ def validate_hardware_artifacts(
         "calibration_dir": str(calibration_dir) if calibration_dir else None,
         "comparison_dir": str(comparison_dir) if comparison_dir else None,
         "phase_dir": str(phase_dir) if phase_dir else None,
+        "phase_comparison_dir": str(phase_comparison_dir) if phase_comparison_dir else None,
         "checks": checks,
         "issue_count": sum(1 for check in checks if not check["accepted"]),
     }
@@ -68,6 +72,8 @@ def hardware_status_report(
     capture_dir: Path = Path("captures/local/hardware_checkerboard_mono"),
     calibration_dir: Path = Path("runs/calibrations/hardware_checkerboard_mono"),
     comparison_dir: Path = Path("runs/experiments/hardware_mono_method_compare"),
+    phase_dir: Path = Path("captures/local/hardware_phase_session"),
+    phase_comparison_dir: Path = Path("runs/experiments/hardware_phase_gate_compare"),
     validation_output: Path = Path("runs/experiments/hardware_validation.json"),
     min_accepted_views: int = 10,
     video_paths: list[Path] | None = None,
@@ -78,14 +84,18 @@ def hardware_status_report(
         capture_dir=capture_dir,
         calibration_dir=calibration_dir,
         comparison_dir=comparison_dir,
+        phase_dir=phase_dir,
+        phase_comparison_dir=phase_comparison_dir,
         min_accepted_views=min_accepted_views,
     )
     accepted = bool(probe["accepted"] and validation["accepted"])
-    missing = missing_hardware_paths(capture_dir, calibration_dir, comparison_dir)
+    missing = missing_hardware_paths(capture_dir, calibration_dir, comparison_dir, phase_dir, phase_comparison_dir)
     next_commands = hardware_next_commands(
         capture_dir=capture_dir,
         calibration_dir=calibration_dir,
         comparison_dir=comparison_dir,
+        phase_dir=phase_dir,
+        phase_comparison_dir=phase_comparison_dir,
         validation_output=validation_output,
         include_probe=not probe["accepted"],
     )
@@ -99,7 +109,7 @@ def hardware_status_report(
         "next_commands": next_commands if not accepted else [],
         "notes": [
             "status is non-invasive: it does not open the camera or read frames",
-            "accepted=true requires real, non-dry-run capture artifacts plus ready calibration and comparison outputs",
+            "accepted=true requires real, non-dry-run passive capture plus ready passive and phase comparison outputs",
         ],
     }
 
@@ -108,6 +118,8 @@ def missing_hardware_paths(
     capture_dir: Path,
     calibration_dir: Path,
     comparison_dir: Path,
+    phase_dir: Path,
+    phase_comparison_dir: Path,
 ) -> list[Path]:
     required = [
         capture_dir / "manifest.json",
@@ -118,6 +130,12 @@ def missing_hardware_paths(
         comparison_dir / "manifest.json",
         comparison_dir / "review.html",
         comparison_dir / "prediction.json",
+        phase_dir / "capture_manifest.json",
+        phase_dir / "session.json",
+        phase_comparison_dir / "result.json",
+        phase_comparison_dir / "manifest.json",
+        phase_comparison_dir / "review.html",
+        phase_comparison_dir / "prediction.json",
     ]
     return [path for path in required if not path.exists()]
 
@@ -126,6 +144,8 @@ def hardware_next_commands(
     capture_dir: Path,
     calibration_dir: Path,
     comparison_dir: Path,
+    phase_dir: Path,
+    phase_comparison_dir: Path,
     validation_output: Path,
     include_probe: bool = False,
 ) -> list[str]:
@@ -139,7 +159,9 @@ def hardware_next_commands(
             f"uv run camera-calib-lab capture audit --session {capture_dir} --output runs/experiments/hardware_checkerboard_mono_audit.json",
             f"uv run camera-calib-lab calibrate run --session {capture_dir} --method checkerboard.mono.opencv --output {calibration_dir}",
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
-            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --output {validation_output}",
+            f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
+            f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
+            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output}",
         ]
     )
     return commands
@@ -222,3 +244,7 @@ def read_json(path: Path) -> dict[str, Any]:
 
 def check(name: str, accepted: bool, evidence: Any) -> dict[str, Any]:
     return {"name": name, "accepted": bool(accepted), "evidence": evidence}
+
+
+def prefixed_checks(prefix: str, checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    return [{**item, "name": f"{prefix}{item['name']}"} for item in checks]

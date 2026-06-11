@@ -175,6 +175,10 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             str(tmp_path / "calibration"),
             "--comparison",
             str(tmp_path / "comparison"),
+            "--phase",
+            str(tmp_path / "phase"),
+            "--phase-comparison",
+            str(tmp_path / "phase_comparison"),
             "--output",
             str(report_path),
         ]
@@ -184,4 +188,6 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert exit_code in {0, 1}
     assert report["status"] in {"ready", "partial"}
     assert report["next_commands"]
+    assert any("capture phase-gui" in command for command in report["next_commands"])
+    assert any("--phase-comparison" in command for command in report["next_commands"])
     assert "hardware validate" in report["next_commands"][-1]

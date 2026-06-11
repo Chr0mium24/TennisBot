@@ -90,12 +90,23 @@ uv run camera-calib-lab capture phase-gui \
 
 The phase GUI writes the phase target assets, displays the sequence fullscreen, and captures synchronized camera frame sequences.
 
+Then compare strict and relaxed phase gates against the captured phase session:
+
+```bash
+uv run camera-calib-lab compare mono \
+  --session captures/local/hardware_phase_session \
+  --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed \
+  --output runs/experiments/hardware_phase_gate_compare
+```
+
 Acceptance evidence:
 
 - `capture_manifest.json` status is `ready`.
 - `session.json` contains `frame_role=phase_sequence`.
 - Each accepted view contains the full phase frame count.
 - `phase.multifrequency_decode` can produce an `ObservationSet` with accepted views.
+- `hardware_phase_gate_compare/result.json` contains rankings for strict and relaxed phase methods.
+- `hardware_phase_gate_compare/review.html` and `prediction.json` exist.
 
 ## Completion Gate
 
@@ -112,6 +123,8 @@ uv run camera-calib-lab hardware validate \
   --capture captures/local/hardware_checkerboard_mono \
   --calibration runs/calibrations/hardware_checkerboard_mono \
   --comparison runs/experiments/hardware_mono_method_compare \
+  --phase captures/local/hardware_phase_session \
+  --phase-comparison runs/experiments/hardware_phase_gate_compare \
   --output runs/experiments/hardware_validation.json
 ```
 
@@ -120,5 +133,6 @@ Acceptance evidence:
 - `hardware_validation.json` has `accepted=true`.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The comparison checks prove rankings, review, and prediction artifacts exist.
+- The phase checks prove synchronized sequence capture and strict/relaxed phase comparison artifacts exist.
 
 The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.

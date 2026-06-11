@@ -178,6 +178,8 @@ Results:
 - Added `experiments/definitions/phase_gate_compare.yaml` and updated method comparison docs/configs so strict and relaxed phase gates are separate comparable method variants.
 - `uv run pytest tests/unit/test_registries.py tests/integration/test_phase_decode_experiment.py -q` passed after phase gate work: 5 tests.
 - `camera-calib-lab compare mono --config experiments/definitions/phase_gate_compare.yaml --output runs/experiments/phase_gate_compare` completed with status `ready` and recommendation `phase.mono.reprojection.strict`.
+- Hardware validation now includes the phase display/capture session and strict/relaxed phase comparison output in both `hardware status` next commands and `hardware validate --phase-comparison`.
+- Updated the hardware validation protocol so the completion gate requires passive real-camera calibration/comparison and phase strict/relaxed comparison artifacts.
 
 ## Next Implementation Slice
 
