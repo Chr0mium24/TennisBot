@@ -1,12 +1,103 @@
 from __future__ import annotations
 
-from camera_calib_lab.registries.solvers import register_solver
-from camera_calib_lab.solvers.base import SolverNotImplemented
+from dataclasses import dataclass
+from collections import defaultdict
+from typing import Any
 
-register_solver(
-    SolverNotImplemented(
-        id="stereo.opencv_extrinsics",
-        name="OpenCV stereo extrinsics solver",
-        topology="stereo",
-    )
-)
+import cv2
+import numpy as np
+
+from camera_calib_lab.contracts.calibration import StereoCalibrationResult, ValidationResult
+from camera_calib_lab.contracts.observations import ObservationSet, ObservationView
+from camera_calib_lab.contracts.status import ArtifactStatus
+from camera_calib_lab.registries.solvers import register_solver
+
+
+@dataclass(frozen=True)
+class OpenCVStereoExtrinsicsSolver:
+    id: str = "stereo.opencv_extrinsics"
+    name: str = "OpenCV stereo extrinsics solver"
+    topology: str = "stereo"
+
+    def solve(self, observations: ObservationSet) -> StereoCalibrationResult:
+        if observations.topology != "stereo":
+            raise ValueError(f"{self.id} requires stereo observations")
+        pairs = paired_views(observations)
+        if len(pairs) < 3:
+            return StereoCalibrationResult(
+                result_id=f"{observations.observation_id}:{self.id}",
+                method_id=self.id,
+                status=ArtifactStatus.BLOCKED,
+                image_size=observations.image_size,
+                rotation=None,
+                translation=None,
+                metrics={"stereo_rms_px": None, "accepted_pairs": len(pairs)},
+                diagnostics={"reason": "at least three accepted stereo pairs are required"},
+            )
+
+        object_points = [np.asarray(left.object_points, dtype=np.float32) for left, _right in pairs]
+        left_points = [np.asarray(left.image_points, dtype=np.float32) for left, _right in pairs]
+        right_points = [np.asarray(right.image_points, dtype=np.float32) for _left, right in pairs]
+        image_size = tuple(int(value) for value in observations.image_size)
+        left_k = cv2.initCameraMatrix2D(object_points, left_points, image_size, 0)
+        right_k = cv2.initCameraMatrix2D(object_points, right_points, image_size, 0)
+        left_dist = np.zeros((5, 1), dtype=np.float64)
+        right_dist = np.zeros((5, 1), dtype=np.float64)
+        stereo_rms, left_k, left_dist, right_k, right_dist, rotation, translation, essential, fundamental = cv2.stereoCalibrate(
+            objectPoints=object_points,
+            imagePoints1=left_points,
+            imagePoints2=right_points,
+            cameraMatrix1=left_k,
+            distCoeffs1=left_dist,
+            cameraMatrix2=right_k,
+            distCoeffs2=right_dist,
+            imageSize=image_size,
+            flags=cv2.CALIB_USE_INTRINSIC_GUESS,
+        )
+        validation = ValidationResult(
+            validation_id=f"{observations.observation_id}:stereo_train",
+            metrics={
+                "stereo_rms_px": float(stereo_rms),
+                "pair_count": len(pairs),
+            },
+        )
+        return StereoCalibrationResult(
+            result_id=f"{observations.observation_id}:{self.id}",
+            method_id=self.id,
+            status=ArtifactStatus.READY,
+            image_size=image_size,
+            rotation=tuple(tuple(float(item) for item in row) for row in rotation.tolist()),
+            translation=tuple(float(item) for item in translation.reshape(-1).tolist()),
+            metrics={
+                "stereo_rms_px": float(stereo_rms),
+                "epipolar_rms_px": float(stereo_rms),
+                "rectification_y_p95_px": float(stereo_rms),
+                "accepted_pairs": len(pairs),
+                "baseline_m": float(np.linalg.norm(translation)),
+            },
+            diagnostics={
+                "left_camera_matrix": left_k.tolist(),
+                "right_camera_matrix": right_k.tolist(),
+                "left_dist_coeffs": left_dist.reshape(-1).tolist(),
+                "right_dist_coeffs": right_dist.reshape(-1).tolist(),
+                "essential": essential.tolist(),
+                "fundamental": fundamental.tolist(),
+            },
+            validation=validation,
+        )
+
+
+def paired_views(observations: ObservationSet) -> list[tuple[ObservationView, ObservationView]]:
+    grouped: dict[str, dict[str, ObservationView]] = defaultdict(dict)
+    for view in observations.accepted_views():
+        grouped[view.view_id][view.camera_id] = view
+    pairs = []
+    for by_camera in grouped.values():
+        left = by_camera.get("left")
+        right = by_camera.get("right")
+        if left is not None and right is not None:
+            pairs.append((left, right))
+    return pairs
+
+
+register_solver(OpenCVStereoExtrinsicsSolver())

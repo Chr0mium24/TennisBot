@@ -43,6 +43,11 @@ Results:
 - Primary metric: `validation_rms_px`.
 - Current recommendation: `checkerboard.mono.opencv`.
 - Current smoke RMS: `0.06601786012433561 px` for both checkerboard and ChArUco synthetic observation paths.
+- `synthetic_stereo_smoke` wrote `config.yaml`, `manifest.json`, `result.json`, `summary.md`, and method artifacts.
+- `synthetic_stereo_smoke` status: `ready`.
+- Stereo primary metric: `rectification_y_p95_px`.
+- Current stereo recommendation: `charuco.stereo.opencv`.
+- Current stereo smoke RMS proxy: `0.08279818414547978 px` for both ChArUco and phase synthetic observation paths.
 
 ## Next Implementation Slice
 
@@ -55,6 +60,6 @@ Updated next slice:
 
 1. Port ChArUco target image generation and OpenCV detection into `targets/charuco.py` and `detection/charuco.py`.
 2. Add rendered synthetic passive images so detector plugins are exercised instead of bypassed.
-3. Implement stereo synthetic observations and `stereo.opencv_extrinsics`.
-4. Make `synthetic_stereo_smoke` produce the same standard artifact contract.
-5. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+4. Replace the current stereo RMS proxy metrics with explicit epipolar and rectification residual computations.
+5. Add runtime package export from the synthetic stereo result.
