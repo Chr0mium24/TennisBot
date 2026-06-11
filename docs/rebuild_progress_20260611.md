@@ -305,6 +305,8 @@ Results:
 - Updated runtime package summary Markdown to include a `## Verification` section with accepted status, missing files, and OpenCV YAML acceptance.
 - `uv run pytest tests/integration/test_runtime_package_export.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_synthetic_mono_experiment.py tests/integration/test_synthetic_stereo_experiment.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the runtime package contract work.
 - `uv run pytest -q` passed after the runtime package contract work; the full Python suite is now 104 tests.
+- Synced `docs/completion_audit_20260611.md` with the current architecture-boundary guards, experiment artifact contract, runtime package contract, updated report/package summaries, and current validation counts.
+- `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the completion-audit sync; the full Python suite remains 104 tests and the frontend suite remains 3 Bun tests.
 
 ## Next Implementation Slice
 
