@@ -249,6 +249,11 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     final_evidence_path = tmp_path / "final_hardware_evidence.md"
     final_status_path = tmp_path / "final_hardware_status.json"
     final_status_markdown_path = tmp_path / "final_hardware_status.md"
+    final_audit_path = tmp_path / "final_hardware_completion_audit.json"
+    final_audit_markdown_path = tmp_path / "final_hardware_completion_audit.md"
+    final_completion_audit_path = tmp_path / "final_completion_audit.md"
+    final_completion_audit_output_path = tmp_path / "final_updated_completion_audit.md"
+    final_completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
     finalize_exit_code = main(
         [
             "hardware",
@@ -265,18 +270,31 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
             str(final_status_path),
             "--status-markdown-output",
             str(final_status_markdown_path),
+            "--hardware-audit-output",
+            str(final_audit_path),
+            "--hardware-audit-markdown-output",
+            str(final_audit_markdown_path),
+            "--completion-audit",
+            str(final_completion_audit_path),
+            "--completion-audit-output",
+            str(final_completion_audit_output_path),
             "--min-accepted-views",
             "2",
         ]
     )
     final_validation = json.loads(final_validation_path.read_text(encoding="utf-8"))
     final_status = json.loads(final_status_path.read_text(encoding="utf-8"))
+    final_audit = json.loads(final_audit_path.read_text(encoding="utf-8"))
     final_status_markdown = final_status_markdown_path.read_text(encoding="utf-8")
     assert finalize_exit_code == 1
     assert final_validation["accepted"] is False
     assert final_evidence_path.exists()
     assert "final_status_accepted" not in final_evidence_path.read_text(encoding="utf-8")
     assert final_status["accepted"] is False
+    assert final_audit["accepted"] is False
+    assert "hardware audit must be accepted" in final_audit["completion_audit_error"]
+    assert "# Hardware Completion Audit Gate" in final_audit_markdown_path.read_text(encoding="utf-8")
+    assert not final_completion_audit_output_path.exists()
     assert any(check["name"] == "final validation json exists" and check["accepted"] for check in final_status["final_report_checks"])
     assert any(check["name"] == "final validation json is accepted" and not check["accepted"] for check in final_status["final_report_checks"])
     assert "Final Report Failed Checks" in final_status_markdown
@@ -343,6 +361,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     audit_markdown_path = tmp_path / "hardware_completion_audit.md"
     completion_audit_path = tmp_path / "completion_audit.md"
     completion_audit_output_path = tmp_path / "updated_completion_audit.md"
+    completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
 
     exit_code = main(
         [
@@ -383,10 +402,15 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
 
     validation = json.loads(validation_path.read_text(encoding="utf-8"))
     status = json.loads(status_path.read_text(encoding="utf-8"))
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    audit_markdown = audit_markdown_path.read_text(encoding="utf-8")
+    updated_completion_audit = completion_audit_output_path.read_text(encoding="utf-8")
     evidence = evidence_path.read_text(encoding="utf-8")
     assert exit_code == 0
     assert validation["accepted"] is True
     assert status["accepted"] is True
+    assert audit["accepted"] is True
+    assert audit["completion_audit_output"] == str(completion_audit_output_path)
     assert status["inputs"]["hardware_audit_output"] == str(audit_path)
     assert status["inputs"]["hardware_audit_markdown_output"] == str(audit_markdown_path)
     assert status["inputs"]["completion_audit_path"] == str(completion_audit_path)
@@ -395,10 +419,12 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert f"--output {audit_path}" in status["next_commands"][-1]
     assert f"--completion-audit-output {completion_audit_output_path}" in status["next_commands"][-1]
     assert all(check["accepted"] for check in status["final_report_checks"])
+    assert all(check["accepted"] for check in audit["checks"])
+    assert "# Hardware Completion Audit Gate" in audit_markdown
     assert "final_status_accepted: true" in evidence
     assert "| Achieved |" in evidence
+    assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
 
-    completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
     audit_exit_code = main(
         [
             "hardware",
@@ -417,16 +443,16 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
             str(completion_audit_output_path),
         ]
     )
-    audit = json.loads(audit_path.read_text(encoding="utf-8"))
-    audit_markdown = audit_markdown_path.read_text(encoding="utf-8")
-    updated_completion_audit = completion_audit_output_path.read_text(encoding="utf-8")
+    rerun_audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    rerun_audit_markdown = audit_markdown_path.read_text(encoding="utf-8")
+    rerun_updated_completion_audit = completion_audit_output_path.read_text(encoding="utf-8")
     assert audit_exit_code == 0
-    assert audit["accepted"] is True
-    assert audit["completion_audit_output"] == str(completion_audit_output_path)
-    assert all(check["accepted"] for check in audit["checks"])
-    assert "# Hardware Completion Audit Gate" in audit_markdown
-    assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
-    assert "| Achieved |" in updated_completion_audit
+    assert rerun_audit["accepted"] is True
+    assert rerun_audit["completion_audit_output"] == str(completion_audit_output_path)
+    assert all(check["accepted"] for check in rerun_audit["checks"])
+    assert "# Hardware Completion Audit Gate" in rerun_audit_markdown
+    assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in rerun_updated_completion_audit
+    assert "| Achieved |" in rerun_updated_completion_audit
 
 
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:

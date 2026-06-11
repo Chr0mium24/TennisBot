@@ -148,7 +148,7 @@ The standalone project should pass these before board-web calibration is deleted
 | Local real phase strict vs relaxed | local USB camera/display phase session | strict/relaxed ranking, failure reasons, review HTML, prediction report, and actionable next capture |
 | Local real mono method comparison | local USB camera passive session | best method recommendation, review HTML, prediction report, and final hardware validation JSON/Markdown |
 
-The local real-data rows are considered complete only when `hardware finalize --phase --phase-comparison` writes accepted validation, status-bound evidence, and status reports for the saved passive and phase artifacts, and `hardware audit --completion-audit ...` writes an accepted completion-audit gate report.
+The local real-data rows are considered complete only when `hardware finalize --phase --phase-comparison` writes accepted validation, status-bound evidence, status reports, and an accepted completion-audit gate report for the saved passive and phase artifacts. `hardware audit --completion-audit ...` may be rerun to regenerate the same final gate.
 
 ## Interpreting Results
 

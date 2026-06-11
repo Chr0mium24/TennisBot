@@ -219,7 +219,8 @@ Results:
 - Updated `hardware status` next commands to include the final `hardware audit --completion-audit ...` step and to record audit output/completion-audit paths in status inputs.
 - Tightened `hardware_evidence.md` generation so accepted validation without an accepted final status binding still keeps the completion-audit row Incomplete; only status-bound accepted evidence can emit Achieved.
 - Added matching audit-output and completion-audit path options to `hardware finalize`, and updated generated status commands so custom final audit paths survive the status -> finalize -> audit handoff.
+- Updated `hardware finalize` to write `hardware_completion_audit.json`/`.md` directly and update the completion audit only when that final gate accepts the status-bound evidence.
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` and `hardware audit --completion-audit ...` commands, and mark completion only after `hardware_validation.json`, `hardware_evidence.md`, `hardware_status.json`, and `hardware_completion_audit.json` all show `accepted=true`.
+1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, and mark completion only after `hardware_validation.json`, `hardware_evidence.md`, `hardware_status.json`, and `hardware_completion_audit.json` all show `accepted=true`.

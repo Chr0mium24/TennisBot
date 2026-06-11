@@ -624,6 +624,10 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
     evidence_output = Path(args.evidence_output)
     status_output = Path(args.status_output)
     status_markdown_output = Path(args.status_markdown_output)
+    audit_output = Path(args.hardware_audit_output)
+    audit_markdown_output = Path(args.hardware_audit_markdown_output)
+    completion_audit_path = Path(args.completion_audit)
+    completion_audit_output = Path(args.completion_audit_output)
     validation_result = validate_hardware_artifacts(
         probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
@@ -650,10 +654,10 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
         evidence_output=evidence_output,
         status_output=status_output,
         status_markdown_output=status_markdown_output,
-        hardware_audit_output=Path(args.hardware_audit_output),
-        hardware_audit_markdown_output=Path(args.hardware_audit_markdown_output),
-        completion_audit_path=Path(args.completion_audit),
-        completion_audit_output=Path(args.completion_audit_output),
+        hardware_audit_output=audit_output,
+        hardware_audit_markdown_output=audit_markdown_output,
+        completion_audit_path=completion_audit_path,
+        completion_audit_output=completion_audit_output,
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
     )
@@ -680,17 +684,27 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
             evidence_output=evidence_output,
             status_output=status_output,
             status_markdown_output=status_markdown_output,
-            hardware_audit_output=Path(args.hardware_audit_output),
-            hardware_audit_markdown_output=Path(args.hardware_audit_markdown_output),
-            completion_audit_path=Path(args.completion_audit),
-            completion_audit_output=Path(args.completion_audit_output),
+            hardware_audit_output=audit_output,
+            hardware_audit_markdown_output=audit_markdown_output,
+            completion_audit_path=completion_audit_path,
+            completion_audit_output=completion_audit_output,
             min_accepted_views=int(args.min_accepted_views),
             min_phase_views=int(args.min_phase_views),
         )
         write_json(status_output, status_result)
     write_text(status_markdown_output, hardware_status_markdown(status_result))
+    audit_result = validate_completion_audit_evidence(status_output, evidence_output)
+    audit_result["completion_audit_path"] = str(completion_audit_path)
+    if audit_result["accepted"]:
+        updated_audit = update_completion_audit_markdown(completion_audit_path.read_text(encoding="utf-8"), audit_result)
+        write_text(completion_audit_output, updated_audit)
+        audit_result["completion_audit_output"] = str(completion_audit_output)
+    else:
+        audit_result["completion_audit_error"] = "hardware audit must be accepted before updating completion audit"
+    write_json(audit_output, audit_result)
+    write_text(audit_markdown_output, completion_audit_markdown(audit_result))
     print(json.dumps(status_result, indent=2, sort_keys=True))
-    return 0 if status_result["accepted"] else 1
+    return 0 if audit_result["accepted"] else 1
 
 
 def hardware_audit_run(args: argparse.Namespace) -> int:
