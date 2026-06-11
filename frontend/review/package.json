@@ -1,0 +1,9 @@
+{
+  "name": "camera-calib-lab-review",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "bun build ./src/main.ts --outdir ./dist --target browser && cp ./index.html ./dist/index.html && cp ./src/styles.css ./dist/styles.css"
+  },
+  "devDependencies": {}
+}

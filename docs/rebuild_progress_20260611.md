@@ -115,7 +115,12 @@ Results:
 - `camera-calib-lab package verify --package-dir calibration_packages/synthetic_stereo_smoke --output calibration_packages/synthetic_stereo_smoke_verify` completed with `opencv_yaml.accepted=true`.
 - `uv run pytest tests/integration/test_runtime_package_export.py` passed after OpenCV YAML package work: 1 test.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after OpenCV YAML package work: 20 tests.
+- Added a TypeScript/Bun static review UI under `frontend/review`.
+- The review UI loads CameraCalibLab JSON artifacts in the browser and renders experiment, package, verification, capture, observation, and calibration summaries with metric tables and raw JSON detail.
+- `cd frontend/review && bun run build` completed successfully and generated the review app bundle.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after review UI work: 20 tests.
 
 ## Next Implementation Slice
 
-1. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
+1. Add review UI smoke coverage for representative JSON fixtures.
+2. Extend the UI toward capture-session image review once image artifact paths are served by a local static host.

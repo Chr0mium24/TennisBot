@@ -18,12 +18,20 @@ uv run pytest
 uv run camera-calib-lab plugins list
 ```
 
+Build the review UI:
+
+```bash
+cd frontend/review
+bun run build
+```
+
 ## Current Scope
 
-- local camera capture contracts;
-- passive and active target contracts;
+- local passive capture, audit, and detector handoff;
+- checkerboard, ChArUco, and phase-screen target generation;
 - detector, solver, method, metric, and simulator registries;
-- experiment artifact contract;
-- future ChArUco, checkerboard, circle-grid, and phase workflows.
+- synthetic, rendered passive, and phase decode experiment contracts;
+- runtime package export with JSON and OpenCV YAML;
+- TypeScript/Bun artifact review UI.
 
 See [the rebuild architecture](docs/camera_calib_lab_rebuild_architecture_20260611.md) for the implementation plan.
