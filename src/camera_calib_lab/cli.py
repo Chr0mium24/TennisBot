@@ -20,6 +20,7 @@ from camera_calib_lab.diagnostics.hardware_validation import (
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
+    update_completion_audit_markdown,
     validate_completion_audit_evidence,
     validate_hardware_artifacts,
 )
@@ -189,6 +190,8 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_audit.add_argument("--evidence", default="runs/experiments/hardware_evidence.md")
     hardware_audit.add_argument("--output", default="")
     hardware_audit.add_argument("--markdown-output", default="")
+    hardware_audit.add_argument("--completion-audit", default="")
+    hardware_audit.add_argument("--completion-audit-output", default="")
     hardware_audit.set_defaults(handler=hardware_audit_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
@@ -672,6 +675,16 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
 
 def hardware_audit_run(args: argparse.Namespace) -> int:
     result = validate_completion_audit_evidence(Path(args.status), Path(args.evidence))
+    if args.completion_audit:
+        result["completion_audit_path"] = args.completion_audit
+        if result["accepted"]:
+            completion_audit_path = Path(args.completion_audit)
+            completion_audit_output = Path(args.completion_audit_output) if args.completion_audit_output else completion_audit_path
+            updated_audit = update_completion_audit_markdown(completion_audit_path.read_text(encoding="utf-8"), result)
+            write_text(completion_audit_output, updated_audit)
+            result["completion_audit_output"] = str(completion_audit_output)
+        else:
+            result["completion_audit_error"] = "hardware audit must be accepted before updating completion audit"
     if args.output:
         write_json(Path(args.output), result)
     if args.markdown_output:

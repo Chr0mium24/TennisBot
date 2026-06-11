@@ -215,6 +215,7 @@ Results:
 - Fixed `hardware status` next commands to preserve custom `--min-accepted-views` and `--min-phase-views` thresholds when recommending `hardware finalize`.
 - Added explicit `inputs` and `thresholds` metadata to `hardware_status.json` and surfaced both in `hardware_status.md` for final audit traceability.
 - Added `hardware audit` to verify final status/evidence files are accepted and contain a status-bound achieved audit snippet before updating the completion audit.
+- Added a gated completion-audit updater to `hardware audit`; accepted status-bound hardware evidence can rewrite the Real USB-camera audit row to Achieved, while rejected evidence refuses to write an updated audit.
 
 ## Next Implementation Slice
 

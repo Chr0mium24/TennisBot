@@ -9,9 +9,51 @@ from camera_calib_lab.diagnostics.hardware_validation import (
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
+    update_completion_audit_markdown,
     validate_hardware_artifacts,
     validate_final_report_artifacts,
 )
+
+
+def test_update_completion_audit_markdown_marks_real_usb_gate_achieved() -> None:
+    source = "\n".join(
+        [
+            "# CameraCalibLab Rebuild Completion Audit",
+            "",
+            "## Verdict",
+            "",
+            "The rebuild is substantially implemented, but the full objective is not yet proven complete.",
+            "",
+            "The remaining blockers for calling the rebuild complete are:",
+            "",
+            "1. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic, dry-run local capture paths, and injectable OpenCV app loops, but not real USB camera datasets.",
+            "",
+            "## Requirement Audit",
+            "",
+            "| Requirement | Evidence | Status |",
+            "|---|---|---|",
+            "| Real USB camera method comparisons | no accepted hardware artifact set is saved yet | Incomplete |",
+            "",
+            "## Completion Decision",
+            "",
+            "Do not mark the active rebuild goal complete yet.",
+        ]
+    )
+
+    updated = update_completion_audit_markdown(
+        source,
+        {
+            "accepted": True,
+            "status_path": "runs/experiments/hardware_status.json",
+            "evidence_path": "runs/experiments/hardware_evidence.md",
+        },
+    )
+
+    assert "full objective is proven complete" in updated
+    assert "There are no remaining blockers in this audit." in updated
+    assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated
+    assert "| Achieved |" in updated
+    assert "The active rebuild goal can be marked complete" in updated
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:

@@ -7,6 +7,25 @@ from camera_calib_lab.cli import main
 from camera_calib_lab.io.json_io import write_json
 
 
+def completion_audit_fixture() -> str:
+    return "\n".join(
+        [
+            "# CameraCalibLab Rebuild Completion Audit",
+            "",
+            "## Requirement Audit",
+            "",
+            "| Requirement | Evidence | Status |",
+            "|---|---|---|",
+            "| Real USB camera method comparisons | no accepted hardware artifact set is saved yet | Incomplete |",
+            "",
+            "## Completion Decision",
+            "",
+            "Do not mark the active rebuild goal complete yet.",
+            "",
+        ]
+    )
+
+
 def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:
     probe_report_path = tmp_path / "probe.json"
     capture_dir = tmp_path / "capture"
@@ -280,8 +299,26 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert "final_status_accepted: false" in status_bound_evidence
     assert "| Incomplete |" in status_bound_evidence
 
-    audit_exit_code = main(["hardware", "audit", "--status", str(final_status_path), "--evidence", str(status_bound_evidence_path)])
+    completion_audit_path = tmp_path / "completion_audit.md"
+    completion_audit_output_path = tmp_path / "updated_completion_audit.md"
+    completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
+    audit_exit_code = main(
+        [
+            "hardware",
+            "audit",
+            "--status",
+            str(final_status_path),
+            "--evidence",
+            str(status_bound_evidence_path),
+            "--completion-audit",
+            str(completion_audit_path),
+            "--completion-audit-output",
+            str(completion_audit_output_path),
+        ]
+    )
     assert audit_exit_code == 1
+    assert not completion_audit_output_path.exists()
+    assert completion_audit_path.read_text(encoding="utf-8") == completion_audit_fixture()
 
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
@@ -344,6 +381,9 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
 
     audit_path = tmp_path / "hardware_completion_audit.json"
     audit_markdown_path = tmp_path / "hardware_completion_audit.md"
+    completion_audit_path = tmp_path / "completion_audit.md"
+    completion_audit_output_path = tmp_path / "updated_completion_audit.md"
+    completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
     audit_exit_code = main(
         [
             "hardware",
@@ -356,14 +396,22 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
             str(audit_path),
             "--markdown-output",
             str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_path),
+            "--completion-audit-output",
+            str(completion_audit_output_path),
         ]
     )
     audit = json.loads(audit_path.read_text(encoding="utf-8"))
     audit_markdown = audit_markdown_path.read_text(encoding="utf-8")
+    updated_completion_audit = completion_audit_output_path.read_text(encoding="utf-8")
     assert audit_exit_code == 0
     assert audit["accepted"] is True
+    assert audit["completion_audit_output"] == str(completion_audit_output_path)
     assert all(check["accepted"] for check in audit["checks"])
     assert "# Hardware Completion Audit Gate" in audit_markdown
+    assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
+    assert "| Achieved |" in updated_completion_audit
 
 
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:

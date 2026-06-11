@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 REQUIRED_PHASE_METHODS = ("phase.mono.reprojection.strict", "phase.mono.reprojection.relaxed")
+REAL_USB_COMPLETION_ROW_PREFIX = "| Real USB camera method comparisons |"
 
 
 def validate_hardware_artifacts(
@@ -523,6 +524,52 @@ def completion_audit_markdown(result: dict[str, Any]) -> str:
     lines.extend(check_evidence_markdown(result.get("checks", [])))
     lines.append("")
     return "\n".join(lines)
+
+
+def update_completion_audit_markdown(source_markdown: str, audit_result: dict[str, Any]) -> str:
+    if audit_result.get("accepted") is not True:
+        raise ValueError("completion audit update requires accepted hardware audit evidence")
+    status_path = str(audit_result.get("status_path", ""))
+    evidence_path = str(audit_result.get("evidence_path", ""))
+    lines = source_markdown.splitlines()
+    row_indexes = [index for index, line in enumerate(lines) if line.startswith(REAL_USB_COMPLETION_ROW_PREFIX)]
+    if len(row_indexes) != 1:
+        raise ValueError("completion audit must contain exactly one real USB-camera requirement row")
+    lines[row_indexes[0]] = (
+        f"{REAL_USB_COMPLETION_ROW_PREFIX} `hardware audit` accepted status-bound final hardware evidence; "
+        f"see `{status_path}`, `{evidence_path}`, `hardware_completion_audit.md`, and `hardware_status.md` for full pass/fail evidence | Achieved |"
+    )
+    updated = "\n".join(lines).rstrip() + "\n"
+    updated = updated.replace(
+        "The rebuild is substantially implemented, but the full objective is not yet proven complete.",
+        "The rebuild is implemented, and the full objective is proven complete by the accepted evidence below.",
+    )
+    updated = updated.replace(
+        "The remaining blockers for calling the rebuild complete are:\n\n"
+        "1. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic, dry-run local capture paths, and injectable OpenCV app loops, but not real USB camera datasets.",
+        "There are no remaining blockers in this audit.",
+    )
+    updated = replace_completion_decision(updated, audit_result)
+    return updated
+
+
+def replace_completion_decision(source_markdown: str, audit_result: dict[str, Any]) -> str:
+    heading = "## Completion Decision"
+    if heading not in source_markdown:
+        return source_markdown.rstrip() + "\n\n" + completion_decision_markdown(audit_result)
+    before, _heading, _after = source_markdown.partition(heading)
+    return before.rstrip() + "\n\n" + completion_decision_markdown(audit_result)
+
+
+def completion_decision_markdown(audit_result: dict[str, Any]) -> str:
+    return (
+        "## Completion Decision\n\n"
+        "The active rebuild goal can be marked complete with this generated audit evidence.\n\n"
+        "Accepted final hardware gate:\n\n"
+        "- `hardware audit` accepted the status-bound final hardware evidence.\n"
+        f"- status: `{audit_result.get('status_path', '')}`\n"
+        f"- evidence: `{audit_result.get('evidence_path', '')}`\n"
+    )
 
 
 def checks_markdown(checks: Any) -> list[str]:
