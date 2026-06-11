@@ -301,6 +301,8 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
     lines.extend(checks_markdown(validation.get("checks", [])))
     lines.extend(["", "## Final Report Failed Checks", ""])
     lines.extend(checks_markdown(final_report_checks))
+    lines.extend(["", "## Final Report Check Evidence", ""])
+    lines.extend(check_evidence_markdown(final_report_checks))
     lines.extend(["", "## Next Commands", ""])
     next_commands = report.get("next_commands", [])
     if next_commands:
