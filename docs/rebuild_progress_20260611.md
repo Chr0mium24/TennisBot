@@ -272,6 +272,7 @@ Results:
 - Moved `calibrate run` orchestration from the CLI into `pipelines/calibration_pipeline.py`, including default method resolution, detector/solver execution, calibration artifact writing, manifest writing, and summary Markdown generation.
 - Moved `package export` and `package verify` orchestration into `pipelines/package_pipeline.py`, leaving the CLI as a thin argument/output adapter for runtime package export and verification.
 - Moved capture config parsing and passive capture orchestration into `pipelines/capture_pipeline.py`; `capture passive`, `capture passive-gui`, and `capture phase-gui` now share the same parsed capture request parts instead of duplicating config/session setup inside the CLI.
+- Moved comparison orchestration into `pipelines/comparison_pipeline.py`; config-backed mono/stereo comparisons now wrap the experiment runner there, and session-backed mono comparison owns method compatibility checks, per-method artifacts, rankings, reports, prediction, manifest, and config writing outside the CLI.
 
 ## Next Implementation Slice
 

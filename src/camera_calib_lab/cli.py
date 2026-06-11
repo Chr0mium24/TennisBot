@@ -9,8 +9,6 @@ from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.audit import audit_capture_session
-from camera_calib_lab.contracts.experiment import ExperimentResult
-from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.diagnostics.hardware_validation import (
     completion_audit_markdown,
     completion_audit_update_result,
@@ -24,18 +22,12 @@ from camera_calib_lab.diagnostics.hardware_validation import (
     validate_hardware_completion_bundle,
     validate_hardware_artifacts,
 )
-from camera_calib_lab.experiments.report import experiment_summary_markdown
-from camera_calib_lab.experiments.runner import (
-    rank_method_rows,
-    result_with_artifacts,
-    run_experiment_config,
-    write_experiment_report_artifacts,
-    write_prediction_report,
-)
+from camera_calib_lab.experiments.runner import run_experiment_config
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.capture_pipeline import capture_request_parts_from_config, run_passive_capture_from_config
+from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.simulation_pipeline import (
@@ -51,7 +43,6 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
-from camera_calib_lab.io.yaml_io import write_yaml
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -507,7 +498,13 @@ def calibrate_run(args: argparse.Namespace) -> int:
 
 def compare_mono_run(args: argparse.Namespace) -> int:
     if args.session:
-        return compare_mono_session_run(args)
+        result = run_mono_session_comparison(
+            session_path=Path(args.session),
+            output_dir=Path(args.output) if args.output else None,
+            method_ids=requested_method_ids(str(args.methods or "")),
+        )
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0 if str(result.get("status")) in {"ready", "partial"} else 1
     return compare_run(args, expected_topology="mono")
 
 
@@ -518,93 +515,9 @@ def compare_stereo_run(args: argparse.Namespace) -> int:
 def compare_run(args: argparse.Namespace, expected_topology: str) -> int:
     if not args.config:
         raise ValueError(f"compare {expected_topology} requires --config")
-    output = Path(args.output) if args.output else None
-    result = run_experiment_config(Path(args.config), output)
-    topology = str(result.dataset.get("topology", ""))
-    if topology != expected_topology:
-        raise ValueError(f"compare {expected_topology} requires a {expected_topology} config, got {topology or 'unknown'}")
-    print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
-    return 0 if str(result.status) in {"ready", "partial"} else 1
-
-
-def compare_mono_session_run(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    session = read_capture_session(Path(args.session))
-    if session.topology != "mono":
-        raise ValueError(f"compare mono requires a mono session, got {session.topology}")
-    method_ids = requested_method_ids(args.methods) or compatible_method_ids(session.target.target_id, "mono")
-    output_dir = Path(args.output) if args.output else Path("runs/experiments") / f"{session.session_id}_mono_compare"
-    artifact_dir = output_dir / "artifacts"
-    artifact_dir.mkdir(parents=True, exist_ok=True)
-    method_rows: list[dict[str, object]] = []
-    failures: list[dict[str, object]] = []
-    for method_id in method_ids:
-        method = method_registry.get(method_id)
-        if method.topology != "mono":
-            failures.append({"method": method_id, "reason": "method is not mono"})
-            continue
-        if method.target_id != session.target.target_id:
-            failures.append({"method": method_id, "reason": f"method expects target {method.target_id}"})
-            continue
-        safe_method = safe_id(method_id)
-        detector = detector_registry.get(method.detector_id)
-        solver = solver_registry.get(method.solver_id)
-        observations = detector.detect(session)
-        calibration = solver.solve(observations)
-        write_json(artifact_dir / f"{safe_method}_observations.json", observations.to_json_dict())
-        write_json(artifact_dir / f"{safe_method}_calibration.json", calibration.to_json_dict())
-        method_rows.append(
-            {
-                "method": method_id,
-                "status": str(calibration.status),
-                "metrics": {
-                    **calibration.metrics,
-                    "detection_success_rate": len(observations.accepted_views()) / max(1, len(observations.views)),
-                },
-            }
-        )
-    ready_rows = [row for row in method_rows if row["status"] == "ready"]
-    rankings = rank_method_rows(ready_rows)
-    result = ExperimentResult(
-        experiment_id=f"{session.session_id}_mono_compare",
-        run_id=output_dir.name,
-        status=ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL,
-        dataset={"source": session.source, "topology": "mono", "session": str(args.session), "target": session.target.target_id},
-        methods=tuple(method_ids),
-        metrics={"method_rows": method_rows},
-        rankings=tuple(rankings),
-        failures=tuple(failures),
-        recommendation=str(rankings[0]["method"]) if rankings else None,
-        caveats=("real-session comparison is target-compatible; methods for other targets are reported as failures",),
-    )
-    report_artifacts = write_experiment_report_artifacts(result, output_dir)
-    prediction_artifact = write_prediction_report(result, output_dir)
-    result = result_with_artifacts(result, output_dir, [*report_artifacts, prediction_artifact])
-    write_json(output_dir / "result.json", result.to_json_dict())
-    (output_dir / "summary.md").write_text(experiment_summary_markdown(result), encoding="utf-8")
-    manifest = {
-        "schema_version": 1,
-        "status": str(result.status),
-        "experiment_id": result.experiment_id,
-        "run_dir": str(output_dir),
-        "dataset": result.dataset,
-        "methods": list(method_ids),
-        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
-        "reports": report_artifacts,
-        "prediction": "prediction.json",
-        "root_artifacts": ["prediction.json", "review.html"],
-    }
-    write_json(output_dir / "manifest.json", manifest)
-    write_yaml(
-        output_dir / "config.yaml",
-        {
-            "id": result.experiment_id,
-            "dataset": result.dataset,
-            "methods": list(method_ids),
-        },
-    )
-    print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
-    return 0 if str(result.status) in {"ready", "partial"} else 1
+    result = run_comparison_config(Path(args.config), Path(args.output) if args.output else None, expected_topology)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if str(result.get("status")) in {"ready", "partial"} else 1
 
 
 def hardware_validate_run(args: argparse.Namespace) -> int:
@@ -939,22 +852,6 @@ def write_completion_audit_output(path: Path, content: str, result: dict[str, An
         updated["completion_audit_error"] = str(evidence.get("error", "completion audit output write failed"))
     updated["issue_count"] = sum(1 for item in updated["checks"] if not item["accepted"])
     return updated
-
-
-def requested_method_ids(raw: str) -> list[str]:
-    return [item.strip() for item in raw.split(",") if item.strip()]
-
-
-def compatible_method_ids(target_id: str, topology: str) -> list[str]:
-    return [
-        method_id
-        for method_id in method_registry.ids()
-        if method_registry.get(method_id).topology == topology and method_registry.get(method_id).target_id == target_id
-    ]
-
-
-def safe_id(value: str) -> str:
-    return value.replace(".", "_").replace(":", "_").replace("/", "_")
 
 
 def write_text(path: Path, content: str) -> None:
