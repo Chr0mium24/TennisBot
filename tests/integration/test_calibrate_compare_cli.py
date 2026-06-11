@@ -169,6 +169,7 @@ def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
 
 
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
+    probe_path = tmp_path / "hardware_probe.json"
     report_path = tmp_path / "hardware_status.json"
     markdown_path = tmp_path / "hardware_status.md"
 
@@ -176,6 +177,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
         [
             "hardware",
             "status",
+            "--probe-report",
+            str(probe_path),
             "--capture",
             str(tmp_path / "capture"),
             "--capture-audit",
@@ -200,9 +203,12 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert exit_code in {0, 1}
     assert report["status"] in {"ready", "partial"}
     assert report["next_commands"]
+    assert report["missing_paths"][0] == str(probe_path)
+    assert "hardware probe" in report["next_commands"][0]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
     assert "--capture-audit" in report["next_commands"][-1]
+    assert "--probe-report" in report["next_commands"][-1]
     assert "--markdown-output" in report["next_commands"][-1]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown

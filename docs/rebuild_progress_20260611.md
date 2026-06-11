@@ -199,6 +199,8 @@ Results:
 - `uv run pytest -q` passed after phase capture gate strengthening work: 55 tests.
 - Hardware validation now requires phase hardware comparison results to include and rank both `phase.mono.reprojection.strict` and `phase.mono.reprojection.relaxed`.
 - `uv run pytest -q` passed after phase comparison required-method validation work: 56 tests.
+- Hardware validation now accepts `--probe-report` and verifies saved non-invasive hardware readiness evidence as part of the final gate.
+- `uv run pytest -q` passed after saved probe report validation work: 57 tests.
 
 ## Next Implementation Slice
 

@@ -17,8 +17,11 @@ def validate_hardware_artifacts(
     min_phase_views: int = 3,
     phase_comparison_dir: Path | None = None,
     capture_audit_path: Path | None = None,
+    probe_report_path: Path | None = None,
 ) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
+    if probe_report_path is not None:
+        checks.extend(validate_probe_report(probe_report_path))
     expected_capture_session_id = capture_session_id(capture_dir)
     checks.extend(validate_capture_dir(capture_dir, min_accepted_views=min_accepted_views))
     if capture_audit_path is not None:
@@ -51,6 +54,7 @@ def validate_hardware_artifacts(
         "schema_version": 1,
         "accepted": accepted,
         "status": "ready" if accepted else "partial",
+        "probe_report_path": str(probe_report_path) if probe_report_path else None,
         "capture_dir": str(capture_dir),
         "capture_audit_path": str(capture_audit_path) if capture_audit_path else None,
         "calibration_dir": str(calibration_dir) if calibration_dir else None,
@@ -92,6 +96,7 @@ def probe_hardware_environment(
 
 
 def hardware_status_report(
+    probe_report_path: Path = Path("runs/experiments/hardware_probe.json"),
     capture_dir: Path = Path("captures/local/hardware_checkerboard_mono"),
     capture_audit_path: Path = Path("runs/experiments/hardware_checkerboard_mono_audit.json"),
     calibration_dir: Path = Path("runs/calibrations/hardware_checkerboard_mono"),
@@ -106,6 +111,7 @@ def hardware_status_report(
 ) -> dict[str, Any]:
     probe = probe_hardware_environment(video_paths=video_paths, env=env)
     validation = validate_hardware_artifacts(
+        probe_report_path=probe_report_path,
         capture_dir=capture_dir,
         capture_audit_path=capture_audit_path,
         calibration_dir=calibration_dir,
@@ -117,6 +123,7 @@ def hardware_status_report(
     )
     accepted = bool(probe["accepted"] and validation["accepted"])
     missing = missing_hardware_paths(
+        probe_report_path,
         capture_dir,
         capture_audit_path,
         calibration_dir,
@@ -125,6 +132,7 @@ def hardware_status_report(
         phase_comparison_dir,
     )
     next_commands = hardware_next_commands(
+        probe_report_path=probe_report_path,
         capture_dir=capture_dir,
         capture_audit_path=capture_audit_path,
         calibration_dir=calibration_dir,
@@ -132,7 +140,6 @@ def hardware_status_report(
         phase_dir=phase_dir,
         phase_comparison_dir=phase_comparison_dir,
         validation_output=validation_output,
-        include_probe=not probe["accepted"],
     )
     return {
         "schema_version": 1,
@@ -150,6 +157,7 @@ def hardware_status_report(
 
 
 def missing_hardware_paths(
+    probe_report_path: Path,
     capture_dir: Path,
     capture_audit_path: Path,
     calibration_dir: Path,
@@ -158,6 +166,7 @@ def missing_hardware_paths(
     phase_comparison_dir: Path,
 ) -> list[Path]:
     required = [
+        probe_report_path,
         capture_dir / "manifest.json",
         capture_dir / "session.json",
         capture_audit_path,
@@ -183,6 +192,7 @@ def missing_hardware_paths(
 
 
 def hardware_next_commands(
+    probe_report_path: Path,
     capture_dir: Path,
     capture_audit_path: Path,
     calibration_dir: Path,
@@ -190,12 +200,10 @@ def hardware_next_commands(
     phase_dir: Path,
     phase_comparison_dir: Path,
     validation_output: Path,
-    include_probe: bool = False,
 ) -> list[str]:
     commands = []
     validation_markdown_output = validation_output.with_suffix(".md")
-    if include_probe:
-        commands.append("uv run camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json")
+    commands.append(f"uv run camera-calib-lab hardware probe --output {probe_report_path}")
     commands.extend(
         [
             "uv run camera-calib-lab target generate --target checkerboard.board --output runs/targets/hardware_checkerboard.png --square-px 90 --margin-px 60",
@@ -205,7 +213,7 @@ def hardware_next_commands(
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
-            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
+            f"uv run camera-calib-lab hardware validate --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
         ]
     )
     return commands
@@ -258,6 +266,7 @@ def hardware_validation_markdown(result: dict[str, Any]) -> str:
         "",
     ]
     for key in [
+        "probe_report_path",
         "capture_dir",
         "capture_audit_path",
         "calibration_dir",
@@ -315,6 +324,19 @@ def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dic
         check("capture is not dry-run", manifest.get("dry_run") is False, manifest.get("dry_run")),
         check("capture source is real", session.get("source") == "real", session.get("source")),
         check("capture has enough views", frame_count >= min_accepted_views, frame_count),
+    ]
+
+
+def validate_probe_report(probe_report_path: Path) -> list[dict[str, Any]]:
+    report = read_json(probe_report_path)
+    display = report.get("display", {}) if isinstance(report.get("display", {}), dict) else {}
+    video_devices = report.get("video_devices", []) if isinstance(report.get("video_devices", []), list) else []
+    return [
+        check("probe report exists", probe_report_path.exists(), str(probe_report_path)),
+        check("probe status is ready", report.get("status") == "ready", report.get("status")),
+        check("probe accepted hardware environment", report.get("accepted") is True, report.get("accepted")),
+        check("probe recorded video devices", bool(video_devices), video_devices),
+        check("probe recorded display environment", bool(display.get("DISPLAY") or display.get("WAYLAND_DISPLAY")), display),
     ]
 
 

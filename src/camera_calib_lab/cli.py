@@ -134,6 +134,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_probe.add_argument("--output", default="")
     hardware_probe.set_defaults(handler=hardware_probe_run)
     hardware_status = hardware_subparsers.add_parser("status", help="Report hardware validation status and next commands.")
+    hardware_status.add_argument("--probe-report", default="runs/experiments/hardware_probe.json")
     hardware_status.add_argument("--capture", default="captures/local/hardware_checkerboard_mono")
     hardware_status.add_argument("--capture-audit", default="runs/experiments/hardware_checkerboard_mono_audit.json")
     hardware_status.add_argument("--calibration", default="runs/calibrations/hardware_checkerboard_mono")
@@ -147,6 +148,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--markdown-output", default="")
     hardware_status.set_defaults(handler=hardware_status_run)
     hardware_validate = hardware_subparsers.add_parser("validate", help="Validate saved real-camera protocol outputs.")
+    hardware_validate.add_argument("--probe-report", default="")
     hardware_validate.add_argument("--capture", required=True)
     hardware_validate.add_argument("--capture-audit", default="")
     hardware_validate.add_argument("--calibration", default="")
@@ -503,6 +505,7 @@ def compare_mono_session_run(args: argparse.Namespace) -> int:
 
 def hardware_validate_run(args: argparse.Namespace) -> int:
     result = validate_hardware_artifacts(
+        probe_report_path=Path(args.probe_report) if args.probe_report else None,
         capture_dir=Path(args.capture),
         capture_audit_path=Path(args.capture_audit) if args.capture_audit else None,
         calibration_dir=Path(args.calibration) if args.calibration else None,
@@ -530,6 +533,7 @@ def hardware_probe_run(args: argparse.Namespace) -> int:
 
 def hardware_status_run(args: argparse.Namespace) -> int:
     result = hardware_status_report(
+        probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
         capture_audit_path=Path(args.capture_audit),
         calibration_dir=Path(args.calibration),

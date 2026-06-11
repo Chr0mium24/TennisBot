@@ -13,6 +13,7 @@ from camera_calib_lab.diagnostics.hardware_validation import (
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:
+    probe_report_path = tmp_path / "probe.json"
     capture_dir = tmp_path / "capture"
     capture_audit_path = tmp_path / "capture_audit.json"
     calibration_dir = tmp_path / "calibration"
@@ -24,6 +25,15 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     comparison_dir.mkdir()
     phase_dir.mkdir()
     phase_comparison_dir.mkdir()
+    write_json(
+        probe_report_path,
+        {
+            "status": "ready",
+            "accepted": True,
+            "video_devices": ["/dev/video0"],
+            "display": {"DISPLAY": ":0", "WAYLAND_DISPLAY": ""},
+        },
+    )
     write_json(
         capture_dir / "manifest.json",
         {"status": "ready", "dry_run": False, "frame_count": 12},
@@ -108,6 +118,7 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
         phase_dir,
         phase_comparison_dir=phase_comparison_dir,
         capture_audit_path=capture_audit_path,
+        probe_report_path=probe_report_path,
     )
 
     assert result["accepted"] is True
@@ -115,6 +126,7 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
     assert any(check["name"] == "phase comparison includes method phase.mono.reprojection.relaxed" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase comparison ranks method phase.mono.reprojection.relaxed" and check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "probe accepted hardware environment" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase source is real" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase capture records enough views" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "capture audit status is ready" for check in result["checks"])
@@ -286,6 +298,21 @@ def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:
     assert any(check["name"] == "capture is not dry-run" and not check["accepted"] for check in result["checks"])
 
 
+def test_hardware_validation_rejects_partial_probe_report(tmp_path: Path) -> None:
+    probe_report_path = tmp_path / "probe.json"
+    capture_dir = tmp_path / "capture"
+    capture_dir.mkdir()
+    write_json(probe_report_path, {"status": "partial", "accepted": False, "video_devices": [], "display": {}})
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(capture_dir / "session.json", {"session_id": "capture", "source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]})
+
+    result = validate_hardware_artifacts(capture_dir, probe_report_path=probe_report_path, min_accepted_views=2)
+
+    assert result["accepted"] is False
+    assert any(check["name"] == "probe accepted hardware environment" and not check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "probe recorded video devices" and not check["accepted"] for check in result["checks"])
+
+
 def test_hardware_probe_reports_non_invasive_readiness(tmp_path: Path) -> None:
     video0 = tmp_path / "video0"
     video0.touch()
@@ -309,6 +336,7 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     video0.touch()
 
     result = hardware_status_report(
+        probe_report_path=tmp_path / "probe.json",
         capture_dir=tmp_path / "capture",
         capture_audit_path=tmp_path / "capture_audit.json",
         calibration_dir=tmp_path / "calibration",
@@ -325,6 +353,7 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert result["missing_paths"]
     assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
     assert any("capture passive-gui" in command for command in result["next_commands"])
+    assert any("hardware probe" in command for command in result["next_commands"])
     assert any("capture phase-gui" in command for command in result["next_commands"])
     assert any("phase.mono.reprojection.strict,phase.mono.reprojection.relaxed" in command for command in result["next_commands"])
     assert "--capture-audit" in result["next_commands"][-1]
@@ -333,6 +362,7 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
 
 def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -> None:
     result = hardware_status_report(
+        probe_report_path=tmp_path / "probe.json",
         capture_dir=tmp_path / "capture",
         capture_audit_path=tmp_path / "capture_audit.json",
         calibration_dir=tmp_path / "calibration",

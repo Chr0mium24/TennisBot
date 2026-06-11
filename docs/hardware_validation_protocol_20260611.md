@@ -122,6 +122,7 @@ Then run:
 
 ```bash
 uv run camera-calib-lab hardware validate \
+  --probe-report runs/experiments/hardware_probe.json \
   --capture captures/local/hardware_checkerboard_mono \
   --capture-audit runs/experiments/hardware_checkerboard_mono_audit.json \
   --calibration runs/calibrations/hardware_checkerboard_mono \
@@ -136,6 +137,7 @@ Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
+- The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
 - The calibration checks prove `calibration.json`, `manifest.json`, and `summary.md` exist and belong to the passive capture session.
