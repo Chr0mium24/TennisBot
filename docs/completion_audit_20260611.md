@@ -17,7 +17,7 @@ The remaining blockers for calling the rebuild complete are:
 - Current evidence is based on the worktree state at this audit update.
 - `uv run camera-calib-lab plugins list` reports:
   - targets: `charuco.board`, `checkerboard.board`, `circle_grid.board`, `phase.screen`
-  - detectors: `charuco.opencv`, `checkerboard.opencv`, `circle_grid.opencv`, `phase.multifrequency_decode`
+  - detectors: `charuco.opencv`, `checkerboard.opencv`, `circle_grid.opencv`, `phase.multifrequency_decode`, `phase.multifrequency_decode.relaxed`
   - solvers: `mono.opencv_intrinsics`, `stereo.opencv_extrinsics`
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`

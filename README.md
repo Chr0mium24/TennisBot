@@ -28,7 +28,7 @@ bun run build
 ## Current Scope
 
 - local passive capture, audit, and detector handoff;
-- checkerboard, ChArUco, and phase-screen target generation;
+- checkerboard, ChArUco, circle-grid, and phase-screen target generation;
 - detector, solver, method, metric, and simulator registries;
 - synthetic, rendered passive, and phase decode experiment contracts;
 - first-class `calibrate run`, `compare mono`, and `compare stereo` CLI surfaces;
