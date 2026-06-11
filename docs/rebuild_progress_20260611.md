@@ -310,6 +310,9 @@ Results:
 - Expanded the architecture-boundary guard so runtime source files must not import `legacy/`, `project_context/`, `tennisbotcv`, or old board frontend modules, and `pyproject.toml` package discovery must remain limited to the new `src` tree.
 - `uv run pytest tests/unit/test_architecture_boundaries.py tests/integration/test_cli_plugins.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the legacy-isolation guard.
 - `uv run pytest -q` passed after the legacy-isolation guard; the full Python suite is now 106 tests.
+- Added a CLI surface contract test for the documented top-level command groups, key subcommands, and config/artifact path flags, so parser refactors cannot silently remove planned user-facing entry points.
+- `uv run pytest tests/integration/test_cli_surface_contract.py tests/integration/test_cli_plugins.py tests/integration/test_capture_passive_cli.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the CLI surface contract.
+- `uv run pytest -q` passed after the CLI surface contract; the full Python suite is now 127 tests.
 
 ## Next Implementation Slice
 
