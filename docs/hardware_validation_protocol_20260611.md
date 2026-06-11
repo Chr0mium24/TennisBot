@@ -37,7 +37,7 @@ uv run camera-calib-lab hardware status \
 ```
 
 The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved and match the current hardware artifacts.
-Its generated `hardware finalize` command reuses the status JSON/Markdown output paths so the final reports stay in one evidence bundle.
+Its generated `hardware finalize` command reuses the status JSON/Markdown, hardware-audit, and completion-audit output paths so the final reports stay in one evidence bundle.
 Its generated final `hardware audit` command reuses the status/evidence paths and writes the completion-audit gate output before updating this rebuild audit.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
 The status JSON and Markdown record the exact input paths, audit output paths, completion-audit paths, and thresholds used for the final gate.

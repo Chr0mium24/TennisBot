@@ -339,6 +339,10 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     evidence_path = tmp_path / "hardware_evidence.md"
     status_path = tmp_path / "hardware_status.json"
     status_markdown_path = tmp_path / "hardware_status.md"
+    audit_path = tmp_path / "hardware_completion_audit.json"
+    audit_markdown_path = tmp_path / "hardware_completion_audit.md"
+    completion_audit_path = tmp_path / "completion_audit.md"
+    completion_audit_output_path = tmp_path / "updated_completion_audit.md"
 
     exit_code = main(
         [
@@ -366,6 +370,14 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
             str(status_path),
             "--status-markdown-output",
             str(status_markdown_path),
+            "--hardware-audit-output",
+            str(audit_path),
+            "--hardware-audit-markdown-output",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_path),
+            "--completion-audit-output",
+            str(completion_audit_output_path),
         ]
     )
 
@@ -375,14 +387,17 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert exit_code == 0
     assert validation["accepted"] is True
     assert status["accepted"] is True
+    assert status["inputs"]["hardware_audit_output"] == str(audit_path)
+    assert status["inputs"]["hardware_audit_markdown_output"] == str(audit_markdown_path)
+    assert status["inputs"]["completion_audit_path"] == str(completion_audit_path)
+    assert status["inputs"]["completion_audit_output"] == str(completion_audit_output_path)
+    assert "hardware audit" in status["next_commands"][-1]
+    assert f"--output {audit_path}" in status["next_commands"][-1]
+    assert f"--completion-audit-output {completion_audit_output_path}" in status["next_commands"][-1]
     assert all(check["accepted"] for check in status["final_report_checks"])
     assert "final_status_accepted: true" in evidence
     assert "| Achieved |" in evidence
 
-    audit_path = tmp_path / "hardware_completion_audit.json"
-    audit_markdown_path = tmp_path / "hardware_completion_audit.md"
-    completion_audit_path = tmp_path / "completion_audit.md"
-    completion_audit_output_path = tmp_path / "updated_completion_audit.md"
     completion_audit_path.write_text(completion_audit_fixture(), encoding="utf-8")
     audit_exit_code = main(
         [
@@ -491,6 +506,10 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert "--evidence-output" in report["next_commands"][-2]
     assert f"--status-output {report_path}" in report["next_commands"][-2]
     assert f"--status-markdown-output {markdown_path}" in report["next_commands"][-2]
+    assert f"--hardware-audit-output {hardware_audit_path}" in report["next_commands"][-2]
+    assert f"--hardware-audit-markdown-output {hardware_audit_markdown_path}" in report["next_commands"][-2]
+    assert f"--completion-audit {completion_audit_path}" in report["next_commands"][-2]
+    assert f"--completion-audit-output {completion_audit_output_path}" in report["next_commands"][-2]
     assert "--min-accepted-views 9" in report["next_commands"][-2]
     assert "--min-phase-views 4" in report["next_commands"][-2]
     assert "# Hardware Validation Status" in markdown
