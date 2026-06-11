@@ -211,6 +211,7 @@ Results:
 - Added a completion-audit snippet to `hardware_evidence.md` so accepted hardware runs provide a direct row update for `docs/completion_audit_20260611.md`.
 - Added optional `hardware evidence --status` binding so the generated audit snippet stays incomplete when final status is not accepted, even if validation JSON alone is accepted.
 - Updated final-report validation to accept status-bound evidence only when the bound final status JSON is accepted and contains the current validation result.
+- Updated `hardware finalize` to run a two-pass final status check: accepted runs automatically rewrite status-bound evidence and verify it again, while failed runs keep unbound evidence.
 
 ## Next Implementation Slice
 

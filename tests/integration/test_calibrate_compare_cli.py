@@ -4,6 +4,69 @@ import json
 from pathlib import Path
 
 from camera_calib_lab.cli import main
+from camera_calib_lab.io.json_io import write_json
+
+
+def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:
+    probe_report_path = tmp_path / "probe.json"
+    capture_dir = tmp_path / "capture"
+    capture_audit_path = tmp_path / "capture_audit.json"
+    calibration_dir = tmp_path / "calibration"
+    comparison_dir = tmp_path / "comparison"
+    phase_dir = tmp_path / "phase"
+    phase_comparison_dir = tmp_path / "phase_comparison"
+    for path in [capture_dir, calibration_dir, comparison_dir, phase_dir, phase_comparison_dir]:
+        path.mkdir()
+    write_json(probe_report_path, {"status": "ready", "accepted": True, "video_devices": ["/dev/video0"], "display": {"DISPLAY": ":0"}})
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 12})
+    write_json(
+        capture_dir / "session.json",
+        {"session_id": "hardware_checkerboard_mono", "source": "real", "frames": [{"view_id": f"view{index:03d}"} for index in range(12)]},
+    )
+    write_json(capture_audit_path, {"session_id": "hardware_checkerboard_mono", "status": "ready", "missing_frame_count": 0, "unreadable_frame_count": 0, "frame_set_count": 12})
+    write_json(calibration_dir / "manifest.json", {"status": "ready", "session": str(capture_dir)})
+    write_json(calibration_dir / "calibration.json", {"status": "ready", "metrics": {"validation_rms_px": 0.42}})
+    (calibration_dir / "summary.md").write_text("# Calibration\n", encoding="utf-8")
+    write_json(comparison_dir / "manifest.json", {"status": "ready"})
+    write_json(comparison_dir / "result.json", {"status": "ready", "dataset": {"source": "real", "session": str(capture_dir)}, "rankings": [{"rank": 1, "method": "checkerboard.mono.opencv"}]})
+    (comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
+    write_json(comparison_dir / "prediction.json", {"status": "ready"})
+    (comparison_dir / "artifacts").mkdir()
+    (comparison_dir / "artifacts" / "ranking.csv").write_text("rank,method\n1,checkerboard.mono.opencv\n", encoding="utf-8")
+    (comparison_dir / "artifacts" / "ranking.svg").write_text("<svg></svg>\n", encoding="utf-8")
+    write_json(phase_dir / "capture_manifest.json", {"status": "ready", "session_root": str(phase_dir), "frame_set_count": 3, "phase_frame_count": 2})
+    write_json(
+        phase_dir / "session.json",
+        {
+            "session_id": "hardware_phase_session",
+            "source": "real",
+            "frames": [{"view_id": f"phase_view{index:03d}", "frame_role": "phase_sequence", "frame_paths": [f"frames/view{index:03d}/frame000.png", f"frames/view{index:03d}/frame001.png"]} for index in range(3)],
+        },
+    )
+    write_json(phase_comparison_dir / "manifest.json", {"status": "ready"})
+    write_json(
+        phase_comparison_dir / "result.json",
+        {
+            "status": "ready",
+            "dataset": {"source": "real", "session": str(phase_dir)},
+            "methods": ["phase.mono.reprojection.strict", "phase.mono.reprojection.relaxed"],
+            "rankings": [{"rank": 1, "method": "phase.mono.reprojection.strict"}, {"rank": 2, "method": "phase.mono.reprojection.relaxed"}],
+        },
+    )
+    (phase_comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
+    write_json(phase_comparison_dir / "prediction.json", {"status": "ready"})
+    (phase_comparison_dir / "artifacts").mkdir()
+    (phase_comparison_dir / "artifacts" / "ranking.csv").write_text("rank,method\n1,phase.mono.reprojection.strict\n", encoding="utf-8")
+    (phase_comparison_dir / "artifacts" / "ranking.svg").write_text("<svg></svg>\n", encoding="utf-8")
+    return {
+        "probe": probe_report_path,
+        "capture": capture_dir,
+        "capture_audit": capture_audit_path,
+        "calibration": calibration_dir,
+        "comparison": comparison_dir,
+        "phase": phase_dir,
+        "phase_comparison": phase_comparison_dir,
+    }
 
 
 def test_calibrate_run_solves_captured_mono_session(tmp_path: Path) -> None:
@@ -193,6 +256,7 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert finalize_exit_code == 1
     assert final_validation["accepted"] is False
     assert final_evidence_path.exists()
+    assert "final_status_accepted" not in final_evidence_path.read_text(encoding="utf-8")
     assert final_status["accepted"] is False
     assert any(check["name"] == "final validation json exists" and check["accepted"] for check in final_status["final_report_checks"])
     assert any(check["name"] == "final validation json is accepted" and not check["accepted"] for check in final_status["final_report_checks"])
@@ -227,6 +291,53 @@ def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     assert report["status"] in {"ready", "partial"}
     assert "video_devices" in report
     assert "does not open the camera" in report["notes"][0]
+
+
+def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) -> None:
+    paths = write_real_like_hardware_artifacts(tmp_path)
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    status_path = tmp_path / "hardware_status.json"
+    status_markdown_path = tmp_path / "hardware_status.md"
+
+    exit_code = main(
+        [
+            "hardware",
+            "finalize",
+            "--probe-report",
+            str(paths["probe"]),
+            "--capture",
+            str(paths["capture"]),
+            "--capture-audit",
+            str(paths["capture_audit"]),
+            "--calibration",
+            str(paths["calibration"]),
+            "--comparison",
+            str(paths["comparison"]),
+            "--phase",
+            str(paths["phase"]),
+            "--phase-comparison",
+            str(paths["phase_comparison"]),
+            "--validation-output",
+            str(validation_path),
+            "--evidence-output",
+            str(evidence_path),
+            "--status-output",
+            str(status_path),
+            "--status-markdown-output",
+            str(status_markdown_path),
+        ]
+    )
+
+    validation = json.loads(validation_path.read_text(encoding="utf-8"))
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    evidence = evidence_path.read_text(encoding="utf-8")
+    assert exit_code == 0
+    assert validation["accepted"] is True
+    assert status["accepted"] is True
+    assert all(check["accepted"] for check in status["final_report_checks"])
+    assert "final_status_accepted: true" in evidence
+    assert "| Achieved |" in evidence
 
 
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:

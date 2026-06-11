@@ -598,6 +598,9 @@ def hardware_evidence_run(args: argparse.Namespace) -> int:
 
 def hardware_finalize_run(args: argparse.Namespace) -> int:
     validation_output = Path(args.validation_output)
+    evidence_output = Path(args.evidence_output)
+    status_output = Path(args.status_output)
+    status_markdown_output = Path(args.status_markdown_output)
     validation_result = validate_hardware_artifacts(
         probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
@@ -611,7 +614,7 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
     )
     write_json(validation_output, validation_result)
     write_text(validation_output.with_suffix(".md"), hardware_validation_markdown(validation_result))
-    write_text(Path(args.evidence_output), hardware_evidence_markdown(validation_result, validation_path=validation_output))
+    write_text(evidence_output, hardware_evidence_markdown(validation_result, validation_path=validation_output))
     status_result = hardware_status_report(
         probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
@@ -621,12 +624,40 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
         phase_dir=Path(args.phase),
         phase_comparison_dir=Path(args.phase_comparison),
         validation_output=validation_output,
-        evidence_output=Path(args.evidence_output),
+        evidence_output=evidence_output,
+        status_output=status_output,
+        status_markdown_output=status_markdown_output,
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
     )
-    write_json(Path(args.status_output), status_result)
-    write_text(Path(args.status_markdown_output), hardware_status_markdown(status_result))
+    write_json(status_output, status_result)
+    if status_result["accepted"]:
+        write_text(
+            evidence_output,
+            hardware_evidence_markdown(
+                validation_result,
+                validation_path=validation_output,
+                status_result=status_result,
+                status_path=status_output,
+            ),
+        )
+        status_result = hardware_status_report(
+            probe_report_path=Path(args.probe_report),
+            capture_dir=Path(args.capture),
+            capture_audit_path=Path(args.capture_audit),
+            calibration_dir=Path(args.calibration),
+            comparison_dir=Path(args.comparison),
+            phase_dir=Path(args.phase),
+            phase_comparison_dir=Path(args.phase_comparison),
+            validation_output=validation_output,
+            evidence_output=evidence_output,
+            status_output=status_output,
+            status_markdown_output=status_markdown_output,
+            min_accepted_views=int(args.min_accepted_views),
+            min_phase_views=int(args.min_phase_views),
+        )
+        write_json(status_output, status_result)
+    write_text(status_markdown_output, hardware_status_markdown(status_result))
     print(json.dumps(status_result, indent=2, sort_keys=True))
     return 0 if status_result["accepted"] else 1
 

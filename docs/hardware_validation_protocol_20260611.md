@@ -121,7 +121,7 @@ The rebuild can be considered hardware-validated only after the command outputs 
 - `runs/calibrations/hardware_*`
 - `runs/experiments/hardware_*`
 
-Then run the finalizer, which writes validation JSON/Markdown, writes the evidence Markdown, and re-runs `hardware status` to reject stale or mismatched final reports:
+Then run the finalizer, which writes validation JSON/Markdown, writes evidence Markdown, runs `hardware status`, and, when status is accepted, rewrites status-bound evidence before a second status check:
 
 ```bash
 uv run camera-calib-lab hardware finalize \
@@ -142,9 +142,9 @@ Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
-- `hardware_evidence.md` has `accepted=true`, no failed checks, an accepted-check evidence list, and a completion-audit snippet suitable for updating this rebuild audit.
+- `hardware_evidence.md` has `accepted=true`, `final_status_accepted=true`, no failed checks, an accepted-check evidence list, and a completion-audit snippet suitable for updating this rebuild audit.
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
-- For a status-bound audit snippet, regenerate evidence with `uv run camera-calib-lab hardware evidence --validation runs/experiments/hardware_validation.json --status runs/experiments/hardware_status.json --output runs/experiments/hardware_evidence.md`; `hardware status` accepts that evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
+- `hardware status` accepts status-bound evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
