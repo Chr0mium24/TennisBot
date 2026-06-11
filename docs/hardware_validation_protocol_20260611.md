@@ -52,14 +52,8 @@ Acceptance evidence:
 
 ```bash
 uv run camera-calib-lab compare mono \
-  --config experiments/definitions/synthetic_mono_smoke.yaml \
-  --output runs/experiments/hardware_mono_comparison_baseline
-```
-
-For a true local method comparison, create a real-data comparison config that points at the captured session and run it under:
-
-```text
-runs/experiments/hardware_mono_method_compare/
+  --session captures/local/hardware_checkerboard_mono \
+  --output runs/experiments/hardware_mono_method_compare
 ```
 
 Acceptance evidence:

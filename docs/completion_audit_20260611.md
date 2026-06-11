@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 37 tests.
+- `uv run pytest -q` passed: 38 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - Placeholder keyword scan across source, docs, README, and the review frontend produced no matches after the GUI/refinement cleanup.
 
@@ -46,7 +46,7 @@ The remaining blockers for calling the rebuild complete are:
 | Reports and review artifacts | `summary.md`, `review.html`, `ranking.csv`, `ranking.svg`, overlay writer, tests | Achieved |
 | Runtime package export and verify | package export/verify code and integration test, OpenCV YAML output | Achieved |
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
-| First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, integration tests and smoke commands | Achieved |
+| First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, session-backed `compare mono --session`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | `PassiveCaptureApp` has an OpenCV preview/capture loop; `PhaseCaptureApp` has fullscreen phase display plus synchronized frame-sequence capture; tests use injected frame/key/window adapters | Achieved for MVP workflow |
 | Real USB camera method comparisons | No hardware-backed real dataset evidence in this repo | Incomplete |
 
@@ -70,6 +70,7 @@ Concrete examples:
 - `capture passive --dry-run` writes standard capture session files.
 - `capture audit` validates captured sessions.
 - `capture detect` runs the configured detector and writes observations.
+- `compare mono --session` consumes an already captured mono session and writes ranking/report/prediction artifacts.
 - `experiment run` writes config, manifest, result, summary, prediction, review HTML, rankings, observations, calibration artifacts, and ground-truth comparison metrics for synthetic runs.
 - `package export` writes JSON package artifacts and `calibration_opencv.yaml`.
 

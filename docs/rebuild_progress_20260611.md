@@ -157,6 +157,10 @@ Results:
 - `uv run pytest tests/unit/test_app_and_refinement.py -q` passed after interactive app workflow work: 6 tests.
 - Added `docs/hardware_validation_protocol_20260611.md` with real USB camera/display commands, expected artifacts, and completion gates.
 - Updated completion audit: local OpenCV-style capture GUI is now achieved for the MVP workflow; hardware-backed real-data comparison evidence remains the active blocker.
+- `compare mono` now also accepts `--session`, runs compatible mono methods against an already captured session, and writes the standard experiment artifacts.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q` passed after session-backed compare work: 3 tests.
+- `camera-calib-lab compare mono --session captures/local/checkerboard_compare_smoke --output runs/experiments/checkerboard_compare_smoke` completed with status `ready` and recommendation `checkerboard.mono.opencv`.
+- Updated hardware validation protocol to use `compare mono --session captures/local/hardware_checkerboard_mono`.
 
 ## Next Implementation Slice
 

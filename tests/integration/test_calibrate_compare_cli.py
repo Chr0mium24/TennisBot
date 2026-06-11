@@ -76,3 +76,36 @@ def test_compare_mono_and_stereo_wrap_experiment_runner(tmp_path: Path) -> None:
     assert stereo_result["dataset"]["topology"] == "stereo"
     assert (mono_dir / "review.html").exists()
     assert (stereo_dir / "prediction.json").exists()
+
+
+def test_compare_mono_can_consume_captured_session(tmp_path: Path) -> None:
+    session_dir = tmp_path / "checkerboard_session"
+    compare_dir = tmp_path / "session_compare"
+    assert (
+        main(
+            [
+                "capture",
+                "passive",
+                "--config",
+                "configs/default_checkerboard_capture.yaml",
+                "--output",
+                str(session_dir),
+                "--views",
+                "4",
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+
+    exit_code = main(["compare", "mono", "--session", str(session_dir), "--output", str(compare_dir)])
+
+    assert exit_code == 0
+    result = json.loads((compare_dir / "result.json").read_text(encoding="utf-8"))
+    manifest = json.loads((compare_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert result["status"] == "ready"
+    assert result["dataset"]["session"] == str(session_dir)
+    assert result["recommendation"] == "checkerboard.mono.opencv"
+    assert manifest["prediction"] == "prediction.json"
+    assert (compare_dir / "artifacts" / "checkerboard_mono_opencv_calibration.json").exists()
+    assert (compare_dir / "review.html").exists()
