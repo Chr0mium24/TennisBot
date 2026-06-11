@@ -164,6 +164,7 @@ def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
 
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     report_path = tmp_path / "hardware_status.json"
+    markdown_path = tmp_path / "hardware_status.md"
 
     exit_code = main(
         [
@@ -181,13 +182,19 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             str(tmp_path / "phase_comparison"),
             "--output",
             str(report_path),
+            "--markdown-output",
+            str(markdown_path),
         ]
     )
 
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    markdown = markdown_path.read_text(encoding="utf-8")
     assert exit_code in {0, 1}
     assert report["status"] in {"ready", "partial"}
     assert report["next_commands"]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
+    assert "--markdown-output" in report["next_commands"][-1]
+    assert "# Hardware Validation Status" in markdown
+    assert "capture phase-gui" in markdown
     assert "hardware validate" in report["next_commands"][-1]

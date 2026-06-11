@@ -180,6 +180,9 @@ Results:
 - `camera-calib-lab compare mono --config experiments/definitions/phase_gate_compare.yaml --output runs/experiments/phase_gate_compare` completed with status `ready` and recommendation `phase.mono.reprojection.strict`.
 - Hardware validation now includes the phase display/capture session and strict/relaxed phase comparison output in both `hardware status` next commands and `hardware validate --phase-comparison`.
 - Updated the hardware validation protocol so the completion gate requires passive real-camera calibration/comparison and phase strict/relaxed comparison artifacts.
+- `hardware status` and `hardware validate` now support `--markdown-output`, so real hardware status and final validation results can be saved as Markdown evidence alongside JSON.
+- `uv run pytest -q` passed after hardware Markdown reporting work: 50 tests.
+- `camera-calib-lab hardware status --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` wrote a Markdown status report with probe checks, validation failures, missing artifacts, and next commands.
 
 ## Next Implementation Slice
 

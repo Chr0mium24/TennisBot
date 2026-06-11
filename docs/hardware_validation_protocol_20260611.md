@@ -28,7 +28,8 @@ To see the current validation state and exact next commands, run:
 
 ```bash
 uv run camera-calib-lab hardware status \
-  --output runs/experiments/hardware_status.json
+  --output runs/experiments/hardware_status.json \
+  --markdown-output runs/experiments/hardware_status.md
 ```
 
 ## Passive Mono Validation
@@ -125,12 +126,14 @@ uv run camera-calib-lab hardware validate \
   --comparison runs/experiments/hardware_mono_method_compare \
   --phase captures/local/hardware_phase_session \
   --phase-comparison runs/experiments/hardware_phase_gate_compare \
-  --output runs/experiments/hardware_validation.json
+  --output runs/experiments/hardware_validation.json \
+  --markdown-output runs/experiments/hardware_validation.md
 ```
 
 Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
+- `hardware_validation.md` summarizes the saved inputs and any failed checks.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The comparison checks prove rankings, review, and prediction artifacts exist.
 - The phase checks prove synchronized sequence capture and strict/relaxed phase comparison artifacts exist.

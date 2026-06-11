@@ -4,6 +4,7 @@ from pathlib import Path
 
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.diagnostics.hardware_validation import (
+    hardware_status_markdown,
     hardware_status_report,
     probe_hardware_environment,
     validate_hardware_artifacts,
@@ -133,3 +134,24 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert any("capture passive-gui" in command for command in result["next_commands"])
     assert any("capture phase-gui" in command for command in result["next_commands"])
     assert any("phase.mono.reprojection.strict,phase.mono.reprojection.relaxed" in command for command in result["next_commands"])
+    assert "--markdown-output" in result["next_commands"][-1]
+
+
+def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -> None:
+    result = hardware_status_report(
+        capture_dir=tmp_path / "capture",
+        calibration_dir=tmp_path / "calibration",
+        comparison_dir=tmp_path / "comparison",
+        phase_dir=tmp_path / "phase",
+        phase_comparison_dir=tmp_path / "phase_comparison",
+        validation_output=tmp_path / "hardware_validation.json",
+        video_paths=[],
+        env={},
+    )
+
+    markdown = hardware_status_markdown(result)
+
+    assert "# Hardware Validation Status" in markdown
+    assert "`" + str(tmp_path / "phase" / "capture_manifest.json") + "`" in markdown
+    assert "capture phase-gui" in markdown
+    assert "display environment exists" in markdown

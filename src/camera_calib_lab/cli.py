@@ -14,7 +14,9 @@ from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
+    hardware_status_markdown,
     hardware_status_report,
+    hardware_validation_markdown,
     probe_hardware_environment,
     validate_hardware_artifacts,
 )
@@ -140,6 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--validation-output", default="runs/experiments/hardware_validation.json")
     hardware_status.add_argument("--min-accepted-views", type=int, default=10)
     hardware_status.add_argument("--output", default="")
+    hardware_status.add_argument("--markdown-output", default="")
     hardware_status.set_defaults(handler=hardware_status_run)
     hardware_validate = hardware_subparsers.add_parser("validate", help="Validate saved real-camera protocol outputs.")
     hardware_validate.add_argument("--capture", required=True)
@@ -149,6 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_validate.add_argument("--phase-comparison", default="")
     hardware_validate.add_argument("--min-accepted-views", type=int, default=10)
     hardware_validate.add_argument("--output", default="")
+    hardware_validate.add_argument("--markdown-output", default="")
     hardware_validate.set_defaults(handler=hardware_validate_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
@@ -504,6 +508,8 @@ def hardware_validate_run(args: argparse.Namespace) -> int:
     )
     if args.output:
         write_json(Path(args.output), result)
+    if args.markdown_output:
+        write_text(Path(args.markdown_output), hardware_validation_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 
@@ -528,6 +534,8 @@ def hardware_status_run(args: argparse.Namespace) -> int:
     )
     if args.output:
         write_json(Path(args.output), result)
+    if args.markdown_output:
+        write_text(Path(args.markdown_output), hardware_status_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 
@@ -574,6 +582,11 @@ def default_method_id_for_session(target_type: str, topology: str) -> str:
 
 def safe_id(value: str) -> str:
     return value.replace(".", "_").replace(":", "_").replace("/", "_")
+
+
+def write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(content, encoding="utf-8")
 
 
 def calibration_summary_markdown(manifest: dict[str, object]) -> str:

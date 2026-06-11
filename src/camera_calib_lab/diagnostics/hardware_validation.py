@@ -150,6 +150,7 @@ def hardware_next_commands(
     include_probe: bool = False,
 ) -> list[str]:
     commands = []
+    validation_markdown_output = validation_output.with_suffix(".md")
     if include_probe:
         commands.append("uv run camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json")
     commands.extend(
@@ -161,10 +162,79 @@ def hardware_next_commands(
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
-            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output}",
+            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
         ]
     )
     return commands
+
+
+def hardware_status_markdown(report: dict[str, Any]) -> str:
+    probe = report.get("probe", {}) if isinstance(report.get("probe", {}), dict) else {}
+    validation = report.get("validation", {}) if isinstance(report.get("validation", {}), dict) else {}
+    lines = [
+        "# Hardware Validation Status",
+        "",
+        f"- status: {report.get('status', 'unknown')}",
+        f"- accepted: {str(report.get('accepted', False)).lower()}",
+        f"- probe_status: {probe.get('status', 'unknown')}",
+        f"- validation_status: {validation.get('status', 'unknown')}",
+        "",
+        "## Missing Paths",
+        "",
+    ]
+    missing_paths = report.get("missing_paths", [])
+    if missing_paths:
+        lines.extend(f"- `{path}`" for path in missing_paths)
+    else:
+        lines.append("- none")
+    lines.extend(["", "## Probe Failed Checks", ""])
+    lines.extend(checks_markdown(probe.get("checks", [])))
+    lines.extend(["", "## Validation Failed Checks", ""])
+    lines.extend(checks_markdown(validation.get("checks", [])))
+    lines.extend(["", "## Next Commands", ""])
+    next_commands = report.get("next_commands", [])
+    if next_commands:
+        lines.append("```bash")
+        lines.extend(str(command) for command in next_commands)
+        lines.append("```")
+    else:
+        lines.append("- none")
+    lines.append("")
+    return "\n".join(lines)
+
+
+def hardware_validation_markdown(result: dict[str, Any]) -> str:
+    lines = [
+        "# Hardware Validation Result",
+        "",
+        f"- status: {result.get('status', 'unknown')}",
+        f"- accepted: {str(result.get('accepted', False)).lower()}",
+        f"- issue_count: {result.get('issue_count', 'unknown')}",
+        "",
+        "## Inputs",
+        "",
+    ]
+    for key in ["capture_dir", "calibration_dir", "comparison_dir", "phase_dir", "phase_comparison_dir"]:
+        value = result.get(key)
+        if value:
+            lines.append(f"- {key}: `{value}`")
+    lines.extend(["", "## Failed Checks", ""])
+    lines.extend(checks_markdown(result.get("checks", [])))
+    lines.append("")
+    return "\n".join(lines)
+
+
+def checks_markdown(checks: Any) -> list[str]:
+    if not isinstance(checks, list) or not checks:
+        return ["- none"]
+    failed = [item for item in checks if isinstance(item, dict) and not item.get("accepted")]
+    if not failed:
+        return ["- none"]
+    lines = []
+    for item in failed:
+        evidence = json.dumps(item.get("evidence"), sort_keys=True)
+        lines.append(f"- {item.get('name', 'unknown check')}: `{evidence}`")
+    return lines
 
 
 def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dict[str, Any]]:
