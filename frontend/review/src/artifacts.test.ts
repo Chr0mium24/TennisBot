@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { classifyArtifact, summaryFacts } from "./artifacts";
+import { artifactPathToUrl, captureFramePreviews, classifyArtifact, summaryFacts } from "./artifacts";
 
 test("classifies experiment result artifacts", () => {
   const payload = {
@@ -37,4 +37,28 @@ test("classifies capture manifests", () => {
   const kind = classifyArtifact(payload);
   expect(kind).toBe("capture");
   expect(summaryFacts({ name: "manifest.json", kind, payload })).toContainEqual(["frames", "2"]);
+});
+
+test("prepares capture frame previews for repo-root static hosting", () => {
+  const payload = {
+    session_root: "captures/local/checkerboard_session",
+    frame_count: 1,
+    frames: [
+      {
+        view_id: "view001",
+        camera_id: "cam1",
+        frame_role: "passive",
+        paths: ["captures/local/checkerboard_session/cam1/view001/image.png"],
+      },
+    ],
+  };
+
+  expect(artifactPathToUrl("captures/local/checkerboard_session/cam1/view001/image.png")).toBe(
+    "/captures/local/checkerboard_session/cam1/view001/image.png",
+  );
+  expect(captureFramePreviews(payload)[0]).toMatchObject({
+    viewId: "view001",
+    cameraId: "cam1",
+    src: "/captures/local/checkerboard_session/cam1/view001/image.png",
+  });
 });

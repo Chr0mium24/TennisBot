@@ -279,6 +279,39 @@ td {
   font-size: 13px;
 }
 
+.previewGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 10px;
+}
+
+.previewTile {
+  margin: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  overflow: hidden;
+  background: #fbfbfc;
+}
+
+.previewTile img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: contain;
+  background: #111827;
+}
+
+.previewTile figcaption {
+  display: grid;
+  gap: 2px;
+  padding: 8px;
+  font-size: 12px;
+}
+
+.previewTile figcaption span {
+  color: var(--muted);
+}
+
 pre {
   max-height: 420px;
   overflow: auto;

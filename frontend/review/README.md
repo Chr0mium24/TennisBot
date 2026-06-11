@@ -11,6 +11,17 @@ bun run build
 
 The generated files are written to `dist/`.
 
+## Preview Local Images
+
+Build the UI and serve the repository root so capture paths such as `captures/local/.../image.png` are reachable:
+
+```bash
+bun run build
+bun run serve
+```
+
+Open `http://localhost:4173/frontend/review/dist/`.
+
 ## Inputs
 
 The app accepts CameraCalibLab JSON artifacts such as:

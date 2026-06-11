@@ -1,5 +1,6 @@
 import {
   asObject,
+  captureFramePreviews,
   classifyArtifact,
   isObject,
   methodRows,
@@ -227,7 +228,32 @@ function renderPackage(payload: JsonObject): string {
 
 function renderCapture(payload: JsonObject): string {
   const frames = Array.isArray(payload.frames) ? payload.frames.filter(isObject) : [];
+  const previews = captureFramePreviews(payload).slice(0, 24);
   return `
+    ${
+      previews.length
+        ? `
+      <section class="section">
+        <h3>Image Preview</h3>
+        <div class="previewGrid">
+          ${previews
+            .map(
+              (preview) => `
+                <figure class="previewTile">
+                  <img src="${escapeHtml(preview.src)}" alt="${escapeHtml(preview.viewId)}" loading="lazy" />
+                  <figcaption>
+                    <strong>${escapeHtml(preview.viewId)}</strong>
+                    <span>${escapeHtml(preview.cameraId)} · ${escapeHtml(preview.role)}</span>
+                  </figcaption>
+                </figure>
+              `,
+            )
+            .join("")}
+        </div>
+      </section>
+    `
+        : ""
+    }
     <section class="section">
       <h3>Frames</h3>
       <table>

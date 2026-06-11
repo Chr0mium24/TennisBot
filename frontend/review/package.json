@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "bun build ./src/main.ts --outdir ./dist --target browser && cp ./index.html ./dist/index.html && cp ./src/styles.css ./dist/styles.css",
+    "serve": "bun ./scripts/serve.ts",
     "test": "bun test ./src/*.test.ts"
   },
   "devDependencies": {}

@@ -122,7 +122,12 @@ Results:
 - Added Bun smoke tests for review artifact classification and summary facts.
 - `cd frontend/review && bun test` passed: 2 tests.
 - `cd frontend/review && bun run build` passed after review smoke coverage.
+- Review UI capture manifests now render an image preview grid for frame paths such as `captures/local/.../image.png`.
+- Review UI includes a local Bun static server so `/captures/...`, `/runs/...`, and the built UI can be served from the repository root.
+- `cd frontend/review && bun test` passed after image preview work: 3 tests.
+- `cd frontend/review && bun run build` passed after image preview work.
+- `cd frontend/review && bun ./scripts/serve.ts` served `http://localhost:4173/frontend/review/dist/index.html` successfully during smoke verification.
 
 ## Next Implementation Slice
 
-1. Extend the UI toward capture-session image review once image artifact paths are served by a local static host.
+1. Add a completion audit document mapping the rebuilt implementation to the architecture requirements.

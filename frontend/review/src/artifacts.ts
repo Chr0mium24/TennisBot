@@ -16,6 +16,14 @@ export type DocumentKind =
   | "calibration"
   | "unknown";
 
+export type CaptureFramePreview = {
+  viewId: string;
+  cameraId: string;
+  role: string;
+  path: string;
+  src: string;
+};
+
 export function classifyArtifact(payload: JsonObject): DocumentKind {
   if (typeof payload.experiment_id === "string" && isObject(payload.metrics)) return "experiment";
   if (typeof payload.package_id === "string" && Array.isArray(payload.files)) return "package";
@@ -88,6 +96,33 @@ export function methodRows(payload: JsonObject): JsonObject[] {
   return Array.isArray(rows) ? rows.filter(isObject) : [];
 }
 
+export function captureFramePreviews(payload: JsonObject): CaptureFramePreview[] {
+  const frames = Array.isArray(payload.frames) ? payload.frames.filter(isObject) : [];
+  return frames
+    .map((frame) => {
+      const path = firstPath(frame);
+      if (!path) return null;
+      return {
+        viewId: stringValue(frame.view_id),
+        cameraId: stringValue(frame.camera_id),
+        role: stringValue(frame.frame_role),
+        path,
+        src: artifactPathToUrl(path),
+      };
+    })
+    .filter((preview): preview is CaptureFramePreview => preview !== null);
+}
+
+export function artifactPathToUrl(path: string): string {
+  if (path.startsWith("http://") || path.startsWith("https://") || path.startsWith("data:") || path.startsWith("/")) {
+    return path;
+  }
+  if (path.startsWith("./")) {
+    return path.slice(1);
+  }
+  return `/${path}`;
+}
+
 export function asObject(value: JsonValue | undefined): JsonObject {
   return isObject(value) ? value : {};
 }
@@ -113,4 +148,12 @@ function stringValue(value: JsonValue | undefined): string {
   if (value === null || value === undefined) return "n/a";
   if (typeof value === "object") return Array.isArray(value) ? `${value.length} items` : "object";
   return String(value);
+}
+
+function firstPath(frame: JsonObject): string {
+  const paths = frame.paths;
+  if (Array.isArray(paths) && paths.length > 0) return String(paths[0]);
+  const framePaths = frame.frame_paths;
+  if (Array.isArray(framePaths) && framePaths.length > 0) return String(framePaths[0]);
+  return "";
 }
