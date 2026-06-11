@@ -6,7 +6,7 @@ Date: 2026-06-11
 
 The rebuild is substantially implemented, but the full objective is not yet proven complete.
 
-The core contract-first architecture, plugin registries, target/detector/solver/method split, synthetic experiments, report artifacts, review UI, capture audit/detect handoff, runtime package export, and architecture-boundary guards are implemented and covered by automated smoke tests.
+The core contract-first architecture, plugin registries, target/detector/solver/method split, synthetic experiments, report artifacts, review UI, capture audit/detect handoff, runtime package export, CLI/config validation, and architecture-boundary guards are implemented and covered by automated smoke tests.
 
 The remaining blockers for calling the rebuild complete are:
 
@@ -22,21 +22,23 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 104 tests.
+- `uv run pytest -q` passed: 136 tests.
 - `cd frontend/review && bun test` passed: 3 Bun tests.
 - `cd frontend/review && bun run build` passed and wrote the browser bundle to `frontend/review/dist`.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
 - `camera-calib-lab hardware status --hardware-audit-output runs/experiments/hardware_completion_audit.json --hardware-audit-markdown-output runs/experiments/hardware_completion_audit.md --hardware-completion-output runs/experiments/hardware_completion_bundle.json --hardware-completion-markdown-output runs/experiments/hardware_completion_bundle.md --completion-audit docs/completion_audit_20260611.md --completion-audit-output docs/completion_audit_20260611.md --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` passed non-invasively with `status=partial`, wrote JSON/Markdown reports, and reported the exact missing passive, phase, validation, evidence, finalizer, completion-audit, and final completion-bundle gate commands.
-- `tests/unit/test_architecture_boundaries.py` now guards the CLI/command/pipeline boundary, mono/stereo topology folders and IDs, method target/detector/solver composition, solver data-flow direction, and GUI capture/review scope.
+- `tests/unit/test_architecture_boundaries.py` now guards the CLI/command/pipeline boundary, mono/stereo topology folders and IDs, method target/detector/solver composition, solver data-flow direction, GUI capture/review scope, runtime isolation from legacy reference code, and `src`-only package discovery.
 - `tests/integration/test_experiment_artifact_contract.py` now guards the standard experiment output contract across synthetic mono/stereo, rendered passive mono/stereo, and phase decode runs.
 - `tests/integration/test_runtime_package_export.py` now guards mono and stereo runtime package export/verify contracts.
+- `tests/integration/test_cli_surface_contract.py` now guards the documented top-level CLI groups, key subcommands, and config/artifact path flags.
+- `tests/unit/test_experiment_config.py` now guards experiment config validation for required string fields, non-empty method ids, and mapping-shaped `dataset`/`metrics`/`outputs`.
 - Placeholder keyword scan across source and tests found no `TODO`, placeholder, stub, or not-implemented runtime markers; the only `pass` hits are exception fallbacks in `hardware_pipeline.py`.
 
 ## Requirement Audit
 
 | Requirement | Evidence | Status |
 |---|---|---|
-| Standalone uv Python project | `pyproject.toml`, `uv run` commands, package script `camera-calib-lab` | Achieved |
+| Standalone uv Python project | `pyproject.toml`, `uv run` commands, package script `camera-calib-lab`, and architecture-boundary tests proving `src`-only package discovery with no runtime imports from `legacy/` or `project_context/` | Achieved |
 | TypeScript/Bun frontend project | `frontend/review/package.json`, `bun test`, `bun run build`, `inspect review` manifest CLI | Achieved for review UI |
 | Contract-first artifacts | `contracts/` dataclasses and JSON serialization; tests in `tests/unit/test_contracts.py` | Achieved |
 | Plugin registry model | `registries/`, built-in loader, `plugins list` command, strict/relaxed phase method variants, architecture-boundary tests for command registration and plugin topology | Achieved |
@@ -49,6 +51,7 @@ The remaining blockers for calling the rebuild complete are:
 | Phase target and decode path | `phase.screen`, generated assets, warped phase decode experiment | Achieved |
 | Phase strict and relaxed gate variants | `phase.mono.reprojection.strict`, `phase.mono.reprojection.relaxed`, `phase.stereo.reprojection.strict`, `phase.stereo.reprojection.relaxed`, `phase_gate_compare` smoke, and phase hardware comparison gate in `hardware validate --phase-comparison` | Achieved |
 | First-class simulation CLI surface | `simulate session` writes synthetic session config, observations, ground truth, manifest, and summary artifacts through the simulator registry; `simulate phase-pattern` and `simulate pose-coverage` run the corresponding simulation experiment configs; `simulate predict` writes readiness prediction artifacts from a saved session without inventing calibration results | Achieved |
+| Stable config-first CLI surface | CLI surface contract tests cover documented top-level command groups, key subcommands, and config/session/artifact path flags; experiment config validation rejects malformed config shapes with clear `ValueError`s | Achieved |
 | Imaging-chain simulation layer | `simulation/imaging_chain.py`, unit tests | Achieved |
 | Prediction report layer | `simulation/prediction.py`, `prediction.json`, unit/integration tests | Achieved |
 | Reports and review artifacts | `summary.md` with artifact table, `review.html`, `prediction.json`, `ranking.csv`, `ranking.svg`, overlay writer, cross-run experiment artifact contract tests | Achieved |
@@ -81,6 +84,7 @@ Concrete examples:
 - `compare mono --session` consumes an already captured mono session and writes ranking/report/prediction artifacts.
 - `experiment run` writes config, manifest, result, summary with artifact table, prediction, review HTML, rankings, observations, calibration artifacts, and ground-truth comparison metrics for synthetic runs.
 - `package export` writes JSON package artifacts, topology-specific runtime JSON, `calibration_opencv.yaml`, verification JSON, and summary Markdown with verification status.
+- CLI parser tests guard the documented command groups and config/artifact path flags so the user-facing surface stays stable while command adapters and pipelines evolve.
 
 ## Completion Decision
 

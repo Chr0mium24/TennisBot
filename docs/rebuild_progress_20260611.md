@@ -316,6 +316,8 @@ Results:
 - Added experiment config validation for required `id`/`title`, non-empty method ids, and mapping-shaped `dataset`/`metrics`/`outputs` fields so config-driven CLI paths fail with clear `ValueError`s instead of implicit key/type errors.
 - `uv run pytest tests/unit/test_experiment_config.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the experiment config validation work.
 - `uv run pytest -q` passed after the experiment config validation work; the full Python suite is now 136 tests.
+- Synced `docs/completion_audit_20260611.md` with the legacy-isolation guard, CLI surface contract, experiment config validation, and current validation counts.
+- `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the completion-audit sync; the full Python suite remains 136 tests and the frontend suite remains 3 Bun tests.
 
 ## Next Implementation Slice
 
