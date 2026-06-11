@@ -135,7 +135,7 @@ def hardware_status_report(
         validation_output,
         evidence_output,
     )
-    final_report_checks = validate_final_report_artifacts(validation_output, evidence_output, validation)
+    final_report_checks = validate_final_report_artifacts(validation_output, evidence_output, validation, status_output=status_output)
     final_reports_accepted = all(item["accepted"] for item in final_report_checks)
     accepted = bool(probe["accepted"] and validation["accepted"] and final_reports_accepted)
     next_commands = hardware_next_commands(
@@ -215,13 +215,27 @@ def validate_final_report_artifacts(
     validation_output: Path,
     evidence_output: Path,
     expected_validation: dict[str, Any],
+    status_output: Path | None = None,
 ) -> list[dict[str, Any]]:
     validation_markdown_output = validation_output.with_suffix(".md")
     saved_validation = read_json(validation_output)
     saved_validation_markdown = read_text(validation_markdown_output)
     saved_evidence_markdown = read_text(evidence_output)
+    saved_status = read_json(status_output) if status_output is not None else {}
     expected_validation_markdown = hardware_validation_markdown(expected_validation)
     expected_evidence_markdown = hardware_evidence_markdown(expected_validation, validation_path=validation_output)
+    expected_status_bound_evidence_markdown = hardware_evidence_markdown(
+        expected_validation,
+        validation_path=validation_output,
+        status_result=saved_status,
+        status_path=status_output,
+    )
+    saved_status_matches_current_validation = saved_status.get("validation") == expected_validation
+    evidence_matches_current_artifacts = saved_evidence_markdown == expected_evidence_markdown or (
+        saved_status.get("accepted") is True
+        and saved_status_matches_current_validation
+        and saved_evidence_markdown == expected_status_bound_evidence_markdown
+    )
     return [
         check("final validation json exists", validation_output.exists(), str(validation_output)),
         check("final validation markdown exists", validation_markdown_output.exists(), str(validation_markdown_output)),
@@ -230,8 +244,26 @@ def validate_final_report_artifacts(
         check("final validation json has no issues", saved_validation.get("issue_count") == 0, saved_validation.get("issue_count")),
         check("final validation json matches current artifacts", saved_validation == expected_validation, validation_output_compare_evidence(saved_validation, expected_validation)),
         check("final validation markdown matches current artifacts", saved_validation_markdown == expected_validation_markdown, str(validation_markdown_output)),
-        check("final evidence markdown matches current artifacts", saved_evidence_markdown == expected_evidence_markdown, str(evidence_output)),
+        check(
+            "final evidence markdown matches current artifacts",
+            evidence_matches_current_artifacts,
+            final_evidence_compare_evidence(evidence_output, status_output, saved_status, saved_status_matches_current_validation),
+        ),
     ]
+
+
+def final_evidence_compare_evidence(
+    evidence_output: Path,
+    status_output: Path | None,
+    saved_status: dict[str, Any],
+    status_validation_matches_current: bool,
+) -> dict[str, Any]:
+    return {
+        "evidence": str(evidence_output),
+        "status": str(status_output) if status_output is not None else None,
+        "status_accepted": saved_status.get("accepted"),
+        "status_validation_matches_current": status_validation_matches_current,
+    }
 
 
 def validation_output_compare_evidence(saved_validation: dict[str, Any], expected_validation: dict[str, Any]) -> dict[str, Any]:

@@ -210,6 +210,7 @@ Results:
 - Added full final-report pass/fail evidence to `hardware_status.md` so accepted final reports remain auditable, not just silent when no failures exist.
 - Added a completion-audit snippet to `hardware_evidence.md` so accepted hardware runs provide a direct row update for `docs/completion_audit_20260611.md`.
 - Added optional `hardware evidence --status` binding so the generated audit snippet stays incomplete when final status is not accepted, even if validation JSON alone is accepted.
+- Updated final-report validation to accept status-bound evidence only when the bound final status JSON is accepted and contains the current validation result.
 
 ## Next Implementation Slice
 

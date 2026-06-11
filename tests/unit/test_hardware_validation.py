@@ -414,6 +414,84 @@ def test_final_report_artifacts_reject_stale_evidence_markdown(tmp_path: Path) -
     assert any(check["name"] == "final evidence markdown matches current artifacts" and not check["accepted"] for check in checks)
 
 
+def test_final_report_artifacts_accept_status_bound_evidence_markdown(tmp_path: Path) -> None:
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    status_path = tmp_path / "hardware_status.json"
+    result = {
+        "schema_version": 1,
+        "accepted": True,
+        "status": "ready",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+        "issue_count": 0,
+    }
+    status = {"accepted": True, "status": "ready", "validation": result}
+    write_json(validation_path, result)
+    write_json(status_path, status)
+    validation_path.with_suffix(".md").write_text(hardware_validation_markdown(result), encoding="utf-8")
+    evidence_path.write_text(
+        hardware_evidence_markdown(result, validation_path=validation_path, status_result=status, status_path=status_path),
+        encoding="utf-8",
+    )
+
+    checks = validate_final_report_artifacts(validation_path, evidence_path, result, status_output=status_path)
+
+    assert all(check["accepted"] for check in checks)
+
+
+def test_final_report_artifacts_reject_status_bound_evidence_when_status_not_accepted(tmp_path: Path) -> None:
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    status_path = tmp_path / "hardware_status.json"
+    result = {
+        "schema_version": 1,
+        "accepted": True,
+        "status": "ready",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+        "issue_count": 0,
+    }
+    status = {"accepted": False, "status": "partial"}
+    write_json(validation_path, result)
+    write_json(status_path, status)
+    validation_path.with_suffix(".md").write_text(hardware_validation_markdown(result), encoding="utf-8")
+    evidence_path.write_text(
+        hardware_evidence_markdown(result, validation_path=validation_path, status_result=status, status_path=status_path),
+        encoding="utf-8",
+    )
+
+    checks = validate_final_report_artifacts(validation_path, evidence_path, result, status_output=status_path)
+
+    assert any(check["name"] == "final evidence markdown matches current artifacts" and not check["accepted"] for check in checks)
+
+
+def test_final_report_artifacts_reject_status_bound_evidence_when_status_is_stale(tmp_path: Path) -> None:
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    status_path = tmp_path / "hardware_status.json"
+    result = {
+        "schema_version": 1,
+        "accepted": True,
+        "status": "ready",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+        "issue_count": 0,
+    }
+    stale_status = {"accepted": True, "status": "ready", "validation": {**result, "issue_count": 99}}
+    write_json(validation_path, result)
+    write_json(status_path, stale_status)
+    validation_path.with_suffix(".md").write_text(hardware_validation_markdown(result), encoding="utf-8")
+    evidence_path.write_text(
+        hardware_evidence_markdown(result, validation_path=validation_path, status_result=stale_status, status_path=status_path),
+        encoding="utf-8",
+    )
+
+    checks = validate_final_report_artifacts(validation_path, evidence_path, result, status_output=status_path)
+
+    assert any(check["name"] == "final evidence markdown matches current artifacts" and not check["accepted"] for check in checks)
+
+
 def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -> None:
     result = hardware_status_report(
         probe_report_path=tmp_path / "probe.json",
