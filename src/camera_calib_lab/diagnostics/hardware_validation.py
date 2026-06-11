@@ -253,7 +253,8 @@ def hardware_next_commands(
     evidence_output: Path,
 ) -> list[str]:
     commands = []
-    validation_markdown_output = validation_output.with_suffix(".md")
+    status_output = validation_output.with_name("hardware_status.json")
+    status_markdown_output = status_output.with_suffix(".md")
     commands.append(f"uv run camera-calib-lab hardware probe --output {probe_report_path}")
     commands.extend(
         [
@@ -264,8 +265,7 @@ def hardware_next_commands(
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
-            f"uv run camera-calib-lab hardware validate --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
-            f"uv run camera-calib-lab hardware evidence --validation {validation_output} --output {evidence_output}",
+            f"uv run camera-calib-lab hardware finalize --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --validation-output {validation_output} --evidence-output {evidence_output} --status-output {status_output} --status-markdown-output {status_markdown_output}",
         ]
     )
     return commands

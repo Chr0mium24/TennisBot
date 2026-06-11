@@ -166,6 +166,21 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_evidence.add_argument("--validation", required=True)
     hardware_evidence.add_argument("--output", default="")
     hardware_evidence.set_defaults(handler=hardware_evidence_run)
+    hardware_finalize = hardware_subparsers.add_parser("finalize", help="Write and verify final hardware validation evidence.")
+    hardware_finalize.add_argument("--probe-report", default="runs/experiments/hardware_probe.json")
+    hardware_finalize.add_argument("--capture", default="captures/local/hardware_checkerboard_mono")
+    hardware_finalize.add_argument("--capture-audit", default="runs/experiments/hardware_checkerboard_mono_audit.json")
+    hardware_finalize.add_argument("--calibration", default="runs/calibrations/hardware_checkerboard_mono")
+    hardware_finalize.add_argument("--comparison", default="runs/experiments/hardware_mono_method_compare")
+    hardware_finalize.add_argument("--phase", default="captures/local/hardware_phase_session")
+    hardware_finalize.add_argument("--phase-comparison", default="runs/experiments/hardware_phase_gate_compare")
+    hardware_finalize.add_argument("--validation-output", default="runs/experiments/hardware_validation.json")
+    hardware_finalize.add_argument("--evidence-output", default="runs/experiments/hardware_evidence.md")
+    hardware_finalize.add_argument("--status-output", default="runs/experiments/hardware_status.json")
+    hardware_finalize.add_argument("--status-markdown-output", default="runs/experiments/hardware_status.md")
+    hardware_finalize.add_argument("--min-accepted-views", type=int, default=10)
+    hardware_finalize.add_argument("--min-phase-views", type=int, default=3)
+    hardware_finalize.set_defaults(handler=hardware_finalize_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -569,6 +584,41 @@ def hardware_evidence_run(args: argparse.Namespace) -> int:
         write_text(Path(args.output), markdown)
     print(markdown)
     return 0 if result.get("accepted") is True else 1
+
+
+def hardware_finalize_run(args: argparse.Namespace) -> int:
+    validation_output = Path(args.validation_output)
+    validation_result = validate_hardware_artifacts(
+        probe_report_path=Path(args.probe_report),
+        capture_dir=Path(args.capture),
+        capture_audit_path=Path(args.capture_audit),
+        calibration_dir=Path(args.calibration),
+        comparison_dir=Path(args.comparison),
+        phase_dir=Path(args.phase),
+        phase_comparison_dir=Path(args.phase_comparison),
+        min_accepted_views=int(args.min_accepted_views),
+        min_phase_views=int(args.min_phase_views),
+    )
+    write_json(validation_output, validation_result)
+    write_text(validation_output.with_suffix(".md"), hardware_validation_markdown(validation_result))
+    write_text(Path(args.evidence_output), hardware_evidence_markdown(validation_result, validation_path=validation_output))
+    status_result = hardware_status_report(
+        probe_report_path=Path(args.probe_report),
+        capture_dir=Path(args.capture),
+        capture_audit_path=Path(args.capture_audit),
+        calibration_dir=Path(args.calibration),
+        comparison_dir=Path(args.comparison),
+        phase_dir=Path(args.phase),
+        phase_comparison_dir=Path(args.phase_comparison),
+        validation_output=validation_output,
+        evidence_output=Path(args.evidence_output),
+        min_accepted_views=int(args.min_accepted_views),
+        min_phase_views=int(args.min_phase_views),
+    )
+    write_json(Path(args.status_output), status_result)
+    write_text(Path(args.status_markdown_output), hardware_status_markdown(status_result))
+    print(json.dumps(status_result, indent=2, sort_keys=True))
+    return 0 if status_result["accepted"] else 1
 
 
 def requested_method_ids(raw: str) -> list[str]:

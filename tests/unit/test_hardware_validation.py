@@ -362,10 +362,11 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert str(tmp_path / "hardware_validation.json") in result["missing_paths"]
     assert str(tmp_path / "hardware_validation.md") in result["missing_paths"]
     assert str(tmp_path / "hardware_evidence.md") in result["missing_paths"]
-    assert "--capture-audit" in result["next_commands"][-2]
-    assert "--markdown-output" in result["next_commands"][-2]
-    assert "hardware evidence" in result["next_commands"][-1]
-    assert "--validation" in result["next_commands"][-1]
+    assert "hardware finalize" in result["next_commands"][-1]
+    assert "--capture-audit" in result["next_commands"][-1]
+    assert "--validation-output" in result["next_commands"][-1]
+    assert "--evidence-output" in result["next_commands"][-1]
+    assert "--status-output" in result["next_commands"][-1]
     assert any(check["name"] == "final validation json exists" and not check["accepted"] for check in result["final_report_checks"])
 
 
@@ -429,7 +430,7 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
     assert "# Hardware Validation Status" in markdown
     assert "`" + str(tmp_path / "phase" / "capture_manifest.json") + "`" in markdown
     assert "capture phase-gui" in markdown
-    assert "hardware evidence" in markdown
+    assert "hardware finalize" in markdown
     assert "display environment exists" in markdown
 
 

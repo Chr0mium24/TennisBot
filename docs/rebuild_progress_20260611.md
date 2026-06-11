@@ -203,9 +203,10 @@ Results:
 - `uv run pytest -q` passed after saved probe report validation work: 57 tests.
 - Added `hardware evidence` to turn a saved `hardware_validation.json` into a completion-audit Markdown evidence file. The command writes evidence for both pass and fail cases, but returns success only when `accepted=true`.
 - Replaced the remaining stereo rectification placeholder module with the actual `rectification_y_residuals` helper used by the OpenCV stereo extrinsics solver.
-- Tightened `hardware status` so completion remains `partial` until `hardware_validation.json`, `hardware_validation.md`, and `hardware_evidence.md` are saved, and the generated next commands include the final `hardware evidence` step.
+- Tightened `hardware status` so completion remains `partial` until `hardware_validation.json`, `hardware_validation.md`, and `hardware_evidence.md` are saved, and the generated next commands include the final `hardware finalize` step.
 - Tightened final-report validation again so `hardware status` rejects stale validation JSON, validation Markdown, or evidence Markdown that does not match the current artifacts.
+- Added `hardware finalize` to write validation JSON/Markdown, evidence Markdown, and final status JSON/Markdown in one command; it returns success only when the final status accepts the current evidence.
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware, run `hardware evidence`, and update the completion audit only after `hardware_validation.json` and `hardware_evidence.md` both show `accepted=true`.
+1. Execute the hardware validation protocol on real USB camera/display hardware, run `hardware finalize`, and update the completion audit only after `hardware_validation.json`, `hardware_evidence.md`, and `hardware_status.json` all show `accepted=true`.

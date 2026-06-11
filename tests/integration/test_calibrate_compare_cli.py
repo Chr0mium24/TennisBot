@@ -163,6 +163,41 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert "do not mark the real USB-camera gate complete" in evidence
     assert "capture is not dry-run" in evidence
 
+    final_validation_path = tmp_path / "final_hardware_validation.json"
+    final_evidence_path = tmp_path / "final_hardware_evidence.md"
+    final_status_path = tmp_path / "final_hardware_status.json"
+    final_status_markdown_path = tmp_path / "final_hardware_status.md"
+    finalize_exit_code = main(
+        [
+            "hardware",
+            "finalize",
+            "--probe-report",
+            str(tmp_path / "missing_probe.json"),
+            "--capture",
+            str(session_dir),
+            "--validation-output",
+            str(final_validation_path),
+            "--evidence-output",
+            str(final_evidence_path),
+            "--status-output",
+            str(final_status_path),
+            "--status-markdown-output",
+            str(final_status_markdown_path),
+            "--min-accepted-views",
+            "2",
+        ]
+    )
+    final_validation = json.loads(final_validation_path.read_text(encoding="utf-8"))
+    final_status = json.loads(final_status_path.read_text(encoding="utf-8"))
+    final_status_markdown = final_status_markdown_path.read_text(encoding="utf-8")
+    assert finalize_exit_code == 1
+    assert final_validation["accepted"] is False
+    assert final_evidence_path.exists()
+    assert final_status["accepted"] is False
+    assert any(check["name"] == "final validation json exists" and check["accepted"] for check in final_status["final_report_checks"])
+    assert any(check["name"] == "final validation json is accepted" and not check["accepted"] for check in final_status["final_report_checks"])
+    assert "Final Report Failed Checks" in final_status_markdown
+
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     report_path = tmp_path / "hardware_probe.json"
@@ -224,11 +259,11 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert "hardware probe" in report["next_commands"][0]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
-    assert "--capture-audit" in report["next_commands"][-2]
-    assert "--probe-report" in report["next_commands"][-2]
-    assert "--markdown-output" in report["next_commands"][-2]
+    assert "--capture-audit" in report["next_commands"][-1]
+    assert "--probe-report" in report["next_commands"][-1]
+    assert "--validation-output" in report["next_commands"][-1]
+    assert "--evidence-output" in report["next_commands"][-1]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown
-    assert "hardware validate" in report["next_commands"][-2]
-    assert "hardware evidence" in report["next_commands"][-1]
+    assert "hardware finalize" in report["next_commands"][-1]
     assert str(evidence_path) in report["next_commands"][-1]

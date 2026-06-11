@@ -120,10 +120,10 @@ The rebuild can be considered hardware-validated only after the command outputs 
 - `runs/calibrations/hardware_*`
 - `runs/experiments/hardware_*`
 
-Then run:
+Then run the finalizer, which writes validation JSON/Markdown, writes the evidence Markdown, and re-runs `hardware status` to reject stale or mismatched final reports:
 
 ```bash
-uv run camera-calib-lab hardware validate \
+uv run camera-calib-lab hardware finalize \
   --probe-report runs/experiments/hardware_probe.json \
   --capture captures/local/hardware_checkerboard_mono \
   --capture-audit runs/experiments/hardware_checkerboard_mono_audit.json \
@@ -131,16 +131,10 @@ uv run camera-calib-lab hardware validate \
   --comparison runs/experiments/hardware_mono_method_compare \
   --phase captures/local/hardware_phase_session \
   --phase-comparison runs/experiments/hardware_phase_gate_compare \
-  --output runs/experiments/hardware_validation.json \
-  --markdown-output runs/experiments/hardware_validation.md
-```
-
-Then generate the completion-audit evidence summary from the accepted validation JSON:
-
-```bash
-uv run camera-calib-lab hardware evidence \
-  --validation runs/experiments/hardware_validation.json \
-  --output runs/experiments/hardware_evidence.md
+  --validation-output runs/experiments/hardware_validation.json \
+  --evidence-output runs/experiments/hardware_evidence.md \
+  --status-output runs/experiments/hardware_status.json \
+  --status-markdown-output runs/experiments/hardware_status.md
 ```
 
 Acceptance evidence:
