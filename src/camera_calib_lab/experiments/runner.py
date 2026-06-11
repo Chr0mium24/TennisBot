@@ -23,7 +23,7 @@ from camera_calib_lab.contracts.session import CaptureSession, FrameSet
 from camera_calib_lab.reports.html_review import write_experiment_review_html
 from camera_calib_lab.reports.plots import write_ranking_artifacts
 from camera_calib_lab.simulation.render_passive import render_camera_model_passive_stereo_views, render_camera_model_passive_views
-from camera_calib_lab.simulation.render_phase import write_warped_phase_assets
+from camera_calib_lab.simulation.render_phase import render_camera_model_phase_session, write_warped_phase_assets
 from camera_calib_lab.simulation.prediction import prediction_report_from_result
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
 from camera_calib_lab.detection.phase.photometric import (
@@ -78,6 +78,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_rendered_passive_stereo_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_decode_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_rendered_phase" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_rendered_phase_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_photometric" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_photometric_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_reprojection_route" and config.dataset.get("topology") == "mono":
@@ -96,7 +98,7 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
             "status": "blocked",
             "reason": (
                 "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, "
-                "synthetic_phase mono, synthetic_phase_photometric mono, "
+                "synthetic_phase mono, synthetic_rendered_phase mono, synthetic_phase_photometric mono, "
                 "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono, "
                 "synthetic_phase_fullboard_photometric mono, synthetic_phase_route_scorecard mono, "
                 "synthetic_phase_route_p1_scorecard mono"
@@ -548,6 +550,97 @@ def run_synthetic_phase_decode_experiment(config: ExperimentConfig, run_dir: Pat
         failures=tuple(failures),
         recommendation=recommendation,
         caveats=("phase decode smoke validates target assets and detector output only; it does not solve camera intrinsics",),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def run_synthetic_rendered_phase_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    image_size = tuple(config.dataset.get("image_size", (960, 540)))
+    source_size = tuple(config.dataset.get("source_size", (640, 360)))
+    view_count = int(config.dataset.get("view_count", 6))
+    screen_width_m = float(config.dataset.get("screen_width_m", 0.42))
+    noise_sigma = float(config.dataset.get("noise_sigma", 0.0))
+    seed = int(config.dataset.get("seed", 20260612))
+    imaging_payload = config.dataset.get("imaging")
+    imaging = None if imaging_payload is None else candidate_model_from_mapping(imaging_payload)
+    method_rows = []
+    failures = []
+    artifact_dir = run_dir / "artifacts"
+    rendered_root = artifact_dir / "rendered_phase_sessions"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "rendered phase smoke is mono only"})
+            continue
+        target = target_registry.get(method.target_id)
+        if target.target_type != "phase_screen":
+            failures.append({"method": method_id, "reason": "rendered phase smoke supports phase_screen targets only"})
+            continue
+        spec = target.default_spec()
+        safe_id = method_id.replace(".", "_")
+        render = render_camera_model_phase_session(
+            spec,
+            rendered_root / safe_id,
+            view_count=view_count,
+            source_size=(int(source_size[0]), int(source_size[1])),
+            image_size=(int(image_size[0]), int(image_size[1])),
+            screen_width_m=screen_width_m,
+            imaging=imaging,
+            noise_sigma=noise_sigma,
+            seed=seed,
+        )
+        session = render["session"]
+        detector = detector_registry.get(method.detector_id)
+        observations = detector.detect(session)
+        solver = solver_registry.get(method.solver_id)
+        calibration = solver.solve(observations)
+        render_ground_truth = render["ground_truth"]
+        write_json(artifact_dir / f"{safe_id}_observations.json", observations.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_calibration.json", calibration.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_render_ground_truth.json", render_ground_truth)
+        write_json(artifact_dir / f"{safe_id}_capture_manifest.json", render["capture_manifest"])
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": str(calibration.status),
+                "metrics": {
+                    **calibration.metrics,
+                    **mono_ground_truth_metrics(calibration.camera_matrix, render_ground_truth),
+                    "detection_success_rate": detection_success_rate(observations),
+                    **phase_decode_metrics(observations),
+                },
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows)
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=(
+            "rendered phase frames use a pinhole camera/display plane model plus optional PSF/ISP degradation; "
+            "the detector and mono solver are the same route used by real phase captures",
+        ),
     )
     manifest = {
         "schema_version": 1,
