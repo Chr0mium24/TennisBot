@@ -36,10 +36,12 @@ from camera_calib_lab.detection.phase.photometric import (
 )
 from camera_calib_lab.routes.phase_reprojection import (
     PhaseFullBoardPhotometricConfig,
+    PhaseRouteP1Config,
     PhaseRouteScorecardConfig,
     PhaseReprojectionRouteConfig,
     PhaseReprojectionSweepConfig,
     phase_route_handoff_markdown,
+    run_phase_route_p1_scorecard,
     run_phase_route_scorecard,
     run_phase_fullboard_photometric_route,
     run_phase_reprojection_route,
@@ -86,6 +88,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_synthetic_phase_fullboard_photometric_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_route_scorecard" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_route_scorecard_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_route_p1_scorecard" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_route_p1_scorecard_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -94,7 +98,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
                 "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, "
                 "synthetic_phase mono, synthetic_phase_photometric mono, "
                 "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono, "
-                "synthetic_phase_fullboard_photometric mono, synthetic_phase_route_scorecard mono"
+                "synthetic_phase_fullboard_photometric mono, synthetic_phase_route_scorecard mono, "
+                "synthetic_phase_route_p1_scorecard mono"
             ),
         }
 
@@ -203,6 +208,10 @@ def artifact_kind(path: Path) -> str:
         return "phase_route_handoff"
     if name == "phase_route_handoff.md":
         return "phase_route_handoff_markdown"
+    if name == "phase_route_p1_scorecard.json":
+        return "phase_route_p1_scorecard"
+    if name.startswith("phase_route_p1_"):
+        return "phase_route_p1_artifact"
     if name == "ranking.csv":
         return "ranking_csv"
     if name == "ranking.svg":
@@ -677,6 +686,8 @@ def candidate_model_from_mapping(payload: Any) -> CandidateImagingModel:
         defocus_radius_px=float(payload.get("defocus_radius_px", 0.0)),
         defocus_ellipticity=float(payload.get("defocus_ellipticity", 1.0)),
         defocus_angle_deg=float(payload.get("defocus_angle_deg", 0.0)),
+        motion_blur_px=float(payload.get("motion_blur_px", 0.0)),
+        motion_angle_deg=float(payload.get("motion_angle_deg", 0.0)),
         gamma=float(payload.get("gamma", 1.0)),
         exposure=float(payload.get("exposure", 1.0)),
         black_level=float(payload.get("black_level", 0.0)),
@@ -1113,6 +1124,84 @@ def phase_route_scorecard_config_from_dataset(route_id: str, dataset: dict[str, 
         max_sweep_validation_rms_px=float(dataset.get("max_sweep_validation_rms_px", 0.002)),
         max_fullboard_grid_rms_px=float(dataset.get("max_fullboard_grid_rms_px", 0.5)),
         min_sweep_improvement_ratio=float(dataset.get("min_sweep_improvement_ratio", 0.95)),
+    )
+
+
+def run_synthetic_phase_route_p1_scorecard_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    p1_config = phase_route_p1_config_from_dataset(config.experiment_id, config.dataset)
+    p1 = run_phase_route_p1_scorecard(p1_config, config.methods)
+
+    write_json(artifact_dir / "phase_route_p1_scorecard.json", p1)
+    write_json(artifact_dir / "phase_route_p1_degradation_gates.json", p1["degradation"])
+    write_json(artifact_dir / "phase_route_p1_corner_report.json", p1["corner_report"])
+    write_json(artifact_dir / "phase_route_p1_real_phase_adapter.json", p1["real_phase_adapter"])
+    write_json(artifact_dir / "phase_route_p1_passive_sensitivity.json", p1["passive_sensitivity"])
+    write_json(artifact_dir / "phase_route_p1_rms_summary.json", p1["rms_summary"])
+
+    accepted_gates = sum(1 for gate in p1["gates"] if gate["accepted"])
+    p1_readiness_score = accepted_gates / max(1, len(p1["gates"]))
+    row = {
+        "method": p1["recommended_method"] or config.methods[-1],
+        "status": p1["status"],
+        "accepted": p1["accepted"],
+        "metrics": {
+            "p1_readiness_score": p1_readiness_score,
+            "best_phase_validation_rms_px": p1["rms_summary"].get("best_phase_validation_rms_px"),
+        },
+        "gates": p1["gates"],
+    }
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=ArtifactStatus.READY if p1["accepted"] else ArtifactStatus.PARTIAL,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": [row], "p1_scorecard": p1},
+        rankings=tuple(rank_method_rows([row], primary_metric=str(config.metrics.get("primary", "p1_readiness_score")))),
+        failures=tuple(gate for gate in p1["gates"] if not gate["accepted"]),
+        recommendation=p1["recommended_method"],
+        caveats=(
+            "P1 scorecard covers synthetic degradation gates, route-compatible real adapter, "
+            "corner report, passive sensitivity, and RMS aggregation; physical hardware evidence still requires a real capture run",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "route": "phase_reprojection.p1_scorecard",
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def phase_route_p1_config_from_dataset(route_id: str, dataset: dict[str, Any]) -> PhaseRouteP1Config:
+    route_config = phase_route_config_from_dataset(route_id, dataset)
+    fullboard_config = phase_fullboard_config_from_dataset(route_id, dataset)
+    p0_config = phase_route_scorecard_config_from_dataset(route_id, dataset)
+    return PhaseRouteP1Config(
+        route_id=route_id,
+        route_config=route_config,
+        fullboard_config=fullboard_config,
+        p0_scorecard_config=p0_config,
+        degradation_scenarios=tuple(
+            str(item)
+            for item in dataset.get(
+                "degradation_scenarios",
+                ("motion_plus_defocus", "low_exposure", "screen_refraction_proxy"),
+            )
+        ),
+        max_degradation_validation_rms_px=float(dataset.get("max_degradation_validation_rms_px", 0.004)),
+        max_corner_refinement_rms_px=float(dataset.get("max_corner_refinement_rms_px", 0.003)),
+        max_passive_validation_rms_px=float(dataset.get("max_passive_validation_rms_px", 0.20)),
     )
 
 

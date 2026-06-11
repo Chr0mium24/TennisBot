@@ -37,6 +37,8 @@ for metric_id in (
     "fullboard_residual_rms",
     "grid_validation_image_rms_px",
     "route_readiness_score",
+    "p1_readiness_score",
+    "best_phase_validation_rms_px",
     "multiview_validation_rms_px",
     "sweep_validation_rms_px",
     "fullboard_grid_validation_image_rms_px",

@@ -31,6 +31,23 @@ The P0 scorecard result is `ready`, with `route_readiness_score=1.0`.
 
 Remaining gaps are now P1/P2 and real-hardware evidence layers, especially real captured phase mono/stereo route ingestion, degradation gates, RMS aggregation, and deeper full-board PSF/ISP plus intrinsic bundle adjustment.
 
+## 2026-06-12 P1 Update
+
+The P1 phase-route code and synthetic evidence layer are now implemented as `phase_route_p1_scorecard`.
+
+Implemented P1 items:
+
+- advanced PSF/ISP candidate support with motion-plus-defocus;
+- degradation gates for motion-plus-defocus, low exposure, and a screen-refraction proxy;
+- phase capture corner proposal/refinement report from `PhaseObservation`;
+- real phase route adapter contract;
+- RMS summary aggregation;
+- passive target sensitivity rehearsal for checkerboard, ChArUco, and circle grid.
+
+The P1 scorecard result is `ready`, with `p1_readiness_score=1.0`.
+
+Remaining work is now outside the P1 code layer: physical hardware evidence, deeper full-board intrinsic bundle adjustment, and P2 auxiliary workflows.
+
 ## Mostly Ported Blocks
 
 | Capability block | Current status | New-project evidence |

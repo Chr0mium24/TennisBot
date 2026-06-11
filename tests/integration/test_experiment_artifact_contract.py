@@ -16,6 +16,7 @@ EXPERIMENT_CONFIGS = (
     "experiments/definitions/phase_decode_smoke.yaml",
     "experiments/definitions/phase_photometric_precision.yaml",
     "experiments/definitions/phase_fullboard_photometric_route.yaml",
+    "experiments/definitions/phase_route_p1_scorecard.yaml",
 )
 
 

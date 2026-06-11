@@ -27,6 +27,8 @@ class CandidateImagingModel:
     defocus_radius_px: float = 0.0
     defocus_ellipticity: float = 1.0
     defocus_angle_deg: float = 0.0
+    motion_blur_px: float = 0.0
+    motion_angle_deg: float = 0.0
     gamma: float = 1.0
     exposure: float = 1.0
     black_level: float = 0.0
@@ -93,14 +95,22 @@ def linearize_candidate_frame(frame: np.ndarray, model: CandidateImagingModel) -
 
 
 def apply_candidate_psf(frame: np.ndarray, model: CandidateImagingModel) -> np.ndarray:
-    if model.defocus_radius_px <= 0.05:
-        return frame.copy()
-    kernel = defocus_kernel(
-        radius_px=float(model.defocus_radius_px),
-        ellipticity=float(model.defocus_ellipticity),
-        angle_deg=float(model.defocus_angle_deg),
-    )
-    return cv2.filter2D(frame, -1, kernel, borderType=cv2.BORDER_REFLECT101)
+    result = frame.copy()
+    if model.defocus_radius_px > 0.05:
+        kernel = defocus_kernel(
+            radius_px=float(model.defocus_radius_px),
+            ellipticity=float(model.defocus_ellipticity),
+            angle_deg=float(model.defocus_angle_deg),
+        )
+        result = cv2.filter2D(result, -1, kernel, borderType=cv2.BORDER_REFLECT101)
+    if model.motion_blur_px > 0.5:
+        result = cv2.filter2D(
+            result,
+            -1,
+            motion_kernel(float(model.motion_blur_px), float(model.motion_angle_deg)),
+            borderType=cv2.BORDER_REFLECT101,
+        )
+    return result
 
 
 def defocus_kernel(radius_px: float, ellipticity: float = 1.0, angle_deg: float = 0.0) -> np.ndarray:
@@ -117,6 +127,26 @@ def defocus_kernel(radius_px: float, ellipticity: float = 1.0, angle_deg: float 
     kernel = mask.astype(np.float32)
     if float(np.sum(kernel)) <= 0.0:
         kernel[half_size, half_size] = 1.0
+    return kernel / float(np.sum(kernel))
+
+
+def motion_kernel(length_px: float, angle_deg: float = 0.0) -> np.ndarray:
+    length = max(2, int(round(float(length_px))))
+    size = max(3, length | 1)
+    kernel = np.zeros((size, size), dtype=np.float32)
+    center = size // 2
+    half = 0.5 * (length - 1)
+    theta = math.radians(float(angle_deg))
+    dx = math.cos(theta)
+    dy = math.sin(theta)
+    for index in range(length):
+        offset = index - half
+        x = int(round(center + offset * dx))
+        y = int(round(center + offset * dy))
+        if 0 <= x < size and 0 <= y < size:
+            kernel[y, x] += 1.0
+    if float(np.sum(kernel)) <= 0.0:
+        kernel[center, center] = 1.0
     return kernel / float(np.sum(kernel))
 
 
