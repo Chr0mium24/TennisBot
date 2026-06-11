@@ -10,12 +10,11 @@ The core contract-first architecture, plugin registries, target/detector/solver/
 
 The remaining blockers for calling the rebuild complete are:
 
-1. The architecture document calls for local OpenCV/Qt-style capture GUI workflows. Current Python app modules are workflow wrappers, and the review surface is a Bun browser UI, not a local desktop capture GUI with live preview, keyboard capture, fullscreen target coordination, and review annotations.
-2. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic and dry-run local capture paths, but not real USB camera datasets.
+1. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic, dry-run local capture paths, and injectable OpenCV app loops, but not real USB camera datasets.
 
 ## Current Evidence
 
-- Current HEAD during audit: `e6ad1d6`.
+- Current evidence is based on the worktree state at this audit update.
 - `uv run camera-calib-lab plugins list` reports:
   - targets: `charuco.board`, `checkerboard.board`, `circle_grid.board`, `phase.screen`
   - detectors: `charuco.opencv`, `checkerboard.opencv`, `circle_grid.opencv`, `phase.multifrequency_decode`
@@ -23,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 33 tests.
+- `uv run pytest -q` passed: 37 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - Placeholder keyword scan across source, docs, README, and the review frontend produced no matches after the GUI/refinement cleanup.
 
@@ -48,7 +47,7 @@ The remaining blockers for calling the rebuild complete are:
 | Runtime package export and verify | package export/verify code and integration test, OpenCV YAML output | Achieved |
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
 | First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, integration tests and smoke commands | Achieved |
-| Local OpenCV/Qt-style capture GUI | Python app wrappers exist, but no live desktop preview/fullscreen synchronized capture UI | Incomplete |
+| Local OpenCV/Qt-style capture GUI | `PassiveCaptureApp` has an OpenCV preview/capture loop; `PhaseCaptureApp` has fullscreen phase display plus synchronized frame-sequence capture; tests use injected frame/key/window adapters | Achieved for MVP workflow |
 | Real USB camera method comparisons | No hardware-backed real dataset evidence in this repo | Incomplete |
 
 ## Image Data Flow Verification
@@ -78,7 +77,7 @@ Concrete examples:
 
 Do not mark the active rebuild goal complete yet.
 
-The next implementation work should focus on one of:
+The next implementation work should focus on:
 
-1. Implement the local desktop capture GUI requirement or explicitly revise the architecture document if the Bun review UI is now the intended GUI scope.
-2. Add real-data comparison fixtures or a documented hardware validation protocol with saved results.
+1. Execute `docs/hardware_validation_protocol_20260611.md` on a real USB camera/display setup and save the resulting metrics.
+2. Add a real-data comparison config that consumes the saved local capture session and writes `runs/experiments/hardware_*` results.

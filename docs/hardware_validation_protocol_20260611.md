@@ -1,0 +1,98 @@
+# Hardware Validation Protocol
+
+Date: 2026-06-11
+
+## Purpose
+
+This protocol records the real-camera evidence still needed before declaring the rebuild fully complete.
+
+The automated suite proves the contract architecture, synthetic experiments, dry-run capture, detection, calibration, comparison, packaging, reports, and review UI. It does not prove behavior on an actual USB camera, monitor, lighting setup, or physical printed target.
+
+## Required Equipment
+
+- One local USB camera supported by OpenCV.
+- Printed checkerboard or ChArUco target.
+- Ordinary monitor/display for phase target validation.
+- Stable lighting and enough working distance to capture tilted and edge-of-frame views.
+
+## Passive Mono Validation
+
+```bash
+uv run camera-calib-lab target generate \
+  --target checkerboard.board \
+  --output runs/targets/hardware_checkerboard.png \
+  --square-px 90 \
+  --margin-px 60
+
+uv run camera-calib-lab capture passive \
+  --config configs/default_checkerboard_capture.yaml \
+  --output captures/local/hardware_checkerboard_mono \
+  --views 12 \
+  --device 0
+
+uv run camera-calib-lab capture audit \
+  --session captures/local/hardware_checkerboard_mono \
+  --output runs/experiments/hardware_checkerboard_mono_audit.json
+
+uv run camera-calib-lab calibrate run \
+  --session captures/local/hardware_checkerboard_mono \
+  --method checkerboard.mono.opencv \
+  --output runs/calibrations/hardware_checkerboard_mono
+```
+
+Acceptance evidence:
+
+- `audit.json` status is `ready`.
+- At least 10 accepted views.
+- `calibration.json` status is `ready`.
+- `validation_rms_px` is recorded.
+- `summary.md` and `manifest.json` are saved.
+
+## Passive Method Comparison
+
+```bash
+uv run camera-calib-lab compare mono \
+  --config experiments/definitions/synthetic_mono_smoke.yaml \
+  --output runs/experiments/hardware_mono_comparison_baseline
+```
+
+For a true local method comparison, create a real-data comparison config that points at the captured session and run it under:
+
+```text
+runs/experiments/hardware_mono_method_compare/
+```
+
+Acceptance evidence:
+
+- `result.json` contains rankings and caveats.
+- `review.html`, `prediction.json`, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist.
+- The recommendation is based on real captured views, not dry-run or synthetic fixtures.
+
+## Phase Display Validation
+
+```bash
+uv run camera-calib-lab target generate \
+  --target phase.screen \
+  --output captures/local/hardware_phase_assets \
+  --width 1280 \
+  --height 720
+```
+
+Then use the local phase capture app workflow to display the generated phase target fullscreen and capture at least 3 phase sequences.
+
+Acceptance evidence:
+
+- `capture_manifest.json` status is `ready`.
+- `session.json` contains `frame_role=phase_sequence`.
+- Each accepted view contains the full phase frame count.
+- `phase.multifrequency_decode` can produce an `ObservationSet` with accepted views.
+
+## Completion Gate
+
+The rebuild can be considered hardware-validated only after the command outputs above are saved in the repo-local ignored artifact roots:
+
+- `captures/local/hardware_*`
+- `runs/calibrations/hardware_*`
+- `runs/experiments/hardware_*`
+
+The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.

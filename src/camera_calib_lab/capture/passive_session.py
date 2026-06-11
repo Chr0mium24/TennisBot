@@ -11,6 +11,7 @@ from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
 from camera_calib_lab.contracts.status import utc_now_iso
 from camera_calib_lab.contracts.target import TargetSpec
+from camera_calib_lab.capture.devices import OpenCVCameraSource
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.targets.charuco import generate_charuco_image
 from camera_calib_lab.targets.checkerboard import generate_checkerboard_image
@@ -130,19 +131,11 @@ def dry_run_target_frame(request: PassiveCaptureRequest) -> np.ndarray:
 
 
 def opencv_frame(request: PassiveCaptureRequest, _index: int) -> np.ndarray:
-    device: int | str = int(request.device) if str(request.device).isdigit() else request.device
-    capture = cv2.VideoCapture(device)
+    source = OpenCVCameraSource(request.device, width_px=request.camera.width_px, height_px=request.camera.height_px)
     try:
-        if not capture.isOpened():
-            raise RuntimeError(f"could not open camera device: {request.device}")
-        capture.set(cv2.CAP_PROP_FRAME_WIDTH, request.camera.width_px)
-        capture.set(cv2.CAP_PROP_FRAME_HEIGHT, request.camera.height_px)
-        ok, frame = capture.read()
-        if not ok or frame is None:
-            raise RuntimeError(f"could not read frame from camera device: {request.device}")
-        return frame
+        return source.read()
     finally:
-        capture.release()
+        source.release()
 
 
 def write_summary(path: Path, manifest: dict[str, Any]) -> None:

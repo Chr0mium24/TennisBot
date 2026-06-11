@@ -152,7 +152,12 @@ Results:
 - `camera-calib-lab compare mono --config experiments/definitions/synthetic_mono_smoke.yaml --output runs/experiments/compare_mono_smoke` completed with recommendation `checkerboard.mono.opencv`.
 - `camera-calib-lab compare stereo --config experiments/definitions/synthetic_stereo_smoke.yaml --output runs/experiments/compare_stereo_smoke` completed with recommendation `charuco.stereo.opencv`.
 - Updated completion audit: first-class compare/calibrate CLI surfaces are now achieved; remaining blockers are local desktop capture GUI scope and hardware-backed real-data comparison evidence.
+- `PassiveCaptureApp` now has an injectable OpenCV preview/capture loop with space-to-capture, q/Esc-to-finish, frame quality overlay, detection point overlay after captured frames, metadata, and standard session writing.
+- `PhaseCaptureApp` now has an injectable fullscreen phase display plus synchronized camera frame-sequence capture workflow that writes `session.json` and `capture_manifest.json`.
+- `uv run pytest tests/unit/test_app_and_refinement.py -q` passed after interactive app workflow work: 6 tests.
+- Added `docs/hardware_validation_protocol_20260611.md` with real USB camera/display commands, expected artifacts, and completion gates.
+- Updated completion audit: local OpenCV-style capture GUI is now achieved for the MVP workflow; hardware-backed real-data comparison evidence remains the active blocker.
 
 ## Next Implementation Slice
 
-1. Complete or revise the local desktop GUI requirement identified by the audit, then add real-data comparison evidence or a hardware validation protocol.
+1. Execute the hardware validation protocol on real USB camera/display hardware and add the saved real-data comparison results to the completion audit.
