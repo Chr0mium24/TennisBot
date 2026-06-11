@@ -1,3 +1,6 @@
+# Large local image data and generated archives.
 dataset/images/
 exports/
+
+# CUDA 12.8 scratch environment used by yolo/scripts/setup_cu128_env.sh.
 .venv-yolo-cu128/
