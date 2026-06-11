@@ -256,6 +256,7 @@ Results:
 - Added regression coverage for `hardware probe --help`, `hardware validate --help`, and `hardware evidence --help`, so every hardware protocol command now has CLI help coverage for its role in the final evidence chain.
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after complete hardware protocol CLI help coverage; full Python suite is now 79 tests.
 - Verified `.gitignore` covers the hardware protocol output roots with `git check-ignore -v` for representative `captures/local/hardware_*`, `runs/experiments/hardware_*`, `runs/calibrations/hardware_*`, `calibration_packages/*`, and review UI `dist/` paths, and documented those ignored artifact roots in README.
+- Synced the main rebuild architecture document with the current implemented tree: `FrameSet` is documented as living with `CaptureSession` in `contracts/session.py`, the diagnostics layer now lists the hardware validation module, and the detector plugin examples include both strict and relaxed phase decoder ids.
 
 ## Next Implementation Slice
 

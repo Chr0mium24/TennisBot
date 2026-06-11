@@ -63,7 +63,9 @@ Lower layers must not import higher layers.
 
 `methods/` defines user-facing calibration methods by composing lower-level plugins.
 
-## Proposed Tree
+## Target And Implemented Tree
+
+This tree is the target architecture and is now also the shape of the implemented project. Some contracts are grouped in the module that owns their lifecycle; for example `FrameSet` lives in `contracts/session.py` with `CaptureSession` instead of a separate `contracts/frames.py`.
 
 ```text
 CameraCalibLab/
@@ -123,7 +125,6 @@ CameraCalibLab/
         camera.py
         target.py
         session.py
-        frames.py
         observations.py
         calibration.py
         experiment.py
@@ -227,6 +228,7 @@ CameraCalibLab/
 
       simulation/
         __init__.py
+        base.py
         camera_model.py
         display_model.py
         pose_plan.py
@@ -258,6 +260,7 @@ CameraCalibLab/
 
       comparison/
         __init__.py
+        base.py
         split.py
         metrics.py
         ranking.py
@@ -270,6 +273,7 @@ CameraCalibLab/
         coverage.py
         scorecard.py
         readiness.py
+        hardware_validation.py
 
       reports/
         __init__.py
@@ -355,7 +359,7 @@ Plugin types:
 | Plugin Type | Examples | Responsibility |
 |---|---|---|
 | Target plugin | checkerboard, charuco, circle_grid, phase_screen | Define geometry, render/generate assets, validate target config. |
-| Detector plugin | checkerboard.opencv, charuco.opencv, phase.multifrequency | Convert frames into observations and quality diagnostics. |
+| Detector plugin | checkerboard.opencv, charuco.opencv, phase.multifrequency_decode, phase.multifrequency_decode.relaxed | Convert frames into observations and quality diagnostics. |
 | Solver plugin | mono.opencv_intrinsics, stereo.opencv_extrinsics | Solve camera parameters from normalized observations. |
 | Method plugin | charuco.mono.opencv, phase.stereo.reprojection | Compose target, detector, solver, gates, metrics, defaults. |
 | Metric plugin | validation_rms, epipolar_rms, pose_coverage | Compute comparable metrics from results. |
