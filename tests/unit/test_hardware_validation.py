@@ -99,6 +99,7 @@ def test_hardware_completion_bundle_rejects_missing_final_gate(tmp_path: Path) -
     assert any(check["name"] == "completion audit document exists" and not check["accepted"] for check in result["checks"])
     assert "# Hardware Completion Bundle" in markdown
     assert "- accepted: false" in markdown
+    assert "cannot be used as final hardware completion evidence" in markdown
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:

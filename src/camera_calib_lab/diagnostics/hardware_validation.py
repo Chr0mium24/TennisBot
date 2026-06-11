@@ -714,9 +714,22 @@ def hardware_completion_bundle_markdown(result: dict[str, Any]) -> str:
         f"- completion_bundle_output: `{result.get('completion_bundle_output', '')}`",
         f"- completion_bundle_markdown_output: `{result.get('completion_bundle_markdown_output', '')}`",
         "",
-        "## Failed Checks",
+        "## Final Completion Evidence",
         "",
     ]
+    if result.get("accepted") is True:
+        lines.append(
+            "- This accepted bundle is the final hardware gate evidence required after `hardware finalize` and `hardware audit`; it proves the saved status, evidence, hardware-audit, audit-ready completion audit, and bundle outputs agree."
+        )
+    else:
+        lines.append(
+            "- This bundle is not accepted and cannot be used as final hardware completion evidence."
+        )
+    lines.extend([
+        "",
+        "## Failed Checks",
+        "",
+    ])
     lines.extend(checks_markdown(result.get("checks", [])))
     lines.extend(["", "## Check Evidence", ""])
     lines.extend(check_evidence_markdown(result.get("checks", [])))

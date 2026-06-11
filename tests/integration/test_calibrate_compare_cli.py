@@ -537,6 +537,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert completion_report_markdown == hardware_completion_bundle_markdown(completion_report)
     assert "# Hardware Completion Bundle" in completion_report_markdown
     assert "- accepted: true" in completion_report_markdown
+    assert "This accepted bundle is the final hardware gate evidence" in completion_report_markdown
     assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown
 
     rerun_completion_exit_code = main(
