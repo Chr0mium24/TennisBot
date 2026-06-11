@@ -112,7 +112,7 @@ Each factor should be configurable and recorded in `manifest.json`.
 
 ## Simulation Commands
 
-Recommended CLI:
+Implemented CLI:
 
 ```bash
 uv run camera-calib-lab simulate session \

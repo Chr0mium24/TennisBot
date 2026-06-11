@@ -36,7 +36,11 @@ from camera_calib_lab.experiments.runner import (
 )
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
-from camera_calib_lab.pipelines.simulation_pipeline import run_simulation_session
+from camera_calib_lab.pipelines.simulation_pipeline import (
+    run_session_prediction,
+    run_simulation_experiment,
+    run_simulation_session,
+)
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
 from camera_calib_lab.registries.targets import target_registry
@@ -141,6 +145,18 @@ def build_parser() -> argparse.ArgumentParser:
     simulate_session.add_argument("--config", required=True)
     simulate_session.add_argument("--output", required=True)
     simulate_session.set_defaults(handler=simulate_session_run)
+    simulate_phase_pattern = simulate_subparsers.add_parser("phase-pattern", help="Run a phase pattern simulation experiment.")
+    simulate_phase_pattern.add_argument("--config", required=True)
+    simulate_phase_pattern.add_argument("--output", required=True)
+    simulate_phase_pattern.set_defaults(handler=simulate_phase_pattern_run)
+    simulate_pose_coverage = simulate_subparsers.add_parser("pose-coverage", help="Run a pose coverage simulation experiment.")
+    simulate_pose_coverage.add_argument("--config", required=True)
+    simulate_pose_coverage.add_argument("--output", required=True)
+    simulate_pose_coverage.set_defaults(handler=simulate_pose_coverage_run)
+    simulate_predict = simulate_subparsers.add_parser("predict", help="Predict readiness from a saved capture session.")
+    simulate_predict.add_argument("--session", required=True)
+    simulate_predict.add_argument("--output", required=True)
+    simulate_predict.set_defaults(handler=simulate_predict_run)
 
     hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
     hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
@@ -367,6 +383,24 @@ def experiment_run(args: argparse.Namespace) -> int:
 
 def simulate_session_run(args: argparse.Namespace) -> int:
     manifest = run_simulation_session(Path(args.config), Path(args.output))
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0 if manifest.get("status") == "ready" else 1
+
+
+def simulate_phase_pattern_run(args: argparse.Namespace) -> int:
+    result = run_simulation_experiment(Path(args.config), Path(args.output), expected_experiment_id="phase_pattern_sweep")
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result.get("status") in {"ready", "partial"} else 1
+
+
+def simulate_pose_coverage_run(args: argparse.Namespace) -> int:
+    result = run_simulation_experiment(Path(args.config), Path(args.output), expected_experiment_id="pose_coverage_sweep")
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result.get("status") in {"ready", "partial"} else 1
+
+
+def simulate_predict_run(args: argparse.Namespace) -> int:
+    manifest = run_session_prediction(Path(args.session), Path(args.output))
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
 

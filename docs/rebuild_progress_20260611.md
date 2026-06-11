@@ -259,6 +259,8 @@ Results:
 - Synced the main rebuild architecture document with the current implemented tree: `FrameSet` is documented as living with `CaptureSession` in `contracts/session.py`, the diagnostics layer now lists the hardware validation module, and the detector plugin examples include both strict and relaxed phase decoder ids.
 - Implemented the first-class `simulate session` CLI surface backed by the `synthetic.session` simulator registry; it writes `config.yaml`, `manifest.json`, `observations.json`, `ground_truth.json`, and `summary.md` for synthetic observation sessions.
 - Added integration coverage for `camera-calib-lab simulate session` and top-level CLI help visibility; `uv run pytest tests/integration/test_simulate_cli.py -q` passed with 2 tests.
+- Implemented the remaining documented simulation CLI surfaces: `simulate phase-pattern` and `simulate pose-coverage` run their versioned experiment configs through the experiment runner, while `simulate predict` writes `manifest.json`, `prediction.json`, and `summary.md` from a saved capture session and optional observations without inventing a calibration result.
+- Expanded simulation CLI integration coverage to 5 tests; `uv run pytest tests/integration/test_simulate_cli.py -q` passed after the simulation command completion work.
 
 ## Next Implementation Slice
 
