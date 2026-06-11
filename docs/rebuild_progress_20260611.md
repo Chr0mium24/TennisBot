@@ -63,6 +63,8 @@ Results:
 - `camera-calib-lab package export --run runs/experiments/synthetic_stereo_smoke --output calibration_packages/synthetic_stereo_smoke` completed with status `ready`.
 - `camera-calib-lab package verify --package-dir calibration_packages/synthetic_stereo_smoke` accepted the exported package.
 - `uv run pytest` passed after runtime package export work: 15 tests.
+- Stereo solver now computes explicit bidirectional epipolar point-to-line RMS and rectified y-residual p95 instead of reusing stereo RMS as a proxy.
+- Current synthetic stereo explicit metrics: `epipolar_rms_px=0.10753720974694299`, `rectification_y_p95_px=0.20814819335937484`, `stereo_rms_px=0.08279818414547978`.
 
 ## Next Implementation Slice
 
@@ -90,7 +92,7 @@ Updated next slice:
 Updated next slice:
 
 1. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-2. Replace stereo proxy metrics with explicit epipolar and rectification residual computations.
-3. Add detector-backed stereo passive smoke using paired rendered views.
-4. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-5. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+2. Add detector-backed stereo passive smoke using paired rendered views.
+3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+4. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+5. Add stronger package formats such as OpenCV YAML once stereo package semantics settle.

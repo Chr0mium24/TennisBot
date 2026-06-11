@@ -29,6 +29,9 @@ def test_synthetic_stereo_experiment_writes_standard_artifacts(tmp_path: Path) -
     assert result["status"] == "ready"
     assert result["recommendation"] in {"charuco.stereo.opencv", "phase.stereo.reprojection.strict"}
     assert result["rankings"][0]["primary_metric"] == "rectification_y_p95_px"
+    for row in result["metrics"]["method_rows"]:
+        assert row["metrics"]["epipolar_rms_px"] is not None
+        assert row["metrics"]["rectification_y_p95_px"] is not None
     artifact_names = {path.name for path in (output_dir / "artifacts").iterdir()}
     assert "charuco_stereo_opencv_observations.json" in artifact_names
     assert "phase_stereo_reprojection_strict_calibration.json" in artifact_names

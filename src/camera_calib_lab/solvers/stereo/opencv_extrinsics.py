@@ -54,10 +54,24 @@ class OpenCVStereoExtrinsicsSolver:
             imageSize=image_size,
             flags=cv2.CALIB_USE_INTRINSIC_GUESS,
         )
+        epipolar_errors = epipolar_distances(left_points, right_points, fundamental)
+        rectification_y_errors = rectification_y_residuals(
+            left_points,
+            right_points,
+            image_size,
+            left_k,
+            left_dist,
+            right_k,
+            right_dist,
+            rotation,
+            translation,
+        )
         validation = ValidationResult(
             validation_id=f"{observations.observation_id}:stereo_train",
             metrics={
                 "stereo_rms_px": float(stereo_rms),
+                "epipolar_rms_px": rms(epipolar_errors),
+                "rectification_y_p95_px": percentile(rectification_y_errors, 95),
                 "pair_count": len(pairs),
             },
         )
@@ -70,8 +84,8 @@ class OpenCVStereoExtrinsicsSolver:
             translation=tuple(float(item) for item in translation.reshape(-1).tolist()),
             metrics={
                 "stereo_rms_px": float(stereo_rms),
-                "epipolar_rms_px": float(stereo_rms),
-                "rectification_y_p95_px": float(stereo_rms),
+                "epipolar_rms_px": rms(epipolar_errors),
+                "rectification_y_p95_px": percentile(rectification_y_errors, 95),
                 "accepted_pairs": len(pairs),
                 "baseline_m": float(np.linalg.norm(translation)),
             },
@@ -82,6 +96,8 @@ class OpenCVStereoExtrinsicsSolver:
                 "right_dist_coeffs": right_dist.reshape(-1).tolist(),
                 "essential": essential.tolist(),
                 "fundamental": fundamental.tolist(),
+                "epipolar_error_count": len(epipolar_errors),
+                "rectification_y_error_count": len(rectification_y_errors),
             },
             validation=validation,
         )
@@ -98,6 +114,70 @@ def paired_views(observations: ObservationSet) -> list[tuple[ObservationView, Ob
         if left is not None and right is not None:
             pairs.append((left, right))
     return pairs
+
+
+def epipolar_distances(left_points: list[np.ndarray], right_points: list[np.ndarray], fundamental: np.ndarray) -> list[float]:
+    errors: list[float] = []
+    for left, right in zip(left_points, right_points):
+        left_2d = np.asarray(left, dtype=np.float32).reshape(-1, 1, 2)
+        right_2d = np.asarray(right, dtype=np.float32).reshape(-1, 1, 2)
+        right_lines = cv2.computeCorrespondEpilines(left_2d, 1, fundamental).reshape(-1, 3)
+        left_lines = cv2.computeCorrespondEpilines(right_2d, 2, fundamental).reshape(-1, 3)
+        errors.extend(point_line_distances(np.asarray(right, dtype=np.float64), right_lines))
+        errors.extend(point_line_distances(np.asarray(left, dtype=np.float64), left_lines))
+    return errors
+
+
+def point_line_distances(points: np.ndarray, lines: np.ndarray) -> list[float]:
+    distances = []
+    for point, line in zip(points.reshape(-1, 2), lines.reshape(-1, 3)):
+        a, b, c = (float(value) for value in line)
+        denominator = float(np.hypot(a, b))
+        if denominator <= 1e-12:
+            continue
+        distances.append(abs(a * float(point[0]) + b * float(point[1]) + c) / denominator)
+    return distances
+
+
+def rectification_y_residuals(
+    left_points: list[np.ndarray],
+    right_points: list[np.ndarray],
+    image_size: tuple[int, int],
+    left_k: np.ndarray,
+    left_dist: np.ndarray,
+    right_k: np.ndarray,
+    right_dist: np.ndarray,
+    rotation: np.ndarray,
+    translation: np.ndarray,
+) -> list[float]:
+    r1, r2, p1, p2, _q, _roi1, _roi2 = cv2.stereoRectify(
+        cameraMatrix1=left_k,
+        distCoeffs1=left_dist,
+        cameraMatrix2=right_k,
+        distCoeffs2=right_dist,
+        imageSize=image_size,
+        R=rotation,
+        T=translation,
+    )
+    residuals: list[float] = []
+    for left, right in zip(left_points, right_points):
+        rect_left = cv2.undistortPoints(np.asarray(left, dtype=np.float32).reshape(-1, 1, 2), left_k, left_dist, R=r1, P=p1)
+        rect_right = cv2.undistortPoints(np.asarray(right, dtype=np.float32).reshape(-1, 1, 2), right_k, right_dist, R=r2, P=p2)
+        delta_y = rect_left.reshape(-1, 2)[:, 1] - rect_right.reshape(-1, 2)[:, 1]
+        residuals.extend(abs(float(value)) for value in delta_y)
+    return residuals
+
+
+def rms(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return float(np.sqrt(np.mean(np.square(values))))
+
+
+def percentile(values: list[float], q: float) -> float | None:
+    if not values:
+        return None
+    return float(np.percentile(np.asarray(values, dtype=np.float64), q))
 
 
 register_solver(OpenCVStereoExtrinsicsSolver())
