@@ -183,6 +183,9 @@ Results:
 - `hardware status` and `hardware validate` now support `--markdown-output`, so real hardware status and final validation results can be saved as Markdown evidence alongside JSON.
 - `uv run pytest -q` passed after hardware Markdown reporting work: 50 tests.
 - `camera-calib-lab hardware status --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` wrote a Markdown status report with probe checks, validation failures, missing artifacts, and next commands.
+- `hardware validate --markdown-output` is now covered by integration tests, and `hardware_validation_markdown` is covered by unit tests.
+- Updated the method comparison protocol so local real phase strict/relaxed and passive method comparisons require review, prediction, ranking, and final hardware validation JSON/Markdown evidence.
+- `uv run pytest -q` passed after final hardware Markdown coverage work: 51 tests.
 
 ## Next Implementation Slice
 

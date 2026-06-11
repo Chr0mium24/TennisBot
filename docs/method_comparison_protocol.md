@@ -145,8 +145,10 @@ The standalone project should pass these before board-web calibration is deleted
 | Synthetic mono checkerboard vs ChArUco | generated small fixture | ranking and known-intrinsics error |
 | Synthetic mono ChArUco vs phase | generated small fixture | ranking and phase decode metrics |
 | Synthetic stereo ChArUco vs phase | generated small fixture | stereo extrinsics and rectification metrics |
-| Local real phase strict vs relaxed | local USB camera data | failure reason and actionable next capture |
-| Local real mono method comparison | local USB camera data | best method recommendation |
+| Local real phase strict vs relaxed | local USB camera/display phase session | strict/relaxed ranking, failure reasons, review HTML, prediction report, and actionable next capture |
+| Local real mono method comparison | local USB camera passive session | best method recommendation, review HTML, prediction report, and final hardware validation JSON/Markdown |
+
+The local real-data rows are considered complete only when `hardware validate --phase --phase-comparison --markdown-output` accepts the saved passive and phase artifacts.
 
 ## Interpreting Results
 

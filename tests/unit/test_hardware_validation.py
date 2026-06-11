@@ -6,6 +6,7 @@ from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.diagnostics.hardware_validation import (
     hardware_status_markdown,
     hardware_status_report,
+    hardware_validation_markdown,
     probe_hardware_environment,
     validate_hardware_artifacts,
 )
@@ -155,3 +156,18 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
     assert "`" + str(tmp_path / "phase" / "capture_manifest.json") + "`" in markdown
     assert "capture phase-gui" in markdown
     assert "display environment exists" in markdown
+
+
+def test_hardware_validation_markdown_summarizes_failed_checks(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    capture_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": True, "frame_count": 1})
+    write_json(capture_dir / "session.json", {"source": "synthetic", "frames": []})
+
+    result = validate_hardware_artifacts(capture_dir, min_accepted_views=2)
+    markdown = hardware_validation_markdown(result)
+
+    assert "# Hardware Validation Result" in markdown
+    assert "capture is not dry-run" in markdown
+    assert "capture has enough views" in markdown
+    assert str(capture_dir) in markdown

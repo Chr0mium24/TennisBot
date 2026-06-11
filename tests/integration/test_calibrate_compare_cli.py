@@ -114,6 +114,7 @@ def test_compare_mono_can_consume_captured_session(tmp_path: Path) -> None:
 def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> None:
     session_dir = tmp_path / "checkerboard_session"
     report_path = tmp_path / "hardware_validation.json"
+    markdown_path = tmp_path / "hardware_validation.md"
     assert (
         main(
             [
@@ -141,13 +142,18 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
             "2",
             "--output",
             str(report_path),
+            "--markdown-output",
+            str(markdown_path),
         ]
     )
 
     assert exit_code == 1
     report = json.loads(report_path.read_text(encoding="utf-8"))
+    markdown = markdown_path.read_text(encoding="utf-8")
     assert report["accepted"] is False
     assert any(check["name"] == "capture is not dry-run" and not check["accepted"] for check in report["checks"])
+    assert "# Hardware Validation Result" in markdown
+    assert "capture is not dry-run" in markdown
 
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
