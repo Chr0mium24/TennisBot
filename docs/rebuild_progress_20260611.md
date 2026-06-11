@@ -279,6 +279,7 @@ Results:
 - Moved plugin registry inspection into `pipelines/plugin_pipeline.py`; `plugins list` now uses the plugin pipeline instead of importing every registry directly in the CLI.
 - Moved `experiment run` into `pipelines/experiment_pipeline.py` and `inspect review` into `pipelines/inspect_pipeline.py`; the CLI now routes command handlers through pipeline modules instead of importing runner/app internals directly.
 - Started replacing placeholder command modules with real command adapters: `commands/plugins.py` now owns `plugins list` argument registration and handler wiring while the CLI only attaches the command group.
+- Replaced the placeholder `commands/target.py`, `commands/capture.py`, and `commands/detect.py` modules with real command adapters; the CLI now delegates those parser groups and handlers to command modules while they call the existing target, capture, and detection pipelines.
 
 ## Next Implementation Slice
 

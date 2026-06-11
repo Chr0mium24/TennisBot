@@ -5,16 +5,12 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.commands.capture import configure_capture
+from camera_calib_lab.commands.detect import configure_detect
 from camera_calib_lab.commands.plugins import configure_plugins
+from camera_calib_lab.commands.target import configure_target
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
-from camera_calib_lab.pipelines.capture_pipeline import (
-    audit_capture_session_path,
-    run_passive_capture_from_config,
-    run_passive_capture_gui_from_config,
-    run_phase_capture_gui_from_config,
-)
 from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
-from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.hardware_pipeline import (
     render_hardware_evidence,
     run_hardware_audit,
@@ -32,7 +28,6 @@ from camera_calib_lab.pipelines.simulation_pipeline import (
     run_simulation_experiment,
     run_simulation_session,
 )
-from camera_calib_lab.pipelines.target_pipeline import generate_target_artifact, inspect_target
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -46,65 +41,9 @@ def build_parser() -> argparse.ArgumentParser:
     subparsers = parser.add_subparsers(dest="command", required=True)
 
     configure_plugins(subparsers)
-
-    target = subparsers.add_parser("target", help="Generate and inspect calibration targets.")
-    target_subparsers = target.add_subparsers(dest="target_command", required=True)
-    generate_target = target_subparsers.add_parser("generate", help="Generate a target image.")
-    generate_target.add_argument("--target", default="charuco.board")
-    generate_target.add_argument("--output", required=True)
-    generate_target.add_argument("--width", type=int, default=1600)
-    generate_target.add_argument("--height", type=int, default=1100)
-    generate_target.add_argument("--margin-px", type=int, default=40)
-    generate_target.add_argument("--square-px", type=int, default=80)
-    generate_target.add_argument("--spacing-px", type=int, default=72)
-    generate_target.add_argument("--screen-ppi", type=float, default=0.0)
-    generate_target.set_defaults(handler=target_generate)
-    inspect_target = target_subparsers.add_parser("inspect", help="Inspect a registered target or generated target artifact.")
-    inspect_target.add_argument("--target", default="")
-    inspect_target.add_argument("--path", default="")
-    inspect_target.set_defaults(handler=target_inspect)
-
-    capture = subparsers.add_parser("capture", help="Capture local calibration sessions.")
-    capture_subparsers = capture.add_subparsers(dest="capture_command", required=True)
-    passive_capture = capture_subparsers.add_parser("passive", help="Capture a passive mono calibration session.")
-    passive_capture.add_argument("--config", required=True)
-    passive_capture.add_argument("--output", default="")
-    passive_capture.add_argument("--views", type=int, default=0)
-    passive_capture.add_argument("--device", default="")
-    passive_capture.add_argument("--dry-run", action="store_true")
-    passive_capture.set_defaults(handler=capture_passive)
-    passive_capture_gui = capture_subparsers.add_parser("passive-gui", help="Run the local OpenCV passive capture UI.")
-    passive_capture_gui.add_argument("--config", required=True)
-    passive_capture_gui.add_argument("--output", default="")
-    passive_capture_gui.add_argument("--views", type=int, default=0)
-    passive_capture_gui.add_argument("--device", default="")
-    passive_capture_gui.add_argument("--dry-run", action="store_true")
-    passive_capture_gui.set_defaults(handler=capture_passive_gui)
-    phase_capture_gui = capture_subparsers.add_parser("phase-gui", help="Run the local phase display/capture UI.")
-    phase_capture_gui.add_argument("--config", required=True)
-    phase_capture_gui.add_argument("--output", default="")
-    phase_capture_gui.add_argument("--views", type=int, default=0)
-    phase_capture_gui.add_argument("--device", default="")
-    phase_capture_gui.add_argument("--assets-only", action="store_true")
-    phase_capture_gui.set_defaults(handler=capture_phase_gui)
-    audit_capture = capture_subparsers.add_parser("audit", help="Audit a captured session folder.")
-    audit_capture.add_argument("--session", required=True)
-    audit_capture.add_argument("--output", default="")
-    audit_capture.set_defaults(handler=capture_audit)
-    detect_capture = capture_subparsers.add_parser("detect", help="Run the configured detector on a captured session.")
-    detect_capture.add_argument("--session", required=True)
-    detect_capture.add_argument("--detector", default="")
-    detect_capture.add_argument("--output", default="")
-    detect_capture.set_defaults(handler=capture_detect)
-
-    detect = subparsers.add_parser("detect", help="Run detector plugins on captured sessions.")
-    detect_subparsers = detect.add_subparsers(dest="detect_command", required=True)
-    run_detection = detect_subparsers.add_parser("run", help="Run a detector or method detector on a captured session.")
-    run_detection.add_argument("--session", required=True)
-    run_detection.add_argument("--detector", default="")
-    run_detection.add_argument("--method", default="")
-    run_detection.add_argument("--output", default="")
-    run_detection.set_defaults(handler=detect_run)
+    configure_target(subparsers)
+    configure_capture(subparsers)
+    configure_detect(subparsers)
 
     calibrate = subparsers.add_parser("calibrate", help="Run calibration from a captured session.")
     calibrate_subparsers = calibrate.add_subparsers(dest="calibrate_command", required=True)
@@ -311,30 +250,6 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-def target_generate(args: argparse.Namespace) -> int:
-    metadata = generate_target_artifact(
-        target_id=str(args.target),
-        output_path=Path(args.output),
-        width=int(args.width),
-        height=int(args.height),
-        margin_px=int(args.margin_px),
-        square_px=int(args.square_px),
-        spacing_px=int(args.spacing_px),
-        screen_ppi=float(args.screen_ppi),
-    )
-    print(json.dumps(metadata, indent=2, sort_keys=True))
-    return 0
-
-
-def target_inspect(args: argparse.Namespace) -> int:
-    payload = inspect_target(
-        target_id=str(args.target or ""),
-        artifact_path=Path(args.path) if args.path else None,
-    )
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    return 0
-
-
 def experiment_run(args: argparse.Namespace) -> int:
     output = Path(args.output) if args.output else None
     result = run_configured_experiment(Path(args.config), output)
@@ -376,73 +291,6 @@ def inspect_review_run(args: argparse.Namespace) -> int:
     )
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") in {"ready", "partial"} else 1
-
-
-def capture_passive(args: argparse.Namespace) -> int:
-    manifest = run_passive_capture_from_config(
-        config_path=Path(args.config),
-        output_path=Path(args.output) if args.output else None,
-        view_count=int(args.views),
-        device=args.device,
-        dry_run=bool(args.dry_run),
-    )
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") == "ready" else 1
-
-
-def capture_passive_gui(args: argparse.Namespace) -> int:
-    manifest = run_passive_capture_gui_from_config(
-        config_path=Path(args.config),
-        output_path=Path(args.output) if args.output else None,
-        view_count=int(args.views),
-        device=args.device,
-        dry_run=bool(args.dry_run),
-    )
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") == "ready" else 1
-
-
-def capture_phase_gui(args: argparse.Namespace) -> int:
-    manifest = run_phase_capture_gui_from_config(
-        config_path=Path(args.config),
-        output_path=Path(args.output) if args.output else None,
-        view_count=int(args.views),
-        device=args.device,
-        assets_only=bool(args.assets_only),
-    )
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") == "ready" else 1
-
-
-def capture_audit(args: argparse.Namespace) -> int:
-    result = audit_capture_session_path(
-        session_path=Path(args.session),
-        output_path=Path(args.output) if args.output else None,
-    )
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result.get("status") == "ready" else 1
-
-
-def capture_detect(args: argparse.Namespace) -> int:
-    payload = run_detection_on_session(
-        session_path=Path(args.session),
-        output_path=Path(args.output) if args.output else None,
-        detector_id=str(args.detector or ""),
-        method_id="",
-    )
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    return 0 if payload["status"] in {"ready", "partial"} else 1
-
-
-def detect_run(args: argparse.Namespace) -> int:
-    payload = run_detection_on_session(
-        session_path=Path(args.session),
-        output_path=Path(args.output) if args.output else None,
-        detector_id=str(args.detector or ""),
-        method_id=str(args.method or ""),
-    )
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    return 0 if payload["status"] in {"ready", "partial"} else 1
 
 
 def calibrate_run(args: argparse.Namespace) -> int:
