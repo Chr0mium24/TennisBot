@@ -36,6 +36,7 @@ from camera_calib_lab.experiments.runner import (
 )
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
+from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
@@ -527,45 +528,13 @@ def detect_run(args: argparse.Namespace) -> int:
 
 
 def calibrate_run(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    session = read_capture_session(Path(args.session))
-    method_id = args.method or default_method_id_for_session(session.target.target_type, session.topology)
-    method = method_registry.get(method_id)
-    if method.topology != session.topology:
-        raise ValueError(f"{method_id} requires {method.topology} observations, but session is {session.topology}")
-    if method.target_id != session.target.target_id:
-        raise ValueError(f"{method_id} expects target {method.target_id}, but session uses {session.target.target_id}")
-    detector = detector_registry.get(method.detector_id)
-    solver = solver_registry.get(method.solver_id)
-    observations = detector.detect(session)
-    calibration = solver.solve(observations)
-    output_dir = Path(args.output) if args.output else Path("runs/calibrations") / f"{session.session_id}_{safe_id(method_id)}"
-    output_dir.mkdir(parents=True, exist_ok=True)
-    observations_path = output_dir / "observations.json"
-    calibration_path = output_dir / "calibration.json"
-    manifest_path = output_dir / "manifest.json"
-    summary_path = output_dir / "summary.md"
-    write_json(observations_path, observations.to_json_dict())
-    write_json(calibration_path, calibration.to_json_dict())
-    manifest = {
-        "schema_version": 1,
-        "status": str(calibration.status),
-        "session": str(args.session),
-        "method": method_id,
-        "target": session.target.to_json_dict(),
-        "detector": method.detector_id,
-        "solver": method.solver_id,
-        "artifacts": {
-            "observations": str(observations_path),
-            "calibration": str(calibration_path),
-            "summary": str(summary_path),
-        },
-        "metrics": calibration.metrics,
-    }
-    write_json(manifest_path, manifest)
-    summary_path.write_text(calibration_summary_markdown(manifest), encoding="utf-8")
+    manifest = run_calibration_session(
+        session_path=Path(args.session),
+        output_dir=Path(args.output) if args.output else None,
+        method_id=str(args.method or ""),
+    )
     print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if str(calibration.status) in {"ready", "partial"} else 1
+    return 0 if str(manifest.get("status")) in {"ready", "partial"} else 1
 
 
 def compare_mono_run(args: argparse.Namespace) -> int:
@@ -1016,22 +985,6 @@ def compatible_method_ids(target_id: str, topology: str) -> list[str]:
     ]
 
 
-def default_method_id_for_session(target_type: str, topology: str) -> str:
-    defaults = {
-        ("checkerboard", "mono"): "checkerboard.mono.opencv",
-        ("checkerboard", "stereo"): "checkerboard.stereo.opencv",
-        ("charuco", "mono"): "charuco.mono.opencv",
-        ("charuco", "stereo"): "charuco.stereo.opencv",
-        ("circle_grid", "mono"): "circle_grid.mono.opencv",
-        ("phase_screen", "mono"): "phase.mono.reprojection.strict",
-        ("phase_screen", "stereo"): "phase.stereo.reprojection.strict",
-    }
-    key = (target_type, topology)
-    if key not in defaults:
-        raise ValueError(f"no default method for target type {target_type} and topology {topology}")
-    return defaults[key]
-
-
 def safe_id(value: str) -> str:
     return value.replace(".", "_").replace(":", "_").replace("/", "_")
 
@@ -1039,25 +992,6 @@ def safe_id(value: str) -> str:
 def write_text(path: Path, content: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content, encoding="utf-8")
-
-
-def calibration_summary_markdown(manifest: dict[str, object]) -> str:
-    metrics = manifest.get("metrics", {})
-    lines = [
-        f"# Calibration {manifest['method']}",
-        "",
-        f"- status: {manifest['status']}",
-        f"- session: {manifest['session']}",
-        f"- detector: {manifest['detector']}",
-        f"- solver: {manifest['solver']}",
-        "",
-        "## Metrics",
-        "",
-    ]
-    if isinstance(metrics, dict):
-        lines.extend(f"- {key}: {value}" for key, value in sorted(metrics.items()))
-    lines.append("")
-    return "\n".join(lines)
 
 
 def package_export(args: argparse.Namespace) -> int:

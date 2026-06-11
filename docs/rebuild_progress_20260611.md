@@ -269,6 +269,7 @@ Results:
 - Added integration coverage for inspecting checkerboard image metadata and phase target asset manifests; the full Python suite is now 89 tests.
 - Moved target generation/inspection orchestration from the CLI into `pipelines/target_pipeline.py`, so `target generate` and `target inspect` now use the target pipeline layer promised by the architecture.
 - Moved captured-session detection orchestration from the CLI into `pipelines/detection_pipeline.py`, so both `capture detect` and top-level `detect run` share the detection pipeline instead of duplicating registry/session logic in `cli.py`.
+- Moved `calibrate run` orchestration from the CLI into `pipelines/calibration_pipeline.py`, including default method resolution, detector/solver execution, calibration artifact writing, manifest writing, and summary Markdown generation.
 
 ## Next Implementation Slice
 
