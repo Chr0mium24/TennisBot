@@ -29,3 +29,8 @@ def test_rendered_passive_stereo_experiment_uses_detectors(tmp_path: Path) -> No
     assert all(row["metrics"]["rectification_y_p95_px"] is not None for row in rows)
     assert (output_dir / "artifacts" / "rendered_views" / "checkerboard_stereo_opencv" / "left" / "view001.png").exists()
     assert (output_dir / "artifacts" / "charuco_stereo_opencv_observations.json").exists()
+    render_ground_truth = json.loads(
+        (output_dir / "artifacts" / "checkerboard_stereo_opencv_render_ground_truth.json").read_text(encoding="utf-8")
+    )
+    assert render_ground_truth["render_model"] == "pinhole_stereo_plane_projection"
+    assert len(render_ground_truth["frames"]) == 8

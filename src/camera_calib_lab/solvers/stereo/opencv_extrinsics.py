@@ -22,7 +22,7 @@ class OpenCVStereoExtrinsicsSolver:
     def solve(self, observations: ObservationSet) -> StereoCalibrationResult:
         if observations.topology != "stereo":
             raise ValueError(f"{self.id} requires stereo observations")
-        pairs = paired_views(observations)
+        pairs = matched_stereo_points(observations)
         if len(pairs) < 3:
             return StereoCalibrationResult(
                 result_id=f"{observations.observation_id}:{self.id}",
@@ -35,9 +35,9 @@ class OpenCVStereoExtrinsicsSolver:
                 diagnostics={"reason": "at least three accepted stereo pairs are required"},
             )
 
-        object_points = [np.asarray(left.object_points, dtype=np.float32) for left, _right in pairs]
-        left_points = [np.asarray(left.image_points, dtype=np.float32) for left, _right in pairs]
-        right_points = [np.asarray(right.image_points, dtype=np.float32) for _left, right in pairs]
+        object_points = [pair[0] for pair in pairs]
+        left_points = [pair[1] for pair in pairs]
+        right_points = [pair[2] for pair in pairs]
         image_size = tuple(int(value) for value in observations.image_size)
         left_k = cv2.initCameraMatrix2D(object_points, left_points, image_size, 0)
         right_k = cv2.initCameraMatrix2D(object_points, right_points, image_size, 0)
@@ -73,6 +73,7 @@ class OpenCVStereoExtrinsicsSolver:
                 "epipolar_rms_px": rms(epipolar_errors),
                 "rectification_y_p95_px": percentile(rectification_y_errors, 95),
                 "pair_count": len(pairs),
+                "matched_point_count_min": min(len(points) for points in object_points),
             },
         )
         return StereoCalibrationResult(
@@ -87,6 +88,7 @@ class OpenCVStereoExtrinsicsSolver:
                 "epipolar_rms_px": rms(epipolar_errors),
                 "rectification_y_p95_px": percentile(rectification_y_errors, 95),
                 "accepted_pairs": len(pairs),
+                "matched_point_count_min": min(len(points) for points in object_points),
                 "baseline_m": float(np.linalg.norm(translation)),
             },
             diagnostics={
@@ -98,6 +100,7 @@ class OpenCVStereoExtrinsicsSolver:
                 "fundamental": fundamental.tolist(),
                 "epipolar_error_count": len(epipolar_errors),
                 "rectification_y_error_count": len(rectification_y_errors),
+                "matched_point_counts": [int(len(points)) for points in object_points],
             },
             validation=validation,
         )
@@ -114,6 +117,33 @@ def paired_views(observations: ObservationSet) -> list[tuple[ObservationView, Ob
         if left is not None and right is not None:
             pairs.append((left, right))
     return pairs
+
+
+def matched_stereo_points(observations: ObservationSet) -> list[tuple[np.ndarray, np.ndarray, np.ndarray]]:
+    matched = []
+    for left, right in paired_views(observations):
+        points = match_view_points(left, right)
+        if points is not None:
+            matched.append(points)
+    return matched
+
+
+def match_view_points(left: ObservationView, right: ObservationView) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    left_object = np.asarray(left.object_points, dtype=np.float32).reshape(-1, 3)
+    left_image = np.asarray(left.image_points, dtype=np.float32).reshape(-1, 2)
+    right_image = np.asarray(right.image_points, dtype=np.float32).reshape(-1, 2)
+    if left.ids and right.ids:
+        left_by_id = {int(marker_id): index for index, marker_id in enumerate(left.ids)}
+        right_by_id = {int(marker_id): index for index, marker_id in enumerate(right.ids)}
+        common_ids = sorted(set(left_by_id).intersection(right_by_id))
+        if len(common_ids) < 4:
+            return None
+        left_indices = [left_by_id[marker_id] for marker_id in common_ids]
+        right_indices = [right_by_id[marker_id] for marker_id in common_ids]
+        return left_object[left_indices], left_image[left_indices], right_image[right_indices]
+    if len(left_object) != len(left_image) or len(left_image) != len(right_image) or len(left_object) < 4:
+        return None
+    return left_object, left_image, right_image
 
 
 def epipolar_distances(left_points: list[np.ndarray], right_points: list[np.ndarray], fundamental: np.ndarray) -> list[float]:

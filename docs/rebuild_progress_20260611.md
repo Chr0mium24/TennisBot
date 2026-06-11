@@ -85,11 +85,16 @@ Results:
 - `uv run pytest tests/integration/test_phase_decode_experiment.py` passed: 1 test.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after phase experiment work.
 - `uv run pytest` passed after phase experiment work: 19 tests.
+- Rendered passive mono/stereo smokes now use a pinhole camera plane-projection renderer and write `*_render_ground_truth.json` artifacts with camera matrix, pose, and projected target quad metadata.
+- Stereo solver now matches left/right points by shared observation ids, so ChArUco stereo calibration can handle different visible corner subsets per camera.
+- Current camera-model rendered passive mono metrics: checkerboard `validation_rms_px=0.633867231150349`, ChArUco `validation_rms_px=0.9195887412705271`, both with `detection_success_rate=1.0`.
+- Current camera-model rendered passive stereo metrics: checkerboard `rectification_y_p95_px=0.4879371643066406`, `epipolar_rms_px=0.6289941279319754`, `baseline_m=0.14842935097239676`; ChArUco `rectification_y_p95_px=0.8617698669433599`, `epipolar_rms_px=1.0662597374370342`, `baseline_m=0.15203939233999017`.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after camera-model rendered passive work: 19 tests.
 
 ## Next Implementation Slice
 
-1. Replace homography-only rendered passive views with a physical camera-model renderer for stronger ground-truth comparability.
-2. Extend phase decode smoke toward captured/warped phase sessions instead of generated-screen identity geometry.
+1. Extend phase decode smoke toward captured/warped phase sessions instead of generated-screen identity geometry.
+2. Add camera-model ground-truth comparisons to rendered passive experiment summaries.
 3. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
 4. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
 5. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.

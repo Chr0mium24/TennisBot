@@ -28,3 +28,8 @@ def test_rendered_passive_mono_experiment_uses_detectors(tmp_path: Path) -> None
     assert all(row["metrics"]["detection_success_rate"] == 1.0 for row in rows)
     assert (output_dir / "artifacts" / "rendered_views" / "checkerboard_mono_opencv" / "view001.png").exists()
     assert (output_dir / "artifacts" / "charuco_mono_opencv_observations.json").exists()
+    render_ground_truth = json.loads(
+        (output_dir / "artifacts" / "checkerboard_mono_opencv_render_ground_truth.json").read_text(encoding="utf-8")
+    )
+    assert render_ground_truth["render_model"] == "pinhole_camera_plane_projection"
+    assert len(render_ground_truth["frames"]) == 8

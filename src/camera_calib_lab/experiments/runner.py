@@ -17,7 +17,7 @@ from camera_calib_lab.registries.targets import target_registry
 from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
-from camera_calib_lab.simulation.render_passive import render_warped_passive_stereo_views, render_warped_passive_views
+from camera_calib_lab.simulation.render_passive import render_camera_model_passive_stereo_views, render_camera_model_passive_views
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 
@@ -148,7 +148,7 @@ def run_rendered_passive_mono_experiment(config: ExperimentConfig, run_dir: Path
             continue
         spec = target.default_spec()
         safe_id = method_id.replace(".", "_")
-        frame_paths = render_warped_passive_views(
+        frame_paths, render_ground_truth = render_camera_model_passive_views(
             spec,
             rendered_root / safe_id,
             view_count=view_count,
@@ -176,6 +176,7 @@ def run_rendered_passive_mono_experiment(config: ExperimentConfig, run_dir: Path
         calibration = solver.solve(observations)
         write_json(artifact_dir / f"{safe_id}_observations.json", observations.to_json_dict())
         write_json(artifact_dir / f"{safe_id}_calibration.json", calibration.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_render_ground_truth.json", render_ground_truth)
         method_rows.append(
             {
                 "method": method_id,
@@ -201,7 +202,7 @@ def run_rendered_passive_mono_experiment(config: ExperimentConfig, run_dir: Path
         rankings=tuple(rankings),
         failures=tuple(failures),
         recommendation=recommendation,
-        caveats=("rendered views are homography warps of ideal target images",),
+        caveats=("rendered views use a pinhole camera plane-projection model without lens distortion",),
     )
     manifest = {
         "schema_version": 1,
@@ -235,7 +236,7 @@ def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Pa
             continue
         spec = target.default_spec()
         safe_id = method_id.replace(".", "_")
-        left_paths, right_paths = render_warped_passive_stereo_views(
+        left_paths, right_paths, render_ground_truth = render_camera_model_passive_stereo_views(
             spec,
             rendered_root / safe_id,
             view_count=view_count,
@@ -273,6 +274,7 @@ def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Pa
         calibration = solver.solve(observations)
         write_json(artifact_dir / f"{safe_id}_observations.json", observations.to_json_dict())
         write_json(artifact_dir / f"{safe_id}_calibration.json", calibration.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_render_ground_truth.json", render_ground_truth)
         method_rows.append(
             {
                 "method": method_id,
@@ -298,7 +300,7 @@ def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Pa
         rankings=tuple(rankings),
         failures=tuple(failures),
         recommendation=recommendation,
-        caveats=("rendered stereo views are homography warps, not a physical camera render",),
+        caveats=("rendered stereo views use a pinhole camera plane-projection model without lens distortion",),
     )
     manifest = {
         "schema_version": 1,
