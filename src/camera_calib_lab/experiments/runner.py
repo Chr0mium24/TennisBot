@@ -19,6 +19,7 @@ from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
 from camera_calib_lab.simulation.render_passive import render_warped_passive_stereo_views, render_warped_passive_views
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
+from camera_calib_lab.targets.phase.assets import write_phase_assets
 
 
 def dry_run_experiment(config: ExperimentConfig, run_id: str) -> ExperimentResult:
@@ -47,6 +48,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_rendered_passive_mono_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_rendered" and config.dataset.get("topology") == "stereo":
         result, manifest = run_rendered_passive_stereo_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_decode_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -308,6 +311,88 @@ def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Pa
     return result, manifest
 
 
+def run_synthetic_phase_decode_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    image_size = tuple(config.dataset.get("image_size", (640, 360)))
+    method_rows = []
+    failures = []
+    artifact_dir = run_dir / "artifacts"
+    phase_root = artifact_dir / "phase_assets"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "phase decode smoke is mono only"})
+            continue
+        target = target_registry.get(method.target_id)
+        if target.target_type != "phase_screen":
+            failures.append({"method": method_id, "reason": "phase decode smoke supports phase_screen targets only"})
+            continue
+        spec = target.default_spec()
+        safe_id = method_id.replace(".", "_")
+        asset_dir = phase_root / safe_id
+        phase_manifest = write_phase_assets(spec, asset_dir, image_size=(int(image_size[0]), int(image_size[1])))
+        frame_paths = tuple((asset_dir / frame["path"]).resolve() for frame in phase_manifest["frames"])
+        session = CaptureSession(
+            session_id=f"{config.experiment_id}:{method_id}",
+            topology="mono",
+            target=spec,
+            camera=CameraSpec(camera_id="cam1", width_px=int(image_size[0]), height_px=int(image_size[1])),
+            frames=(
+                FrameSet(
+                    view_id="view001",
+                    camera_id="cam1",
+                    frame_paths=frame_paths,
+                    frame_role="phase_sequence",
+                    metadata={"phase_manifest": str((asset_dir / "manifest.json").resolve())},
+                ),
+            ),
+            source="synthetic",
+        )
+        detector = detector_registry.get(method.detector_id)
+        observations = detector.detect(session)
+        metrics = {
+            "detection_success_rate": detection_success_rate(observations),
+            **phase_decode_metrics(observations),
+        }
+        write_json(artifact_dir / f"{safe_id}_observations.json", observations.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_phase_manifest.json", phase_manifest)
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": "ready" if metrics["detection_success_rate"] > 0.0 else "failed",
+                "metrics": metrics,
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric="decode_center_rms_px")
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=("phase decode smoke validates target assets and detector output only; it does not solve camera intrinsics",),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
 def run_synthetic_stereo_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
     load_builtin_plugins()
     seed = int(config.dataset.get("seed", 20260611))
@@ -393,6 +478,19 @@ def detection_success_rate(observations: Any) -> float:
         return 0.0
     accepted = sum(1 for view in observations.views if view.accepted)
     return accepted / len(observations.views)
+
+
+def phase_decode_metrics(observations: ObservationSet) -> dict[str, float]:
+    errors = []
+    for view in observations.accepted_views():
+        if "mean_decode_error_px" in view.quality:
+            errors.append(float(view.quality["mean_decode_error_px"]))
+    if not errors:
+        return {"decode_center_rms_px": float("inf"), "decode_p95_px": float("inf")}
+    return {
+        "decode_center_rms_px": float(sum(value * value for value in errors) / len(errors)) ** 0.5,
+        "decode_p95_px": float(max(view.quality.get("max_decode_error_px", 0.0) for view in observations.accepted_views())),
+    }
 
 
 def frame_sets_for_paths(camera_id: str, paths: list[Path]) -> tuple[FrameSet, ...]:

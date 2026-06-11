@@ -79,11 +79,17 @@ Results:
 - `uv run pytest tests/integration/test_phase_target_and_detection.py` passed: 2 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after phase plugin work.
 - `uv run pytest` passed after phase plugin work: 18 tests.
+- `phase_decode_smoke` now runs generated phase assets through `phase.multifrequency_decode` and writes the standard experiment files plus phase observations.
+- `phase_decode_smoke` status: `ready`.
+- Current phase decode metrics: `detection_success_rate=1.0`, `decode_center_rms_px=0.20088790804125098`, `decode_p95_px=0.401147601029551`.
+- `uv run pytest tests/integration/test_phase_decode_experiment.py` passed: 1 test.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after phase experiment work.
+- `uv run pytest` passed after phase experiment work: 19 tests.
 
 ## Next Implementation Slice
 
-1. Add a phase detector-backed smoke experiment so generated phase sequences flow through the same experiment artifact contract as passive targets.
-2. Replace homography-only rendered passive views with a physical camera-model renderer for stronger ground-truth comparability.
+1. Replace homography-only rendered passive views with a physical camera-model renderer for stronger ground-truth comparability.
+2. Extend phase decode smoke toward captured/warped phase sessions instead of generated-screen identity geometry.
 3. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
 4. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
 5. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
