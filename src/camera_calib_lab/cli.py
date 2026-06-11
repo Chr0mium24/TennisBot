@@ -5,15 +5,15 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
-from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
-from camera_calib_lab.capture.audit import audit_capture_session
 from camera_calib_lab.experiments.runner import run_experiment_config
-from camera_calib_lab.io.json_io import write_json
-from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
-from camera_calib_lab.pipelines.capture_pipeline import capture_request_parts_from_config, run_passive_capture_from_config
+from camera_calib_lab.pipelines.capture_pipeline import (
+    audit_capture_session_path,
+    run_passive_capture_from_config,
+    run_passive_capture_gui_from_config,
+    run_phase_capture_gui_from_config,
+)
 from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.hardware_pipeline import (
@@ -414,48 +414,34 @@ def capture_passive(args: argparse.Namespace) -> int:
 
 
 def capture_passive_gui(args: argparse.Namespace) -> int:
-    parts = capture_request_parts_from_config(
+    manifest = run_passive_capture_gui_from_config(
         config_path=Path(args.config),
         output_path=Path(args.output) if args.output else None,
         view_count=int(args.views),
         device=args.device,
+        dry_run=bool(args.dry_run),
     )
-    manifest = PassiveCaptureApp(
-        request=parts.passive_request(dry_run=bool(args.dry_run)),
-        detector_id=str(parts.capture_config.get("detector", "")),
-    ).run()
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
 
 
 def capture_phase_gui(args: argparse.Namespace) -> int:
-    parts = capture_request_parts_from_config(
+    manifest = run_phase_capture_gui_from_config(
         config_path=Path(args.config),
         output_path=Path(args.output) if args.output else None,
         view_count=int(args.views),
         device=args.device,
+        assets_only=bool(args.assets_only),
     )
-    if parts.target.target_type != "phase_screen":
-        raise ValueError(f"phase-gui requires a phase target, got {parts.target.target_type}")
-    app = PhaseCaptureApp(
-        target=parts.target.default_spec(),
-        output_dir=parts.output,
-        image_size=(parts.camera.width_px, parts.camera.height_px),
-        screen_ppi=float(parts.capture_config.get("screen_ppi", 0.0)),
-        camera=None if args.assets_only else parts.camera,
-        device=parts.device,
-        view_count=parts.view_count,
-    )
-    manifest = app.run()
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
 
 
 def capture_audit(args: argparse.Namespace) -> int:
-    session = read_capture_session(Path(args.session))
-    result = audit_capture_session(session)
-    if args.output:
-        write_json(Path(args.output), result)
+    result = audit_capture_session_path(
+        session_path=Path(args.session),
+        output_path=Path(args.output) if args.output else None,
+    )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result.get("status") == "ready" else 1
 

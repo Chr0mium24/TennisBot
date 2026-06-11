@@ -275,6 +275,7 @@ Results:
 - Moved comparison orchestration into `pipelines/comparison_pipeline.py`; config-backed mono/stereo comparisons now wrap the experiment runner there, and session-backed mono comparison owns method compatibility checks, per-method artifacts, rankings, reports, prediction, manifest, and config writing outside the CLI.
 
 - Moved hardware validation/probe/status/evidence/finalize/audit/complete orchestration into `pipelines/hardware_pipeline.py`; CLI hardware commands now adapt arguments and return codes while the pipeline owns final-gate data flow, evidence rendering, completion-audit updates, and completion-bundle readback checks.
+- Moved capture GUI and capture audit orchestration into `pipelines/capture_pipeline.py`; `capture passive`, `capture passive-gui`, `capture phase-gui`, and `capture audit` now share the capture pipeline boundary instead of constructing app/session/audit flows directly in the CLI.
 
 ## Next Implementation Slice
 
