@@ -214,6 +214,7 @@ Results:
 - Updated `hardware finalize` to run a two-pass final status check: accepted runs automatically rewrite status-bound evidence and verify it again, while failed runs keep unbound evidence.
 - Fixed `hardware status` next commands to preserve custom `--min-accepted-views` and `--min-phase-views` thresholds when recommending `hardware finalize`.
 - Added explicit `inputs` and `thresholds` metadata to `hardware_status.json` and surfaced both in `hardware_status.md` for final audit traceability.
+- Added `hardware audit` to verify final status/evidence files are accepted and contain a status-bound achieved audit snippet before updating the completion audit.
 
 ## Next Implementation Slice
 

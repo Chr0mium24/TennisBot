@@ -14,11 +14,13 @@ from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
+    completion_audit_markdown,
     hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
+    validate_completion_audit_evidence,
     validate_hardware_artifacts,
 )
 from camera_calib_lab.experiments.report import experiment_summary_markdown
@@ -182,6 +184,12 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_finalize.add_argument("--min-accepted-views", type=int, default=10)
     hardware_finalize.add_argument("--min-phase-views", type=int, default=3)
     hardware_finalize.set_defaults(handler=hardware_finalize_run)
+    hardware_audit = hardware_subparsers.add_parser("audit", help="Check whether final hardware evidence can update the completion audit.")
+    hardware_audit.add_argument("--status", default="runs/experiments/hardware_status.json")
+    hardware_audit.add_argument("--evidence", default="runs/experiments/hardware_evidence.md")
+    hardware_audit.add_argument("--output", default="")
+    hardware_audit.add_argument("--markdown-output", default="")
+    hardware_audit.set_defaults(handler=hardware_audit_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -660,6 +668,16 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
     write_text(status_markdown_output, hardware_status_markdown(status_result))
     print(json.dumps(status_result, indent=2, sort_keys=True))
     return 0 if status_result["accepted"] else 1
+
+
+def hardware_audit_run(args: argparse.Namespace) -> int:
+    result = validate_completion_audit_evidence(Path(args.status), Path(args.evidence))
+    if args.output:
+        write_json(Path(args.output), result)
+    if args.markdown_output:
+        write_text(Path(args.markdown_output), completion_audit_markdown(result))
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["accepted"] else 1
 
 
 def requested_method_ids(raw: str) -> list[str]:

@@ -147,6 +147,7 @@ Acceptance evidence:
 - `hardware_evidence.md` has `accepted=true`, `final_status_accepted=true`, no failed checks, an accepted-check evidence list, and a completion-audit snippet suitable for updating this rebuild audit.
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
 - `hardware status` accepts status-bound evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
+- `uv run camera-calib-lab hardware audit --status runs/experiments/hardware_status.json --evidence runs/experiments/hardware_evidence.md --output runs/experiments/hardware_completion_audit.json --markdown-output runs/experiments/hardware_completion_audit.md` returns success.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.

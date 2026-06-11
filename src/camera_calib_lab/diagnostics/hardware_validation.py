@@ -480,6 +480,51 @@ def hardware_evidence_markdown(
     return "\n".join(lines)
 
 
+def validate_completion_audit_evidence(status_path: Path, evidence_path: Path) -> dict[str, Any]:
+    status = read_json(status_path)
+    evidence = read_text(evidence_path)
+    final_checks = status.get("final_report_checks", []) if isinstance(status.get("final_report_checks", []), list) else []
+    final_checks_accepted = bool(final_checks) and all(isinstance(item, dict) and item.get("accepted") is True for item in final_checks)
+    checks = [
+        check("hardware status exists", status_path.exists(), str(status_path)),
+        check("hardware evidence exists", evidence_path.exists(), str(evidence_path)),
+        check("hardware status is accepted", status.get("accepted") is True, status.get("accepted")),
+        check("hardware status final checks are accepted", final_checks_accepted, len(final_checks)),
+        check("hardware evidence is status-bound", "final_status_accepted: true" in evidence, str(evidence_path)),
+        check("hardware evidence has achieved audit snippet", "| Achieved |" in evidence, str(evidence_path)),
+    ]
+    accepted = all(item["accepted"] for item in checks)
+    return {
+        "schema_version": 1,
+        "accepted": accepted,
+        "status": "ready" if accepted else "partial",
+        "status_path": str(status_path),
+        "evidence_path": str(evidence_path),
+        "checks": checks,
+        "issue_count": sum(1 for item in checks if not item["accepted"]),
+    }
+
+
+def completion_audit_markdown(result: dict[str, Any]) -> str:
+    lines = [
+        "# Hardware Completion Audit Gate",
+        "",
+        f"- status: {result.get('status', 'unknown')}",
+        f"- accepted: {str(result.get('accepted', False)).lower()}",
+        f"- issue_count: {result.get('issue_count', 'unknown')}",
+        f"- status_path: `{result.get('status_path', '')}`",
+        f"- evidence_path: `{result.get('evidence_path', '')}`",
+        "",
+        "## Failed Checks",
+        "",
+    ]
+    lines.extend(checks_markdown(result.get("checks", [])))
+    lines.extend(["", "## Check Evidence", ""])
+    lines.extend(check_evidence_markdown(result.get("checks", [])))
+    lines.append("")
+    return "\n".join(lines)
+
+
 def checks_markdown(checks: Any) -> list[str]:
     if not isinstance(checks, list) or not checks:
         return ["- none"]
