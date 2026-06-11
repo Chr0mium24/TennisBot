@@ -8,6 +8,7 @@ from typing import Any
 from camera_calib_lab.contracts.package import RuntimePackage
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.io.json_io import write_json
+from camera_calib_lab.packaging.opencv_yaml import verify_opencv_calibration_yaml, write_opencv_calibration_yaml
 
 PACKAGE_SCHEMA_VERSION = 1
 
@@ -29,6 +30,8 @@ def export_runtime_package(run_dir: Path, output_dir: Path) -> RuntimePackage:
     calibration_payload = json.loads(calibration_path.read_text(encoding="utf-8"))
     exported_calibration = output_dir / "calibration.json"
     shutil.copyfile(calibration_path, exported_calibration)
+    opencv_yaml = output_dir / "calibration_opencv.yaml"
+    write_opencv_calibration_yaml(calibration_payload, opencv_yaml)
     package_payload: dict[str, Any] = {
         "schema_version": PACKAGE_SCHEMA_VERSION,
         "package_id": output_dir.name,
@@ -37,7 +40,7 @@ def export_runtime_package(run_dir: Path, output_dir: Path) -> RuntimePackage:
         "status": "ready",
         "topology": calibration_payload.get("topology"),
         "metrics": calibration_payload.get("metrics", {}),
-        "files": ["calibration.json", "package.json", "verification.json", "summary.md"],
+        "files": ["calibration.json", "calibration_opencv.yaml", "package.json", "verification.json", "summary.md"],
     }
     if calibration_payload.get("topology") == "stereo":
         stereo_path = output_dir / "stereo.json"
@@ -68,12 +71,14 @@ def verify_exported_payload(output_dir: Path, package_payload: dict[str, Any]) -
         for name in package_payload["files"]
         if name not in generated_after_check and not (output_dir / name).exists()
     ]
+    opencv_yaml = verify_opencv_calibration_yaml(output_dir / "calibration_opencv.yaml", package_payload.get("topology"))
     return {
         "schema_version": 1,
-        "accepted": not missing,
+        "accepted": not missing and bool(opencv_yaml["accepted"]),
         "missing_files": missing,
         "method_id": package_payload.get("method_id"),
         "topology": package_payload.get("topology"),
+        "opencv_yaml": opencv_yaml,
     }
 
 

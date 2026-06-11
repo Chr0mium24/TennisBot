@@ -109,8 +109,13 @@ Results:
 - `camera-calib-lab capture audit --session captures/local/checkerboard_session --output captures/local/checkerboard_session/audit.json` completed with status `ready`, `missing_frame_count=0`, and `unreadable_frame_count=0`.
 - `camera-calib-lab capture detect --session captures/local/checkerboard_session --output captures/local/checkerboard_session/observations.json` completed with status `ready`, `view_count=2`, and `accepted_view_count=2`.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after capture audit/detect handoff work: 20 tests.
+- Runtime package export now writes `calibration_opencv.yaml` alongside JSON artifacts.
+- OpenCV YAML export includes mono camera matrices/distortion or stereo left/right intrinsics, distortion, rotation, translation, essential, and fundamental matrices where available.
+- `camera-calib-lab package export --run runs/experiments/synthetic_stereo_smoke --output calibration_packages/synthetic_stereo_smoke` completed with `calibration_opencv.yaml` accepted by OpenCV FileStorage.
+- `camera-calib-lab package verify --package-dir calibration_packages/synthetic_stereo_smoke --output calibration_packages/synthetic_stereo_smoke_verify` completed with `opencv_yaml.accepted=true`.
+- `uv run pytest tests/integration/test_runtime_package_export.py` passed after OpenCV YAML package work: 1 test.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after OpenCV YAML package work: 20 tests.
 
 ## Next Implementation Slice
 
-1. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
-2. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
+1. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.

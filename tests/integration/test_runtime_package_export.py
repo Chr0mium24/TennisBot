@@ -30,6 +30,9 @@ def test_runtime_package_export_and_verify_from_synthetic_stereo(tmp_path: Path)
     assert package["topology"] == "stereo"
     assert package["method_id"] == "charuco.stereo.opencv"
     assert (package_dir / "calibration.json").exists()
+    assert (package_dir / "calibration_opencv.yaml").exists()
     assert (package_dir / "stereo.json").exists()
     assert (package_dir / "summary.md").exists()
+    assert "calibration_opencv.yaml" in package["files"]
     assert verification["accepted"] is True
+    assert verification["opencv_yaml"]["accepted"] is True
