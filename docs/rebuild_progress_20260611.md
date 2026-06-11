@@ -285,6 +285,9 @@ Results:
 - Added `commands/hardware.py` as the hardware command adapter; the CLI now delegates the full hardware probe/status/validate/evidence/finalize/audit/complete parser group and handlers to the command module while it calls the hardware pipeline.
 - Added `commands.configure_commands` as the single command-registration entry point; `cli.py` now only creates the root parser and asks the command adapter package to attach all command groups.
 - Synced the architecture document's implemented tree with the current command adapter and pipeline files, including `commands/plugins.py`, `commands/hardware.py`, `pipelines/experiment_pipeline.py`, `pipelines/inspect_pipeline.py`, `pipelines/plugin_pipeline.py`, and `pipelines/hardware_pipeline.py`.
+- Added AST architecture-boundary regression tests that keep `cli.py` as a thin command registry adapter, require command modules to route domain work through `pipelines/`, and verify every command module is registered by `commands.configure_commands`.
+- `uv run pytest tests/unit/test_architecture_boundaries.py -q` passed after adding the architecture boundary guard: 3 tests.
+- `uv run pytest tests/unit/test_architecture_boundaries.py tests/integration/test_cli_plugins.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, and `uv run pytest -q` passed after the architecture-boundary guard; the full Python suite is now 92 tests.
 
 ## Next Implementation Slice
 
