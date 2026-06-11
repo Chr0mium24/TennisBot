@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 136 tests.
+- `uv run pytest -q` passed: 150 tests.
 - `cd frontend/review && bun test` passed: 3 Bun tests.
 - `cd frontend/review && bun run build` passed and wrote the browser bundle to `frontend/review/dist`.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
@@ -32,6 +32,7 @@ The remaining blockers for calling the rebuild complete are:
 - `tests/integration/test_runtime_package_export.py` now guards mono and stereo runtime package export/verify contracts.
 - `tests/integration/test_cli_surface_contract.py` now guards the documented top-level CLI groups, key subcommands, and config/artifact path flags.
 - `tests/unit/test_experiment_config.py` now guards experiment config validation for required string fields, non-empty method ids, and mapping-shaped `dataset`/`metrics`/`outputs`.
+- `tests/integration/test_experiment_definition_contract.py` and `tests/integration/test_capture_config_contract.py` now guard checked-in experiment and default capture YAML definitions against unregistered plugin ids, invalid topologies, invalid output roots, and incompatible target/detector/method links.
 - Placeholder keyword scan across source and tests found no `TODO`, placeholder, stub, or not-implemented runtime markers; the only `pass` hits are exception fallbacks in `hardware_pipeline.py`.
 
 ## Requirement Audit
@@ -51,7 +52,7 @@ The remaining blockers for calling the rebuild complete are:
 | Phase target and decode path | `phase.screen`, generated assets, warped phase decode experiment | Achieved |
 | Phase strict and relaxed gate variants | `phase.mono.reprojection.strict`, `phase.mono.reprojection.relaxed`, `phase.stereo.reprojection.strict`, `phase.stereo.reprojection.relaxed`, `phase_gate_compare` smoke, and phase hardware comparison gate in `hardware validate --phase-comparison` | Achieved |
 | First-class simulation CLI surface | `simulate session` writes synthetic session config, observations, ground truth, manifest, and summary artifacts through the simulator registry; `simulate phase-pattern` and `simulate pose-coverage` run the corresponding simulation experiment configs; `simulate predict` writes readiness prediction artifacts from a saved session without inventing calibration results | Achieved |
-| Stable config-first CLI surface | CLI surface contract tests cover documented top-level command groups, key subcommands, and config/session/artifact path flags; experiment config validation rejects malformed config shapes with clear `ValueError`s | Achieved |
+| Stable config-first CLI surface | CLI surface contract tests cover documented top-level command groups, key subcommands, and config/session/artifact path flags; experiment config validation rejects malformed config shapes with clear `ValueError`s; checked-in experiment and default capture YAML definitions are validated against registered plugins and topology/output contracts | Achieved |
 | Imaging-chain simulation layer | `simulation/imaging_chain.py`, unit tests | Achieved |
 | Prediction report layer | `simulation/prediction.py`, `prediction.json`, unit/integration tests | Achieved |
 | Reports and review artifacts | `summary.md` with artifact table, `review.html`, `prediction.json`, `ranking.csv`, `ranking.svg`, overlay writer, cross-run experiment artifact contract tests | Achieved |

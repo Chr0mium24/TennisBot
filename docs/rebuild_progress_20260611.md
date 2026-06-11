@@ -325,6 +325,8 @@ Results:
 - Added a default capture config contract test for every `configs/default_*_capture.yaml`; each config must use schema version 1, write under `captures/local/`, define valid camera dimensions, and keep mono target/detector/method plugin references compatible with the registered plugins.
 - `uv run pytest tests/integration/test_capture_config_contract.py tests/integration/test_capture_passive_cli.py tests/integration/test_capture_gui_cli.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_definition_contract.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the capture config contract work.
 - `uv run pytest -q` passed after the capture config contract work; the full Python suite is now 150 tests.
+- Synced `README.md` and `docs/completion_audit_20260611.md` with the default capture config contract and the current 150-test Python suite.
+- `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the README/completion-audit sync.
 
 ## Next Implementation Slice
 

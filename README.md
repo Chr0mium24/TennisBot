@@ -32,6 +32,7 @@ bun run build
 - checkerboard, ChArUco, circle-grid, and phase-screen target generation and inspection;
 - detector, solver, method, metric, and simulator registries;
 - synthetic, rendered passive, and phase decode experiment contracts;
+- default capture config contract coverage;
 - first-class `simulate session`, `simulate phase-pattern`, `simulate pose-coverage`, and `simulate predict` CLI surfaces;
 - first-class `calibrate run`, `compare mono`, and `compare stereo` CLI surfaces;
 - config validation and CLI surface contract tests for the documented command groups;
@@ -41,7 +42,7 @@ bun run build
 - architecture-boundary guards for command adapters, pipelines, mono/stereo plugin topology, method data flow, GUI scope, and legacy isolation;
 - artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
 
-Current automated verification passes `uv run pytest -q` with 136 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
+Current automated verification passes `uv run pytest -q` with 150 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 Generated captures, runs, and calibration packages live under ignored artifact roots (`captures/`, `runs/`, and `calibration_packages/`) so real hardware evidence can be produced locally without committing large output files.
 
