@@ -16,9 +16,16 @@ def validate_hardware_artifacts(
     capture_audit_path: Path | None = None,
 ) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
+    expected_capture_session_id = capture_session_id(capture_dir)
     checks.extend(validate_capture_dir(capture_dir, min_accepted_views=min_accepted_views))
     if capture_audit_path is not None:
-        checks.extend(validate_capture_audit(capture_audit_path, min_accepted_views=min_accepted_views))
+        checks.extend(
+            validate_capture_audit(
+                capture_audit_path,
+                min_accepted_views=min_accepted_views,
+                expected_session_id=expected_capture_session_id,
+            )
+        )
     if calibration_dir is not None:
         checks.extend(validate_calibration_dir(calibration_dir, expected_session=capture_dir))
     if comparison_dir is not None:
@@ -350,15 +357,28 @@ def validate_comparison_dir(comparison_dir: Path, expected_session: Path | None 
     return checks
 
 
-def validate_capture_audit(audit_path: Path, min_accepted_views: int) -> list[dict[str, Any]]:
+def validate_capture_audit(
+    audit_path: Path,
+    min_accepted_views: int,
+    expected_session_id: str | None = None,
+) -> list[dict[str, Any]]:
     audit = read_json(audit_path)
-    return [
+    checks = [
         check("capture audit exists", audit_path.exists(), str(audit_path)),
         check("capture audit status is ready", audit.get("status") == "ready", audit.get("status")),
         check("capture audit has no missing frames", audit.get("missing_frame_count") == 0, audit.get("missing_frame_count")),
         check("capture audit has no unreadable frames", audit.get("unreadable_frame_count") == 0, audit.get("unreadable_frame_count")),
         check("capture audit has enough frame sets", int(audit.get("frame_set_count", 0) or 0) >= min_accepted_views, audit.get("frame_set_count")),
     ]
+    if expected_session_id is not None:
+        checks.append(
+            check(
+                "capture audit session matches capture",
+                audit.get("session_id") == expected_session_id,
+                audit.get("session_id"),
+            )
+        )
+    return checks
 
 
 def validate_phase_dir(phase_dir: Path) -> list[dict[str, Any]]:
@@ -395,6 +415,12 @@ def check(name: str, accepted: bool, evidence: Any) -> dict[str, Any]:
 
 def prefixed_checks(prefix: str, checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{**item, "name": f"{prefix}{item['name']}"} for item in checks]
+
+
+def capture_session_id(capture_dir: Path) -> str | None:
+    session = read_json(capture_dir / "session.json")
+    session_id = session.get("session_id")
+    return str(session_id) if session_id is not None else None
 
 
 def path_matches(actual: Any, expected: Path) -> bool:

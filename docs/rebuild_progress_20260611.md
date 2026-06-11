@@ -193,6 +193,8 @@ Results:
 - `uv run pytest -q` passed after hardware gate alignment work: 52 tests.
 - Hardware validation now rejects calibration and comparison artifacts whose recorded session path does not match the expected passive or phase capture session.
 - `uv run pytest -q` passed after hardware session-binding validation work: 53 tests.
+- Hardware validation now rejects capture audit reports whose `session_id` does not match the passive capture `session.json`.
+- `uv run pytest -q` passed after capture-audit session binding work: 54 tests.
 
 ## Next Implementation Slice
 

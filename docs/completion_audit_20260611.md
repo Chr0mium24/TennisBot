@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 53 tests.
+- `uv run pytest -q` passed: 54 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
 - `camera-calib-lab hardware status --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` passed non-invasively with `status=partial`, wrote JSON/Markdown reports, and reported the exact missing passive and phase hardware artifacts plus next commands.
@@ -51,7 +51,7 @@ The remaining blockers for calling the rebuild complete are:
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
 | First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, session-backed `compare mono --session`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | `capture passive-gui` and `capture phase-gui` expose OpenCV preview/display workflows; tests cover dry-run/assets-only CLI paths and injected app loops | Achieved for MVP workflow |
-| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware status` reports missing passive and phase hardware artifacts and next commands; `hardware validate` can verify saved passive/phase protocol outputs including capture audit, calibration summary, ranking CSV/SVG, review, prediction, session binding, JSON/Markdown evidence, and dry-run rejection; no accepted real USB-camera artifact set is saved yet | Incomplete |
+| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware status` reports missing passive and phase hardware artifacts and next commands; `hardware validate` can verify saved passive/phase protocol outputs including capture audit session binding, calibration summary, ranking CSV/SVG, review, prediction, calibration/comparison session binding, JSON/Markdown evidence, and dry-run rejection; no accepted real USB-camera artifact set is saved yet | Incomplete |
 
 ## Image Data Flow Verification
 

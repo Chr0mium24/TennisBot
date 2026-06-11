@@ -30,11 +30,16 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     )
     write_json(
         capture_dir / "session.json",
-        {"source": "real", "frames": [{"view_id": f"view{index:03d}"} for index in range(12)]},
+        {
+            "session_id": "hardware_checkerboard_mono",
+            "source": "real",
+            "frames": [{"view_id": f"view{index:03d}"} for index in range(12)],
+        },
     )
     write_json(
         capture_audit_path,
         {
+            "session_id": "hardware_checkerboard_mono",
             "status": "ready",
             "missing_frame_count": 0,
             "unreadable_frame_count": 0,
@@ -100,6 +105,7 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     assert result["issue_count"] == 0
     assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
     assert any(check["name"] == "capture audit status is ready" for check in result["checks"])
+    assert any(check["name"] == "capture audit session matches capture" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "calibration session matches capture" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "comparison session matches capture" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase comparison session matches capture" and check["accepted"] for check in result["checks"])
@@ -137,6 +143,32 @@ def test_hardware_validation_rejects_mismatched_session_artifacts(tmp_path: Path
     assert result["accepted"] is False
     assert any(check["name"] == "calibration session matches capture" and not check["accepted"] for check in result["checks"])
     assert any(check["name"] == "comparison session matches capture" and not check["accepted"] for check in result["checks"])
+
+
+def test_hardware_validation_rejects_mismatched_capture_audit(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    audit_path = tmp_path / "audit.json"
+    capture_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(
+        capture_dir / "session.json",
+        {"session_id": "expected_session", "source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]},
+    )
+    write_json(
+        audit_path,
+        {
+            "session_id": "other_session",
+            "status": "ready",
+            "missing_frame_count": 0,
+            "unreadable_frame_count": 0,
+            "frame_set_count": 2,
+        },
+    )
+
+    result = validate_hardware_artifacts(capture_dir, capture_audit_path=audit_path, min_accepted_views=2)
+
+    assert result["accepted"] is False
+    assert any(check["name"] == "capture audit session matches capture" and not check["accepted"] for check in result["checks"])
 
 
 def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:

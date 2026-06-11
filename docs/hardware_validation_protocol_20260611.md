@@ -136,7 +136,7 @@ Acceptance evidence:
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
 - The capture checks prove `dry_run=false` and `source=real`.
-- The capture audit checks prove captured frames are present and readable.
+- The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
 - The calibration checks prove `calibration.json`, `manifest.json`, and `summary.md` exist and belong to the passive capture session.
 - The comparison checks prove rankings, review, prediction, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist and belong to the expected capture session.
 - The phase checks prove synchronized sequence capture and strict/relaxed phase comparison artifacts exist.
