@@ -455,6 +455,69 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "| Achieved |" in rerun_updated_completion_audit
 
 
+def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:
+    paths = write_real_like_hardware_artifacts(tmp_path)
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
+    status_path = tmp_path / "hardware_status.json"
+    status_markdown_path = tmp_path / "hardware_status.md"
+    audit_path = tmp_path / "hardware_completion_audit.json"
+    audit_markdown_path = tmp_path / "hardware_completion_audit.md"
+    completion_audit_path = tmp_path / "completion_audit.md"
+    completion_audit_output_path = tmp_path / "updated_completion_audit.md"
+    completion_audit_path.write_text("# Audit Without Real USB Row\n", encoding="utf-8")
+
+    exit_code = main(
+        [
+            "hardware",
+            "finalize",
+            "--probe-report",
+            str(paths["probe"]),
+            "--capture",
+            str(paths["capture"]),
+            "--capture-audit",
+            str(paths["capture_audit"]),
+            "--calibration",
+            str(paths["calibration"]),
+            "--comparison",
+            str(paths["comparison"]),
+            "--phase",
+            str(paths["phase"]),
+            "--phase-comparison",
+            str(paths["phase_comparison"]),
+            "--validation-output",
+            str(validation_path),
+            "--evidence-output",
+            str(evidence_path),
+            "--status-output",
+            str(status_path),
+            "--status-markdown-output",
+            str(status_markdown_path),
+            "--hardware-audit-output",
+            str(audit_path),
+            "--hardware-audit-markdown-output",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_path),
+            "--completion-audit-output",
+            str(completion_audit_output_path),
+        ]
+    )
+
+    validation = json.loads(validation_path.read_text(encoding="utf-8"))
+    status = json.loads(status_path.read_text(encoding="utf-8"))
+    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+    audit_markdown = audit_markdown_path.read_text(encoding="utf-8")
+    assert exit_code == 1
+    assert validation["accepted"] is True
+    assert status["accepted"] is True
+    assert audit["accepted"] is False
+    assert "exactly one real USB-camera requirement row" in audit["completion_audit_error"]
+    assert any(check["name"] == "completion audit updated" and not check["accepted"] for check in audit["checks"])
+    assert "# Hardware Completion Audit Gate" in audit_markdown
+    assert not completion_audit_output_path.exists()
+
+
 def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     probe_path = tmp_path / "hardware_probe.json"
     report_path = tmp_path / "hardware_status.json"

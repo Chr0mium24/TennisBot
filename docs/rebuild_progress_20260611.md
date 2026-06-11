@@ -220,6 +220,7 @@ Results:
 - Tightened `hardware_evidence.md` generation so accepted validation without an accepted final status binding still keeps the completion-audit row Incomplete; only status-bound accepted evidence can emit Achieved.
 - Added matching audit-output and completion-audit path options to `hardware finalize`, and updated generated status commands so custom final audit paths survive the status -> finalize -> audit handoff.
 - Updated `hardware finalize` to write `hardware_completion_audit.json`/`.md` directly and update the completion audit only when that final gate accepts the status-bound evidence.
+- Added completion-audit update validation to the final hardware gate, so malformed or missing audit documents produce rejected gate JSON/Markdown instead of crashing or silently skipping the final update.
 
 ## Next Implementation Slice
 

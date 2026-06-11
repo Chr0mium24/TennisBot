@@ -4,6 +4,7 @@ from pathlib import Path
 
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.diagnostics.hardware_validation import (
+    completion_audit_update_result,
     hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
@@ -54,6 +55,28 @@ def test_update_completion_audit_markdown_marks_real_usb_gate_achieved() -> None
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated
     assert "| Achieved |" in updated
     assert "The active rebuild goal can be marked complete" in updated
+
+
+def test_completion_audit_update_result_rejects_missing_audit_source(tmp_path: Path) -> None:
+    result, updated = completion_audit_update_result(
+        {
+            "accepted": True,
+            "status": "ready",
+            "issue_count": 0,
+            "status_path": "runs/experiments/hardware_status.json",
+            "evidence_path": "runs/experiments/hardware_evidence.md",
+            "checks": [{"name": "hardware evidence is status-bound", "accepted": True, "evidence": "hardware_evidence.md"}],
+        },
+        tmp_path / "missing_completion_audit.md",
+        tmp_path / "updated_completion_audit.md",
+    )
+
+    assert updated is None
+    assert result["accepted"] is False
+    assert result["status"] == "partial"
+    assert result["issue_count"] == 1
+    assert "missing_completion_audit.md" in result["completion_audit_error"]
+    assert any(check["name"] == "completion audit updated" and not check["accepted"] for check in result["checks"])
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:

@@ -38,7 +38,7 @@ uv run camera-calib-lab hardware status \
 
 The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved and match the current hardware artifacts.
 Its generated `hardware finalize` command reuses the status JSON/Markdown, hardware-audit, and completion-audit output paths so the final reports stay in one evidence bundle.
-`hardware finalize` writes the completion-audit gate JSON/Markdown itself, and accepted runs update this rebuild audit through the same gate.
+`hardware finalize` writes the completion-audit gate JSON/Markdown itself, verifies the completion audit document can be safely updated, and accepted runs update this rebuild audit through the same gate.
 The generated final `hardware audit` command remains available as an explicit rerun of the same gate.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
 The status JSON and Markdown record the exact input paths, audit output paths, completion-audit paths, and thresholds used for the final gate.
@@ -153,7 +153,7 @@ Acceptance evidence:
 - `hardware_evidence.md` has `accepted=true`, `final_status_accepted=true`, no failed checks, an accepted-check evidence list, and a status-bound completion-audit snippet suitable for the final `hardware audit` gate.
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
 - `hardware status` accepts status-bound evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
-- `hardware_completion_audit.json` has `accepted=true`, and `hardware_completion_audit.md` contains the final pass/fail evidence for updating the completion audit.
+- `hardware_completion_audit.json` has `accepted=true`, records a passed `completion audit updated` check, and `hardware_completion_audit.md` contains the final pass/fail evidence for updating the completion audit.
 - `uv run camera-calib-lab hardware audit --status runs/experiments/hardware_status.json --evidence runs/experiments/hardware_evidence.md --output runs/experiments/hardware_completion_audit.json --markdown-output runs/experiments/hardware_completion_audit.md --completion-audit docs/completion_audit_20260611.md --completion-audit-output docs/completion_audit_20260611.md` can be rerun and returns success only after the final status-bound evidence is accepted.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.

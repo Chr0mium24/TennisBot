@@ -579,6 +579,45 @@ def completion_audit_markdown(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def completion_audit_update_result(
+    audit_result: dict[str, Any],
+    completion_audit_path: Path,
+    completion_audit_output: Path,
+) -> tuple[dict[str, Any], str | None]:
+    result = {**audit_result, "checks": list(audit_result.get("checks", []))}
+    result["completion_audit_path"] = str(completion_audit_path)
+    if result.get("accepted") is not True:
+        result["completion_audit_error"] = "hardware audit must be accepted before updating completion audit"
+        return result, None
+    try:
+        source = completion_audit_path.read_text(encoding="utf-8")
+        updated_audit = update_completion_audit_markdown(source, result)
+    except (OSError, ValueError) as exc:
+        result["accepted"] = False
+        result["status"] = "partial"
+        result["completion_audit_error"] = str(exc)
+        result["checks"].append(
+            check(
+                "completion audit updated",
+                False,
+                {"completion_audit": str(completion_audit_path), "error": str(exc)},
+            )
+        )
+        result["issue_count"] = sum(1 for item in result["checks"] if not item["accepted"])
+        return result, None
+    result["checks"].append(
+        check(
+            "completion audit updated",
+            True,
+            {"completion_audit": str(completion_audit_path), "output": str(completion_audit_output)},
+        )
+    )
+    result["completion_audit_output"] = str(completion_audit_output)
+    result["completion_audit_updated"] = True
+    result["issue_count"] = sum(1 for item in result["checks"] if not item["accepted"])
+    return result, updated_audit
+
+
 def update_completion_audit_markdown(source_markdown: str, audit_result: dict[str, Any]) -> str:
     if audit_result.get("accepted") is not True:
         raise ValueError("completion audit update requires accepted hardware audit evidence")

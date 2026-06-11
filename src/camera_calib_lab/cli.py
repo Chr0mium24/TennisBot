@@ -15,12 +15,12 @@ from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
     completion_audit_markdown,
+    completion_audit_update_result,
     hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
-    update_completion_audit_markdown,
     validate_completion_audit_evidence,
     validate_hardware_artifacts,
 )
@@ -694,13 +694,9 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
         write_json(status_output, status_result)
     write_text(status_markdown_output, hardware_status_markdown(status_result))
     audit_result = validate_completion_audit_evidence(status_output, evidence_output)
-    audit_result["completion_audit_path"] = str(completion_audit_path)
-    if audit_result["accepted"]:
-        updated_audit = update_completion_audit_markdown(completion_audit_path.read_text(encoding="utf-8"), audit_result)
+    audit_result, updated_audit = completion_audit_update_result(audit_result, completion_audit_path, completion_audit_output)
+    if updated_audit is not None:
         write_text(completion_audit_output, updated_audit)
-        audit_result["completion_audit_output"] = str(completion_audit_output)
-    else:
-        audit_result["completion_audit_error"] = "hardware audit must be accepted before updating completion audit"
     write_json(audit_output, audit_result)
     write_text(audit_markdown_output, completion_audit_markdown(audit_result))
     print(json.dumps(status_result, indent=2, sort_keys=True))
@@ -710,15 +706,11 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
 def hardware_audit_run(args: argparse.Namespace) -> int:
     result = validate_completion_audit_evidence(Path(args.status), Path(args.evidence))
     if args.completion_audit:
-        result["completion_audit_path"] = args.completion_audit
-        if result["accepted"]:
-            completion_audit_path = Path(args.completion_audit)
-            completion_audit_output = Path(args.completion_audit_output) if args.completion_audit_output else completion_audit_path
-            updated_audit = update_completion_audit_markdown(completion_audit_path.read_text(encoding="utf-8"), result)
+        completion_audit_path = Path(args.completion_audit)
+        completion_audit_output = Path(args.completion_audit_output) if args.completion_audit_output else completion_audit_path
+        result, updated_audit = completion_audit_update_result(result, completion_audit_path, completion_audit_output)
+        if updated_audit is not None:
             write_text(completion_audit_output, updated_audit)
-            result["completion_audit_output"] = str(completion_audit_output)
-        else:
-            result["completion_audit_error"] = "hardware audit must be accepted before updating completion audit"
     if args.output:
         write_json(Path(args.output), result)
     if args.markdown_output:
