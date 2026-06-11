@@ -41,9 +41,10 @@ bun run build
 - runtime package contract coverage for mono and stereo exports;
 - TypeScript/Bun artifact review UI with `inspect review` manifest output;
 - architecture-boundary guards for command adapters, pipelines, mono/stereo plugin topology, method data flow, GUI scope, and legacy isolation;
+- capped, resizable passive camera preview that keeps saved frames at source resolution;
 - artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
 
-Current automated verification passes `uv run pytest -q` with 172 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
+Current automated verification passes `uv run pytest -q` with 174 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 Generated captures, runs, and calibration packages live under ignored artifact roots (`captures/`, `runs/`, and `calibration_packages/`) so real hardware evidence can be produced locally without committing large output files.
 

@@ -331,6 +331,10 @@ Results:
 - `uv run pytest tests/integration/test_cli_surface_contract.py tests/integration/test_calibrate_compare_cli.py -q` passed after the hardware protocol CLI contract: 59 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after the hardware protocol CLI contract; the full Python suite is now 172 tests.
 - Synced `README.md` and `docs/completion_audit_20260611.md` with the hardware protocol CLI contract and the current 172-test Python suite.
+- Updated passive USB camera preview to use a capped, resizable OpenCV window via `show_preview_frame`; a 3840x2160 camera frame now displays at 1280x720 by default while saved capture frames keep the original source resolution.
+- `uv run pytest tests/unit/test_app_and_refinement.py tests/integration/test_capture_gui_cli.py -q` passed after the passive preview scaling fix: 10 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after the passive preview scaling fix; the full Python suite is now 174 tests.
+- Synced `README.md` and `docs/completion_audit_20260611.md` with the passive preview scaling fix and the current 174-test Python suite.
 
 ## Next Implementation Slice
 

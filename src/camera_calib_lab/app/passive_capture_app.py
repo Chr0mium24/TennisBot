@@ -7,7 +7,7 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from camera_calib_lab.app.display_windows import destroy_window, show_frame, wait_key
+from camera_calib_lab.app.display_windows import destroy_window, show_preview_frame, wait_key
 from camera_calib_lab.app.keyboard import is_capture_key, is_quit_key
 from camera_calib_lab.app.overlay import draw_detection_points, draw_status_overlay
 from camera_calib_lab.capture.devices import FrameSource, OpenCVCameraSource
@@ -29,7 +29,7 @@ class PassiveCaptureApp:
     request: PassiveCaptureRequest
     detector_id: str = ""
     frame_source: FrameSource | None = None
-    frame_display: FrameDisplay = show_frame
+    frame_display: FrameDisplay = show_preview_frame
     key_reader: KeyReader = wait_key
     window_closer: WindowCloser = destroy_window
     window_name: str = "CameraCalibLab Passive Capture"

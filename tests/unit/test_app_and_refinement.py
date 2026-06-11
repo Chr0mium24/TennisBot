@@ -6,6 +6,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from camera_calib_lab.app.display_windows import preview_display_size, resized_preview_frame
 from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
@@ -91,6 +92,20 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
     assert manifest["frame_set_count"] == 1
     assert (tmp_path / "phase_session" / "session.json").exists()
     assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")) is not None
+
+
+def test_passive_preview_scales_large_camera_frames_to_resizable_window_size() -> None:
+    assert preview_display_size((2160, 3840, 3)) == (1280, 720)
+    assert preview_display_size((480, 640, 3)) == (640, 480)
+
+
+def test_passive_preview_resizes_display_frame_without_changing_saved_frame_contract() -> None:
+    frame = np.zeros((2160, 3840, 3), dtype=np.uint8)
+
+    preview = resized_preview_frame(frame, (1280, 720))
+
+    assert preview.shape == (720, 1280, 3)
+    assert frame.shape == (2160, 3840, 3)
 
 
 def test_robust_inlier_mask_rejects_large_residual() -> None:
