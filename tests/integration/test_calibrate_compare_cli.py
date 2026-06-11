@@ -160,3 +160,28 @@ def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     assert report["status"] in {"ready", "partial"}
     assert "video_devices" in report
     assert "does not open the camera" in report["notes"][0]
+
+
+def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
+    report_path = tmp_path / "hardware_status.json"
+
+    exit_code = main(
+        [
+            "hardware",
+            "status",
+            "--capture",
+            str(tmp_path / "capture"),
+            "--calibration",
+            str(tmp_path / "calibration"),
+            "--comparison",
+            str(tmp_path / "comparison"),
+            "--output",
+            str(report_path),
+        ]
+    )
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert exit_code in {0, 1}
+    assert report["status"] in {"ready", "partial"}
+    assert report["next_commands"]
+    assert "hardware validate" in report["next_commands"][-1]

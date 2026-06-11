@@ -64,13 +64,96 @@ def probe_hardware_environment(
     }
 
 
+def hardware_status_report(
+    capture_dir: Path = Path("captures/local/hardware_checkerboard_mono"),
+    calibration_dir: Path = Path("runs/calibrations/hardware_checkerboard_mono"),
+    comparison_dir: Path = Path("runs/experiments/hardware_mono_method_compare"),
+    validation_output: Path = Path("runs/experiments/hardware_validation.json"),
+    min_accepted_views: int = 10,
+    video_paths: list[Path] | None = None,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    probe = probe_hardware_environment(video_paths=video_paths, env=env)
+    validation = validate_hardware_artifacts(
+        capture_dir=capture_dir,
+        calibration_dir=calibration_dir,
+        comparison_dir=comparison_dir,
+        min_accepted_views=min_accepted_views,
+    )
+    accepted = bool(probe["accepted"] and validation["accepted"])
+    missing = missing_hardware_paths(capture_dir, calibration_dir, comparison_dir)
+    next_commands = hardware_next_commands(
+        capture_dir=capture_dir,
+        calibration_dir=calibration_dir,
+        comparison_dir=comparison_dir,
+        validation_output=validation_output,
+        include_probe=not probe["accepted"],
+    )
+    return {
+        "schema_version": 1,
+        "accepted": accepted,
+        "status": "ready" if accepted else "partial",
+        "probe": probe,
+        "validation": validation,
+        "missing_paths": [str(path) for path in missing],
+        "next_commands": next_commands if not accepted else [],
+        "notes": [
+            "status is non-invasive: it does not open the camera or read frames",
+            "accepted=true requires real, non-dry-run capture artifacts plus ready calibration and comparison outputs",
+        ],
+    }
+
+
+def missing_hardware_paths(
+    capture_dir: Path,
+    calibration_dir: Path,
+    comparison_dir: Path,
+) -> list[Path]:
+    required = [
+        capture_dir / "manifest.json",
+        capture_dir / "session.json",
+        calibration_dir / "calibration.json",
+        calibration_dir / "manifest.json",
+        comparison_dir / "result.json",
+        comparison_dir / "manifest.json",
+        comparison_dir / "review.html",
+        comparison_dir / "prediction.json",
+    ]
+    return [path for path in required if not path.exists()]
+
+
+def hardware_next_commands(
+    capture_dir: Path,
+    calibration_dir: Path,
+    comparison_dir: Path,
+    validation_output: Path,
+    include_probe: bool = False,
+) -> list[str]:
+    commands = []
+    if include_probe:
+        commands.append("uv run camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json")
+    commands.extend(
+        [
+            "uv run camera-calib-lab target generate --target checkerboard.board --output runs/targets/hardware_checkerboard.png --square-px 90 --margin-px 60",
+            f"uv run camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output {capture_dir} --views 12 --device 0",
+            f"uv run camera-calib-lab capture audit --session {capture_dir} --output runs/experiments/hardware_checkerboard_mono_audit.json",
+            f"uv run camera-calib-lab calibrate run --session {capture_dir} --method checkerboard.mono.opencv --output {calibration_dir}",
+            f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
+            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --output {validation_output}",
+        ]
+    )
+    return commands
+
+
 def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dict[str, Any]]:
-    manifest = read_json(capture_dir / "manifest.json")
-    session = read_json(capture_dir / "session.json")
+    manifest_path = capture_dir / "manifest.json"
+    session_path = capture_dir / "session.json"
+    manifest = read_json(manifest_path)
+    session = read_json(session_path)
     frame_count = int(manifest.get("frame_count", len(session.get("frames", [])) or 0))
     return [
-        check("capture manifest exists", manifest is not None, str(capture_dir / "manifest.json")),
-        check("capture session exists", session is not None, str(capture_dir / "session.json")),
+        check("capture manifest exists", manifest_path.exists(), str(manifest_path)),
+        check("capture session exists", session_path.exists(), str(session_path)),
         check("capture status is ready", manifest.get("status") == "ready", manifest.get("status")),
         check("capture is not dry-run", manifest.get("dry_run") is False, manifest.get("dry_run")),
         check("capture source is real", session.get("source") == "real", session.get("source")),
@@ -79,24 +162,28 @@ def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dic
 
 
 def validate_calibration_dir(calibration_dir: Path) -> list[dict[str, Any]]:
-    manifest = read_json(calibration_dir / "manifest.json")
-    calibration = read_json(calibration_dir / "calibration.json")
+    manifest_path = calibration_dir / "manifest.json"
+    calibration_path = calibration_dir / "calibration.json"
+    manifest = read_json(manifest_path)
+    calibration = read_json(calibration_path)
     metrics = calibration.get("metrics", {}) if isinstance(calibration.get("metrics", {}), dict) else {}
     return [
-        check("calibration manifest exists", manifest is not None, str(calibration_dir / "manifest.json")),
-        check("calibration result exists", calibration is not None, str(calibration_dir / "calibration.json")),
+        check("calibration manifest exists", manifest_path.exists(), str(manifest_path)),
+        check("calibration result exists", calibration_path.exists(), str(calibration_path)),
         check("calibration status is ready", calibration.get("status") == "ready", calibration.get("status")),
         check("validation_rms_px is recorded", metrics.get("validation_rms_px") is not None, metrics.get("validation_rms_px")),
     ]
 
 
 def validate_comparison_dir(comparison_dir: Path) -> list[dict[str, Any]]:
-    result = read_json(comparison_dir / "result.json")
-    manifest = read_json(comparison_dir / "manifest.json")
+    result_path = comparison_dir / "result.json"
+    manifest_path = comparison_dir / "manifest.json"
+    result = read_json(result_path)
+    manifest = read_json(manifest_path)
     dataset = result.get("dataset", {}) if isinstance(result.get("dataset", {}), dict) else {}
     return [
-        check("comparison result exists", result is not None, str(comparison_dir / "result.json")),
-        check("comparison manifest exists", manifest is not None, str(comparison_dir / "manifest.json")),
+        check("comparison result exists", result_path.exists(), str(result_path)),
+        check("comparison manifest exists", manifest_path.exists(), str(manifest_path)),
         check("comparison status is ready", result.get("status") == "ready", result.get("status")),
         check("comparison has rankings", bool(result.get("rankings")), len(result.get("rankings", []))),
         check("comparison is session-backed", "session" in dataset, dataset.get("session")),
@@ -106,8 +193,10 @@ def validate_comparison_dir(comparison_dir: Path) -> list[dict[str, Any]]:
 
 
 def validate_phase_dir(phase_dir: Path) -> list[dict[str, Any]]:
-    capture_manifest = read_json(phase_dir / "capture_manifest.json")
-    session = read_json(phase_dir / "session.json")
+    capture_manifest_path = phase_dir / "capture_manifest.json"
+    session_path = phase_dir / "session.json"
+    capture_manifest = read_json(capture_manifest_path)
+    session = read_json(session_path)
     frames = session.get("frames", []) if isinstance(session.get("frames", []), list) else []
     full_sequences = [
         frame
@@ -115,8 +204,8 @@ def validate_phase_dir(phase_dir: Path) -> list[dict[str, Any]]:
         if frame.get("frame_role") == "phase_sequence" and len(frame.get("frame_paths", [])) > 1
     ]
     return [
-        check("phase capture manifest exists", capture_manifest is not None, str(phase_dir / "capture_manifest.json")),
-        check("phase session exists", session is not None, str(phase_dir / "session.json")),
+        check("phase capture manifest exists", capture_manifest_path.exists(), str(capture_manifest_path)),
+        check("phase session exists", session_path.exists(), str(session_path)),
         check("phase capture status is ready", capture_manifest.get("status") == "ready", capture_manifest.get("status")),
         check("phase session has sequence frames", bool(full_sequences), len(full_sequences)),
     ]

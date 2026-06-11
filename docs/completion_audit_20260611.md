@@ -22,9 +22,10 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 44 tests.
+- `uv run pytest -q` passed: 46 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
+- `camera-calib-lab hardware status --output runs/experiments/hardware_status.json` passed non-invasively and reported the exact missing hardware artifacts plus next commands.
 - Placeholder keyword scan across source, docs, README, and the review frontend produced no matches after the GUI/refinement cleanup.
 
 ## Requirement Audit
@@ -49,7 +50,7 @@ The remaining blockers for calling the rebuild complete are:
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
 | First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, session-backed `compare mono --session`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | `PassiveCaptureApp` has an OpenCV preview/capture loop; `PhaseCaptureApp` has fullscreen phase display plus synchronized frame-sequence capture; tests use injected frame/key/window adapters | Achieved for MVP workflow |
-| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware validate` can verify saved protocol outputs and rejects dry-run evidence; no accepted real USB-camera artifact set is saved yet | Incomplete |
+| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware status` reports missing hardware artifacts and next commands; `hardware validate` can verify saved protocol outputs and rejects dry-run evidence; no accepted real USB-camera artifact set is saved yet | Incomplete |
 
 ## Image Data Flow Verification
 

@@ -167,6 +167,10 @@ Results:
 - Added `hardware probe` CLI for non-invasive preflight checks.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` completed with `accepted=true`, detecting `/dev/video0`, `/dev/video1`, and `DISPLAY=:0` without opening the camera or reading frames.
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware probe work: 9 tests.
+- Added `hardware status` CLI to combine probe, validation checks, missing artifact paths, and next commands.
+- `camera-calib-lab hardware status --output runs/experiments/hardware_status.json` completed non-invasively with `status=partial`: hardware probe is ready, required real hardware capture/calibration/comparison artifacts are still missing, and the report lists the exact next commands.
+- Fixed hardware validation existence checks so missing JSON artifacts are reported as failed checks instead of empty payloads.
+- `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware status work: 11 tests.
 
 ## Next Implementation Slice
 

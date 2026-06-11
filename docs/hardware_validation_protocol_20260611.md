@@ -24,6 +24,13 @@ uv run camera-calib-lab hardware probe \
 
 The probe checks video device nodes and display environment only. It does not open the camera or read frames.
 
+To see the current validation state and exact next commands, run:
+
+```bash
+uv run camera-calib-lab hardware status \
+  --output runs/experiments/hardware_status.json
+```
+
 ## Passive Mono Validation
 
 ```bash

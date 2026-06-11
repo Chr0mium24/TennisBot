@@ -3,7 +3,11 @@ from __future__ import annotations
 from pathlib import Path
 
 from camera_calib_lab.io.json_io import write_json
-from camera_calib_lab.diagnostics.hardware_validation import probe_hardware_environment, validate_hardware_artifacts
+from camera_calib_lab.diagnostics.hardware_validation import (
+    hardware_status_report,
+    probe_hardware_environment,
+    validate_hardware_artifacts,
+)
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:
@@ -69,3 +73,23 @@ def test_hardware_probe_rejects_missing_display_and_video() -> None:
 
     assert result["accepted"] is False
     assert result["issue_count"] == 2
+
+
+def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: Path) -> None:
+    video0 = tmp_path / "video0"
+    video0.touch()
+
+    result = hardware_status_report(
+        capture_dir=tmp_path / "capture",
+        calibration_dir=tmp_path / "calibration",
+        comparison_dir=tmp_path / "comparison",
+        validation_output=tmp_path / "hardware_validation.json",
+        video_paths=[video0],
+        env={"DISPLAY": ":0"},
+    )
+
+    assert result["accepted"] is False
+    assert result["probe"]["accepted"] is True
+    assert result["missing_paths"]
+    assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
+    assert any("capture passive" in command for command in result["next_commands"])
