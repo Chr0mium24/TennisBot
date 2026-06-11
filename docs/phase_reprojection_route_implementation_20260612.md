@@ -69,6 +69,7 @@ New experiment definitions:
 ```text
 experiments/definitions/phase_grid_reprojection_route.yaml
 experiments/definitions/phase_reprojection_validation_sweep.yaml
+experiments/definitions/phase_fullboard_photometric_route.yaml
 ```
 
 ## Experiment Results
@@ -83,6 +84,10 @@ uv run camera-calib-lab experiment run \
 uv run camera-calib-lab experiment run \
   --config experiments/definitions/phase_reprojection_validation_sweep.yaml \
   --output runs/experiments/phase_reprojection_validation_sweep
+
+uv run camera-calib-lab experiment run \
+  --config experiments/definitions/phase_fullboard_photometric_route.yaml \
+  --output runs/experiments/phase_fullboard_photometric_route
 ```
 
 ### Multiview Route
@@ -117,17 +122,37 @@ Acceptance:
 - calibration RMS ratio: `0.027243542637127225`
 - accepted: `true`
 
+### Full-Board Photometric Route
+
+Result: `ready`
+
+This stage optimizes a full-board homography using an intensity residual over a rendered phase texture.
+It is the first rebuilt full-board photometric route artifact, but it is not yet full camera-intrinsic bundle adjustment.
+
+| Method | Grid validation image RMS px | Fullboard center RMS px | Fullboard corner RMS px | Fullboard residual RMS |
+| --- | ---: | ---: | ---: | ---: |
+| `phase.mono.reprojection.strict` | `3.880639044501215` | `3.880639044501215` | `4.873602111037477` | `0.08846173605015431` |
+| `phase.mono.photometric_candidate_reprojection` | `0.40406716676094917` | `0.40406716676094917` | `1.0639632498826022` | `0.019504063642524362` |
+
+Recommendation: `phase.mono.photometric_candidate_reprojection`
+
+Gates:
+
+- fullboard residual improved: `true`
+- fullboard geometry improved: `true`
+- grid consistency: `true`
+
 ## Remaining P0 Work
 
-This implementation adds the route layer and connects the multiview route plus validation sweep.
+This implementation adds the route layer and connects the multiview route, validation sweep, and first full-board photometric stage.
 It does not yet complete all P0 items.
 
 Still missing:
 
-- full-board/global photometric optimization;
 - route scorecard/readiness/handoff rebuilt on the new route artifacts;
 - full legacy-equivalent degradation gates;
 - real captured phase mono/stereo route using the same `PhaseObservation` and `PhaseRouteResult` contracts.
+- deeper full-board PSF/ISP nuisance selection and full camera-intrinsic bundle adjustment.
 
 ## Performance Note
 

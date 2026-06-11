@@ -84,3 +84,25 @@ class PhaseRouteResult:
 
     def to_json_dict(self) -> dict[str, Any]:
         return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseFullBoardPhotometricResult:
+    route_id: str
+    method_id: str
+    status: ArtifactStatus
+    accepted: bool
+    image_size: tuple[int, int]
+    board_size_px: tuple[int, int]
+    coarse_corners_px: tuple[Point2, ...]
+    optimized_corners_px: tuple[Point2, ...]
+    truth_corners_px: tuple[Point2, ...]
+    metrics: dict[str, Any]
+    selected_candidate: str | None = None
+    candidates: tuple[dict[str, Any], ...] = ()
+    gates: tuple[dict[str, Any], ...] = ()
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)

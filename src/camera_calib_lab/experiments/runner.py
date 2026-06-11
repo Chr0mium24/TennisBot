@@ -35,8 +35,10 @@ from camera_calib_lab.detection.phase.photometric import (
     render_fringe_xy_patch,
 )
 from camera_calib_lab.routes.phase_reprojection import (
+    PhaseFullBoardPhotometricConfig,
     PhaseReprojectionRouteConfig,
     PhaseReprojectionSweepConfig,
+    run_phase_fullboard_photometric_route,
     run_phase_reprojection_route,
     run_phase_reprojection_sweep,
 )
@@ -77,6 +79,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_synthetic_phase_reprojection_route_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_reprojection_sweep" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_reprojection_sweep_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_fullboard_photometric" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_fullboard_photometric_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -84,7 +88,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
             "reason": (
                 "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, "
                 "synthetic_phase mono, synthetic_phase_photometric mono, "
-                "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono"
+                "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono, "
+                "synthetic_phase_fullboard_photometric mono"
             ),
         }
 
@@ -179,6 +184,8 @@ def artifact_kind(path: Path) -> str:
         return "phase_route_result"
     if name == "phase_reprojection_validation_sweep.json":
         return "phase_route_sweep"
+    if name.endswith("_phase_fullboard_photometric_result.json"):
+        return "phase_fullboard_photometric_result"
     if name == "ranking.csv":
         return "ranking_csv"
     if name == "ranking.svg":
@@ -898,6 +905,113 @@ def phase_route_config_from_dataset(route_id: str, dataset: dict[str, Any]) -> P
         center_jitter_px=float(dataset.get("center_jitter_px", 8.0)),
         observed_imaging=observed,
         fit_imaging_candidates=candidates,
+    )
+
+
+def run_synthetic_phase_fullboard_photometric_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    fullboard_config = phase_fullboard_config_from_dataset(config.experiment_id, config.dataset)
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    method_rows = []
+    failures = []
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "phase fullboard photometric route is mono only"})
+            continue
+        if method.target_id != "phase.screen":
+            failures.append({"method": method_id, "reason": "phase fullboard photometric route supports phase.screen only"})
+            continue
+        result = run_phase_fullboard_photometric_route(fullboard_config, method_id)
+        safe_id = method_id.replace(".", "_")
+        write_json(artifact_dir / f"{safe_id}_phase_fullboard_photometric_result.json", result.to_json_dict())
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": str(result.status),
+                "accepted": result.accepted,
+                "metrics": result.metrics,
+                "selected_candidate": result.selected_candidate,
+                "gates": result.gates,
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric=str(config.metrics.get("primary", "grid_validation_image_rms_px")))
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=(
+            "synthetic fullboard photometric route optimizes a homography over a full-board intensity residual; "
+            "it is not yet full camera-intrinsic bundle adjustment",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "route": "phase_reprojection.fullboard_photometric",
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def phase_fullboard_config_from_dataset(route_id: str, dataset: dict[str, Any]) -> PhaseFullBoardPhotometricConfig:
+    observed = candidate_model_from_mapping(
+        {
+            "name": "elliptic:3.5",
+            "defocus_radius_px": 3.5,
+            "defocus_ellipticity": 0.62,
+            "defocus_angle_deg": 28.0,
+            "gamma": 2.2,
+            "exposure": 0.9,
+            **dict(dataset.get("observed_imaging", {})),
+        }
+    )
+    candidates = tuple(
+        candidate_model_from_mapping(item)
+        for item in dataset.get(
+            "fit_imaging_candidates",
+            (
+                {"name": "simple:0"},
+                observed.__dict__,
+            ),
+        )
+    )
+    image_size = tuple(dataset.get("image_size", (640, 360)))
+    board_size = tuple(dataset.get("board_size_px", (360, 240)))
+    steps = tuple(float(value) for value in dataset.get("optimization_steps_px", (3.0, 1.0, 0.35, 0.12)))
+    return PhaseFullBoardPhotometricConfig(
+        route_id=route_id,
+        seed=int(dataset.get("seed", 20260612)),
+        image_size=(int(image_size[0]), int(image_size[1])),
+        board_size_px=(int(board_size[0]), int(board_size[1])),
+        cols=int(dataset.get("cols", 6)),
+        rows=int(dataset.get("rows", 4)),
+        margin_px=float(dataset.get("margin_px", 36.0)),
+        pitch_px=float(dataset.get("pitch_px", 18.0)),
+        coarse_corner_noise_px=float(dataset.get("coarse_corner_noise_px", 4.0)),
+        residual_stride=int(dataset.get("residual_stride", 3)),
+        optimization_steps_px=steps,
+        observed_imaging=observed,
+        fit_imaging_candidates=candidates,
+        max_grid_validation_image_rms_px=float(dataset.get("max_grid_validation_image_rms_px", 0.50)),
     )
 
 

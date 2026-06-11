@@ -15,6 +15,7 @@ EXPERIMENT_CONFIGS = (
     "experiments/definitions/rendered_passive_stereo_smoke.yaml",
     "experiments/definitions/phase_decode_smoke.yaml",
     "experiments/definitions/phase_photometric_precision.yaml",
+    "experiments/definitions/phase_fullboard_photometric_route.yaml",
 )
 
 
