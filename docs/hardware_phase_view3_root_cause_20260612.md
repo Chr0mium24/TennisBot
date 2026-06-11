@@ -159,6 +159,31 @@ This is much smaller than the real hardware phase error of 47-51 source px.
 Therefore a 1080p screen can reduce sampling margin, but it is not sufficient by
 itself to explain the current 28.9 px calibration RMS.
 
+### Native 1080p Asset Check
+
+Directly generating native 1920 x 1080 phase assets is better than showing a 4K
+asset scaled down to 1080p.
+
+With the current full detector path, including active-quad inference:
+
+- Native 1920 x 1080, pitch 28 px, margin 72 px: 0.9322 source px RMS
+- Native 1920 x 1080, pitch 18 px, margin 72 px: 0.9297 source px RMS
+- Native 1920 x 1080, pitch 14 px, margin 36 px: 0.9330 source px RMS
+- Native 3840 x 2160, pitch 28 px, margin 72 px: 2.6621 source px RMS
+
+With manifest geometry used directly, skipping active-quad inference:
+
+- Native 1920 x 1080, pitch 28 px, margin 72 px: 0.2569 source px RMS
+- Native 1920 x 1080, pitch 18 px, margin 72 px: 0.2592 source px RMS
+- Native 1920 x 1080, pitch 14 px, margin 36 px: 0.2595 source px RMS
+- Native 3840 x 2160, pitch 28 px, margin 72 px: 0.2564 source px RMS
+
+This separates two effects:
+
+- Native 1080p assets are preferable for a 1080p screen.
+- The current ideal-detector floor is still dominated by active-quad inference
+  and local sampling, not by the phase pattern resolution alone.
+
 ## Current Diagnosis
 
 The most likely causes are, in order:
