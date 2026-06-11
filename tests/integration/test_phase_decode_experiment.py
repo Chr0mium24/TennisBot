@@ -38,3 +38,26 @@ def test_phase_decode_experiment_writes_standard_artifacts(tmp_path: Path) -> No
     assert (output_dir / "summary.md").exists()
     assert (output_dir / "artifacts" / "phase_assets" / "phase_mono_reprojection_strict" / "frames" / "phase_00.png").exists()
     assert (output_dir / "artifacts" / "phase_mono_reprojection_strict_observations.json").exists()
+
+
+def test_phase_gate_compare_runs_strict_and_relaxed_methods(tmp_path: Path) -> None:
+    output_dir = tmp_path / "phase_gate_compare"
+
+    exit_code = main(
+        [
+            "compare",
+            "mono",
+            "--config",
+            "experiments/definitions/phase_gate_compare.yaml",
+            "--output",
+            str(output_dir),
+        ]
+    )
+
+    assert exit_code == 0
+    result = json.loads((output_dir / "result.json").read_text(encoding="utf-8"))
+    methods = {row["method"] for row in result["metrics"]["method_rows"]}
+    assert methods == {"phase.mono.reprojection.strict", "phase.mono.reprojection.relaxed"}
+    assert result["rankings"]
+    assert (output_dir / "artifacts" / "phase_mono_reprojection_strict_observations.json").exists()
+    assert (output_dir / "artifacts" / "phase_mono_reprojection_relaxed_observations.json").exists()

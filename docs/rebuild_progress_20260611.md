@@ -174,6 +174,10 @@ Results:
 - Added CLI entry points for the OpenCV app workflows: `capture passive-gui` and `capture phase-gui`.
 - `hardware status` now recommends `capture passive-gui` for the real hardware passive capture step.
 - `uv run pytest tests/integration/test_capture_gui_cli.py tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after GUI capture CLI work: 13 tests.
+- Added relaxed phase detector and method variants: `phase.multifrequency_decode.relaxed`, `phase.mono.reprojection.relaxed`, and `phase.stereo.reprojection.relaxed`.
+- Added `experiments/definitions/phase_gate_compare.yaml` and updated method comparison docs/configs so strict and relaxed phase gates are separate comparable method variants.
+- `uv run pytest tests/unit/test_registries.py tests/integration/test_phase_decode_experiment.py -q` passed after phase gate work: 5 tests.
+- `camera-calib-lab compare mono --config experiments/definitions/phase_gate_compare.yaml --output runs/experiments/phase_gate_compare` completed with status `ready` and recommendation `phase.mono.reprojection.strict`.
 
 ## Next Implementation Slice
 

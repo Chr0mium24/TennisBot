@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 48 tests.
+- `uv run pytest -q` passed: 49 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
 - `camera-calib-lab hardware status --output runs/experiments/hardware_status.json` passed non-invasively and reported the exact missing hardware artifacts plus next commands.
@@ -35,7 +35,7 @@ The remaining blockers for calling the rebuild complete are:
 | Standalone uv Python project | `pyproject.toml`, `uv run` commands, package script `camera-calib-lab` | Achieved |
 | TypeScript/Bun frontend project | `frontend/review/package.json`, `bun test`, `bun run build` | Achieved for review UI |
 | Contract-first artifacts | `contracts/` dataclasses and JSON serialization; tests in `tests/unit/test_contracts.py` | Achieved |
-| Plugin registry model | `registries/`, built-in loader, `plugins list` command | Achieved |
+| Plugin registry model | `registries/`, built-in loader, `plugins list` command, strict/relaxed phase method variants | Achieved |
 | Targets separated from detection/solving | `targets/{checkerboard,charuco,circle_grid,phase}` and detector modules | Achieved |
 | Detectors produce `ObservationSet` before solving | checkerboard, ChArUco, circle grid, and phase detector tests and experiments | Achieved |
 | Solvers consume observations, not images | mono/stereo solver modules consume `ObservationSet`; experiment runner writes observations before calibration | Achieved |
@@ -43,6 +43,7 @@ The remaining blockers for calling the rebuild complete are:
 | Circle grid plugin no longer filename-only | `circle_grid.board`, `circle_grid.opencv`, `circle_grid.mono.opencv`, integration tests | Achieved |
 | Passive rendered synthetic experiments | rendered mono/stereo configs and integration tests | Achieved |
 | Phase target and decode path | `phase.screen`, generated assets, warped phase decode experiment | Achieved |
+| Phase strict and relaxed gate variants | `phase.mono.reprojection.strict`, `phase.mono.reprojection.relaxed`, `phase.stereo.reprojection.strict`, `phase.stereo.reprojection.relaxed`, and `phase_gate_compare` smoke | Achieved |
 | Imaging-chain simulation layer | `simulation/imaging_chain.py`, unit tests | Achieved |
 | Prediction report layer | `simulation/prediction.py`, `prediction.json`, unit/integration tests | Achieved |
 | Reports and review artifacts | `summary.md`, `review.html`, `ranking.csv`, `ranking.svg`, overlay writer, tests | Achieved |

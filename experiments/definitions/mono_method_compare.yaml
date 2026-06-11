@@ -8,6 +8,7 @@ methods:
   - checkerboard.mono.opencv
   - charuco.mono.opencv
   - phase.mono.reprojection.strict
+  - phase.mono.reprojection.relaxed
 metrics:
   primary: validation_rms_px
   secondary:

@@ -31,10 +31,12 @@ def test_builtin_plugins_register_expected_ids() -> None:
     assert "charuco.board" in target_registry.ids()
     assert "phase.screen" in target_registry.ids()
     assert "charuco.opencv" in detector_registry.ids()
+    assert "phase.multifrequency_decode.relaxed" in detector_registry.ids()
     assert "mono.opencv_intrinsics" in solver_registry.ids()
     assert "stereo.opencv_extrinsics" in solver_registry.ids()
     assert "charuco.mono.opencv" in method_registry.ids()
     assert "phase.stereo.reprojection.strict" in method_registry.ids()
+    assert "phase.mono.reprojection.relaxed" in method_registry.ids()
     assert "validation_rms_px" in metric_registry.ids()
 
 

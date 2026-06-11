@@ -75,20 +75,16 @@ Recommended CLI:
 
 ```bash
 uv run camera-calib-lab compare mono \
-  --dataset captures/local/session001 \
-  --methods checkerboard,charuco,phase \
-  --split-seed 20260611 \
+  --session captures/local/session001 \
+  --methods checkerboard.mono.opencv,charuco.mono.opencv,phase.mono.reprojection.strict \
   --output runs/experiments/local_mono_method_compare
 
 uv run camera-calib-lab compare stereo \
-  --dataset captures/local/stereo_session001 \
-  --methods checkerboard,charuco,phase \
-  --split-seed 20260611 \
+  --config experiments/definitions/synthetic_stereo_smoke.yaml \
   --output runs/experiments/local_stereo_method_compare
 
-uv run camera-calib-lab compare phase-gates \
-  --dataset captures/local/phase_session001 \
-  --methods phase_strict,phase_relaxed \
+uv run camera-calib-lab compare mono \
+  --config experiments/definitions/phase_gate_compare.yaml \
   --output runs/experiments/phase_gate_compare
 ```
 

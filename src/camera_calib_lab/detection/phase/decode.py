@@ -217,3 +217,10 @@ def rejected_view(frame_set: FrameSet, reason: str) -> ObservationView:
 
 
 register_detector(MultiFrequencyPhaseDetector())
+register_detector(
+    MultiFrequencyPhaseDetector(
+        id="phase.multifrequency_decode.relaxed",
+        name="Multi-frequency phase decoder with relaxed gate",
+        max_decode_error_px=3.0,
+    )
+)

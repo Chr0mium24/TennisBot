@@ -8,6 +8,7 @@ methods:
   - checkerboard.stereo.opencv
   - charuco.stereo.opencv
   - phase.stereo.reprojection.strict
+  - phase.stereo.reprojection.relaxed
 metrics:
   primary: rectification_y_p95_px
   secondary:
