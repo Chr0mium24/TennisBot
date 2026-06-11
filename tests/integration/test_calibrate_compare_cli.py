@@ -539,6 +539,32 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "- accepted: true" in completion_report_markdown
     assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown
 
+    rerun_completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_output_path),
+            "--output",
+            str(completion_report_path),
+            "--markdown-output",
+            str(completion_report_markdown_path),
+        ]
+    )
+    rerun_completion_report = json.loads(completion_report_path.read_text(encoding="utf-8"))
+    rerun_completion_report_markdown = completion_report_markdown_path.read_text(encoding="utf-8")
+    assert rerun_completion_exit_code == 0
+    assert rerun_completion_report == completion_report
+    assert rerun_completion_report_markdown == completion_report_markdown
+
     blocked_parent = tmp_path / "not_a_completion_directory"
     blocked_parent.write_text("not a directory", encoding="utf-8")
     rejected_completion_markdown_path = tmp_path / "rejected_hardware_completion_bundle.md"

@@ -186,3 +186,4 @@ Acceptance evidence:
 - The phase checks prove real synchronized sequence capture, enough complete phase views, and strict/relaxed phase comparison artifacts and rankings exist.
 
 The completion audit should only be updated by the gated `hardware audit --completion-audit ...` command, and final completion should only be claimed after `hardware complete` accepts the saved bundle with exact command outputs, statuses, accepted view counts, and key metrics available in the evidence artifacts.
+The same `hardware complete` command should also be rerunnable against the saved status, evidence, hardware-audit, and completion-audit files; a valid rerun rewrites the same completion bundle JSON/Markdown content.
