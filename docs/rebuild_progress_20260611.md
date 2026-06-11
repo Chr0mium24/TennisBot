@@ -280,6 +280,7 @@ Results:
 - Moved `experiment run` into `pipelines/experiment_pipeline.py` and `inspect review` into `pipelines/inspect_pipeline.py`; the CLI now routes command handlers through pipeline modules instead of importing runner/app internals directly.
 - Started replacing placeholder command modules with real command adapters: `commands/plugins.py` now owns `plugins list` argument registration and handler wiring while the CLI only attaches the command group.
 - Replaced the placeholder `commands/target.py`, `commands/capture.py`, and `commands/detect.py` modules with real command adapters; the CLI now delegates those parser groups and handlers to command modules while they call the existing target, capture, and detection pipelines.
+- Replaced the placeholder `commands/calibrate.py`, `commands/experiment.py`, `commands/inspect.py`, and `commands/package.py` modules with real command adapters; the CLI now delegates those parser groups and handlers to command modules while they call the calibration, experiment, inspect, and package pipelines.
 
 ## Next Implementation Slice
 

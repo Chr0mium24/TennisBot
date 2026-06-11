@@ -5,11 +5,14 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.commands.calibrate import configure_calibrate
 from camera_calib_lab.commands.capture import configure_capture
 from camera_calib_lab.commands.detect import configure_detect
+from camera_calib_lab.commands.experiment import configure_experiment
+from camera_calib_lab.commands.inspect import configure_inspect
+from camera_calib_lab.commands.package import configure_package
 from camera_calib_lab.commands.plugins import configure_plugins
 from camera_calib_lab.commands.target import configure_target
-from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
 from camera_calib_lab.pipelines.hardware_pipeline import (
     render_hardware_evidence,
@@ -20,9 +23,6 @@ from camera_calib_lab.pipelines.hardware_pipeline import (
     run_hardware_status,
     run_hardware_validate,
 )
-from camera_calib_lab.pipelines.experiment_pipeline import run_configured_experiment
-from camera_calib_lab.pipelines.inspect_pipeline import review_ui_manifest
-from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
     run_simulation_experiment,
@@ -44,14 +44,7 @@ def build_parser() -> argparse.ArgumentParser:
     configure_target(subparsers)
     configure_capture(subparsers)
     configure_detect(subparsers)
-
-    calibrate = subparsers.add_parser("calibrate", help="Run calibration from a captured session.")
-    calibrate_subparsers = calibrate.add_subparsers(dest="calibrate_command", required=True)
-    run_calibration = calibrate_subparsers.add_parser("run", help="Detect and solve a captured session with a method.")
-    run_calibration.add_argument("--session", required=True)
-    run_calibration.add_argument("--method", default="")
-    run_calibration.add_argument("--output", default="")
-    run_calibration.set_defaults(handler=calibrate_run)
+    configure_calibrate(subparsers)
 
     compare = subparsers.add_parser("compare", help="Run method-comparison experiments.")
     compare_subparsers = compare.add_subparsers(dest="compare_command", required=True)
@@ -85,14 +78,7 @@ def build_parser() -> argparse.ArgumentParser:
     simulate_predict.add_argument("--output", required=True)
     simulate_predict.set_defaults(handler=simulate_predict_run)
 
-    inspect = subparsers.add_parser("inspect", help="Inspect local artifacts and review UI entry points.")
-    inspect_subparsers = inspect.add_subparsers(dest="inspect_command", required=True)
-    inspect_review = inspect_subparsers.add_parser("review", help="Print the static review UI manifest for an artifact.")
-    inspect_review.add_argument("--artifact", default="")
-    inspect_review.add_argument("--repo-root", default=".")
-    inspect_review.add_argument("--host", default="127.0.0.1")
-    inspect_review.add_argument("--port", type=int, default=4173)
-    inspect_review.set_defaults(handler=inspect_review_run)
+    configure_inspect(subparsers)
 
     hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
     hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
@@ -229,32 +215,10 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_complete.add_argument("--markdown-output", default="", help="Final hardware completion bundle Markdown output path.")
     hardware_complete.set_defaults(handler=hardware_complete_run)
 
-    experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
-    experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
-    run_experiment = experiment_subparsers.add_parser("run", help="Run an experiment definition.")
-    run_experiment.add_argument("--config", required=True)
-    run_experiment.add_argument("--output", default="")
-    run_experiment.set_defaults(handler=experiment_run)
-
-    package = subparsers.add_parser("package", help="Export and verify runtime calibration packages.")
-    package_subparsers = package.add_subparsers(dest="package_command", required=True)
-    export_package = package_subparsers.add_parser("export", help="Export a runtime package from an experiment run.")
-    export_package.add_argument("--run", required=True)
-    export_package.add_argument("--output", required=True)
-    export_package.set_defaults(handler=package_export)
-    verify_package = package_subparsers.add_parser("verify", help="Verify a runtime package directory.")
-    verify_package.add_argument("--package-dir", required=True)
-    verify_package.add_argument("--output", default="")
-    verify_package.set_defaults(handler=package_verify)
+    configure_experiment(subparsers)
+    configure_package(subparsers)
 
     return parser
-
-
-def experiment_run(args: argparse.Namespace) -> int:
-    output = Path(args.output) if args.output else None
-    result = run_configured_experiment(Path(args.config), output)
-    print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
-    return 0 if str(result.status) in {"ready", "partial"} else 1
 
 
 def simulate_session_run(args: argparse.Namespace) -> int:
@@ -279,28 +243,6 @@ def simulate_predict_run(args: argparse.Namespace) -> int:
     manifest = run_session_prediction(Path(args.session), Path(args.output))
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
-
-
-def inspect_review_run(args: argparse.Namespace) -> int:
-    artifact_path = Path(args.artifact) if args.artifact else None
-    manifest = review_ui_manifest(
-        Path(args.repo_root),
-        artifact_path=artifact_path,
-        host=str(args.host),
-        port=int(args.port),
-    )
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if manifest.get("status") in {"ready", "partial"} else 1
-
-
-def calibrate_run(args: argparse.Namespace) -> int:
-    manifest = run_calibration_session(
-        session_path=Path(args.session),
-        output_dir=Path(args.output) if args.output else None,
-        method_id=str(args.method or ""),
-    )
-    print(json.dumps(manifest, indent=2, sort_keys=True))
-    return 0 if str(manifest.get("status")) in {"ready", "partial"} else 1
 
 
 def compare_mono_run(args: argparse.Namespace) -> int:
@@ -439,15 +381,3 @@ def hardware_complete_run(args: argparse.Namespace) -> int:
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 
-
-def package_export(args: argparse.Namespace) -> int:
-    package = export_package_from_run(Path(args.run), Path(args.output))
-    print(json.dumps(package, indent=2, sort_keys=True))
-    return 0 if str(package.get("status")) == "ready" else 1
-
-
-def package_verify(args: argparse.Namespace) -> int:
-    output = Path(args.output) if args.output else None
-    result = verify_package_dir(Path(args.package_dir), output)
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result.get("accepted") else 1
