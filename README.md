@@ -16,6 +16,7 @@ application source.
 - Board frontend pages built with TypeScript and Bun
 - Board deployment and hardware helper scripts
 - Standalone stereo recording utility scripts
+- Hardware camera check scripts
 
 Out of scope:
 
@@ -58,6 +59,8 @@ TENNISWEB_SIM_ROOT=/path/to/TennisWebSim_seed
 - `board/deploy`
 - `board/hardware`
 - `scripts/data/record_stereo_video.py`
+- `scripts/hardware/test_camera_ffmpeg.py`
+- `scripts/hardware/test_camera_views.py`
 - `src/boardweb`
 - `tests/test_board_web_preview.py`
 

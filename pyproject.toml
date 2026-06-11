@@ -25,6 +25,7 @@ include = ["board*", "boardweb*"]
 
 [tool.pytest.ini_options]
 pythonpath = [".", "src"]
+python_files = ["tests/test_*.py"]
 
 [dependency-groups]
 dev = [
