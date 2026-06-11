@@ -26,19 +26,13 @@ from camera_calib_lab.pipelines.hardware_pipeline import (
     run_hardware_validate,
 )
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
+from camera_calib_lab.pipelines.plugin_pipeline import builtin_plugin_registry_manifest
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
     run_simulation_experiment,
     run_simulation_session,
 )
 from camera_calib_lab.pipelines.target_pipeline import generate_target_artifact, inspect_target
-from camera_calib_lab.registries.loader import load_builtin_plugins
-from camera_calib_lab.registries.methods import method_registry
-from camera_calib_lab.registries.targets import target_registry
-from camera_calib_lab.registries.detectors import detector_registry
-from camera_calib_lab.registries.solvers import solver_registry
-from camera_calib_lab.registries.metrics import metric_registry
-from camera_calib_lab.registries.simulators import simulator_registry
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -321,15 +315,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def plugins_list(_args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    payload = {
-        "targets": target_registry.ids(),
-        "detectors": detector_registry.ids(),
-        "solvers": solver_registry.ids(),
-        "methods": method_registry.ids(),
-        "metrics": metric_registry.ids(),
-        "simulators": simulator_registry.ids(),
-    }
+    payload = builtin_plugin_registry_manifest()
     print(json.dumps(payload, indent=2, sort_keys=True))
     return 0
 
