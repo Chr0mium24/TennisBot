@@ -52,14 +52,18 @@ def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_er
     if len(frames) < expected_count:
         return rejected_view(frame_set, f"need {expected_count} phase frames, got {len(frames)}")
 
-    centers = np.asarray(manifest["geometry"]["centers_px"], dtype=np.float64).reshape(-1, 2)
+    geometry = manifest["geometry"]
+    centers = np.asarray(geometry["centers_px"], dtype=np.float64).reshape(-1, 2)
+    phase_reference = np.asarray(geometry.get("phase_reference_px", geometry["centers_px"]), dtype=np.float64).reshape(-1, 2)
     object_points = np.asarray(manifest["geometry"].get("object_points", []), dtype=np.float64).reshape(-1, 3)
     if len(object_points) != len(centers):
         object_points = np.column_stack([centers, np.zeros(len(centers), dtype=np.float64)])
-    decoded = decode_phase_centers(frames[:expected_count], centers, target_params)
-    if decoded is None:
+    decoded_phase = decode_phase_centers(frames[:expected_count], centers, phase_reference, target_params)
+    if decoded_phase is None:
         return rejected_view(frame_set, "phase sequence could not decode all control points")
+    decoded = map_phase_points_to_image(decoded_phase, geometry)
     error = np.linalg.norm(decoded - centers, axis=1)
+    phase_error = np.linalg.norm(decoded_phase - phase_reference, axis=1)
     accepted = bool(float(np.max(error)) <= max_decode_error_px)
     return ObservationView(
         view_id=frame_set.view_id,
@@ -75,6 +79,8 @@ def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_er
             "image_size": [int(frames[0].shape[1]), int(frames[0].shape[0])],
             "max_decode_error_px": float(np.max(error)),
             "mean_decode_error_px": float(np.mean(error)),
+            "max_phase_reference_error_px": float(np.max(phase_error)),
+            "mean_phase_reference_error_px": float(np.mean(phase_error)),
             "manifest": str(manifest_path),
         },
     )
@@ -104,7 +110,8 @@ def read_phase_frames(frame_set: FrameSet, asset_root: Path) -> list[np.ndarray]
 
 def decode_phase_centers(
     frames: list[np.ndarray],
-    initial_centers: np.ndarray,
+    sample_centers: np.ndarray,
+    phase_reference_centers: np.ndarray,
     target_params: dict[str, Any],
 ) -> np.ndarray | None:
     active_pattern = str(target_params.get("active_pattern", "fringe_xy_multifrequency"))
@@ -114,17 +121,17 @@ def decode_phase_centers(
     decoded = []
     if active_pattern == "fringe_xy_multifrequency":
         low_frames, high_frames = split_multifrequency_fringe_frames(frames, phase_steps)
-        for center in initial_centers:
-            low = estimate_fringe_xy_point(low_frames, center, low_pitch, phase_steps)
+        for sample_center, phase_reference in zip(sample_centers, phase_reference_centers):
+            low = estimate_fringe_xy_point(low_frames, sample_center, phase_reference, low_pitch, phase_steps)
             if low is None:
                 return None
-            high = estimate_fringe_xy_point(high_frames, low, high_pitch, phase_steps)
+            high = estimate_fringe_xy_point(high_frames, sample_center, low, high_pitch, phase_steps)
             if high is None:
                 return None
             decoded.append(high)
     elif active_pattern == "fringe_xy":
-        for center in initial_centers:
-            estimate = estimate_fringe_xy_point(frames, center, high_pitch, phase_steps)
+        for sample_center, phase_reference in zip(sample_centers, phase_reference_centers):
+            estimate = estimate_fringe_xy_point(frames, sample_center, phase_reference, high_pitch, phase_steps)
             if estimate is None:
                 return None
             decoded.append(estimate)
@@ -135,14 +142,15 @@ def decode_phase_centers(
 
 def estimate_fringe_xy_point(
     frames: list[np.ndarray],
-    initial_center: np.ndarray,
+    sample_center: np.ndarray,
+    phase_reference: np.ndarray,
     pitch_px: float,
     phase_steps: int,
 ) -> np.ndarray | None:
     if len(frames) < 2 * phase_steps or phase_steps < 3:
         return None
-    x_value = estimate_axis_value(frames[:phase_steps], float(initial_center[0]), pitch_px, initial_center)
-    y_value = estimate_axis_value(frames[phase_steps : 2 * phase_steps], float(initial_center[1]), pitch_px, initial_center)
+    x_value = estimate_axis_value(frames[:phase_steps], float(phase_reference[0]), pitch_px, sample_center)
+    y_value = estimate_axis_value(frames[phase_steps : 2 * phase_steps], float(phase_reference[1]), pitch_px, sample_center)
     if x_value is None or y_value is None:
         return None
     return np.asarray([x_value, y_value], dtype=np.float64)
@@ -176,6 +184,15 @@ def estimate_axis_value(
 def unwrap_periodic_value(wrapped: float, initial_value: float, pitch_px: float) -> float:
     period_shift = round((initial_value - wrapped) / pitch_px)
     return float(wrapped + period_shift * pitch_px)
+
+
+def map_phase_points_to_image(decoded_phase: np.ndarray, geometry: dict[str, Any]) -> np.ndarray:
+    homography = geometry.get("source_to_image_homography")
+    if homography is None:
+        return decoded_phase
+    matrix = np.asarray(homography, dtype=np.float64).reshape(3, 3)
+    points = cv2.perspectiveTransform(decoded_phase.reshape(-1, 1, 2).astype(np.float32), matrix).reshape(-1, 2)
+    return points.astype(np.float64)
 
 
 def first_image_size(views: list[ObservationView]) -> tuple[int, int]:

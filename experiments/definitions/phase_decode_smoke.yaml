@@ -4,6 +4,7 @@ hypothesis: Generated multi-frequency phase target assets can flow through the p
 dataset:
   source: synthetic_phase
   topology: mono
+  render_model: warped_homography
   image_size: [640, 360]
 methods:
   - phase.mono.reprojection.strict

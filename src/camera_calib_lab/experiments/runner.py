@@ -18,6 +18,7 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
 from camera_calib_lab.simulation.render_passive import render_camera_model_passive_stereo_views, render_camera_model_passive_views
+from camera_calib_lab.simulation.render_phase import write_warped_phase_assets
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 
@@ -334,7 +335,15 @@ def run_synthetic_phase_decode_experiment(config: ExperimentConfig, run_dir: Pat
         spec = target.default_spec()
         safe_id = method_id.replace(".", "_")
         asset_dir = phase_root / safe_id
-        phase_manifest = write_phase_assets(spec, asset_dir, image_size=(int(image_size[0]), int(image_size[1])))
+        if config.dataset.get("render_model") == "warped_homography":
+            phase_manifest = write_warped_phase_assets(
+                spec,
+                asset_dir,
+                source_size=(int(image_size[0]), int(image_size[1])),
+                image_size=(int(image_size[0]), int(image_size[1])),
+            )
+        else:
+            phase_manifest = write_phase_assets(spec, asset_dir, image_size=(int(image_size[0]), int(image_size[1])))
         frame_paths = tuple((asset_dir / frame["path"]).resolve() for frame in phase_manifest["frames"])
         session = CaptureSession(
             session_id=f"{config.experiment_id}:{method_id}",

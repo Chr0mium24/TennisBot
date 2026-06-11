@@ -90,11 +90,15 @@ Results:
 - Current camera-model rendered passive mono metrics: checkerboard `validation_rms_px=0.633867231150349`, ChArUco `validation_rms_px=0.9195887412705271`, both with `detection_success_rate=1.0`.
 - Current camera-model rendered passive stereo metrics: checkerboard `rectification_y_p95_px=0.4879371643066406`, `epipolar_rms_px=0.6289941279319754`, `baseline_m=0.14842935097239676`; ChArUco `rectification_y_p95_px=0.8617698669433599`, `epipolar_rms_px=1.0662597374370342`, `baseline_m=0.15203939233999017`.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after camera-model rendered passive work: 19 tests.
+- `phase_decode_smoke` now uses a warped homography capture model instead of generated-screen identity geometry.
+- Warped phase manifests record `phase_reference_px` and `source_to_image_homography`; `phase.multifrequency_decode` decodes source phase coordinates and maps them back to image points for the `ObservationSet`.
+- Current warped phase decode metrics: `detection_success_rate=1.0`, `decode_center_rms_px=0.37143941016085535`, `decode_p95_px=0.6174018746818767`.
+- `uv run pytest tests/integration/test_phase_target_and_detection.py tests/integration/test_phase_decode_experiment.py` passed after warped phase work: 3 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after warped phase work: 19 tests.
 
 ## Next Implementation Slice
 
-1. Extend phase decode smoke toward captured/warped phase sessions instead of generated-screen identity geometry.
-2. Add camera-model ground-truth comparisons to rendered passive experiment summaries.
-3. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
-4. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
-5. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
+1. Add camera-model ground-truth comparisons to rendered passive experiment summaries.
+2. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+3. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
+4. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.

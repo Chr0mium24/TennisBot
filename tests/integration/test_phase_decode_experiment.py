@@ -28,6 +28,11 @@ def test_phase_decode_experiment_writes_standard_artifacts(tmp_path: Path) -> No
     assert rows[0]["method"] == "phase.mono.reprojection.strict"
     assert rows[0]["metrics"]["detection_success_rate"] == 1.0
     assert rows[0]["metrics"]["decode_center_rms_px"] <= 1.0
+    phase_manifest = json.loads(
+        (output_dir / "artifacts" / "phase_mono_reprojection_strict_phase_manifest.json").read_text(encoding="utf-8")
+    )
+    assert phase_manifest["render_model"] == "homography_warped_phase_capture"
+    assert "source_to_image_homography" in phase_manifest["geometry"]
     assert (output_dir / "config.yaml").exists()
     assert (output_dir / "manifest.json").exists()
     assert (output_dir / "summary.md").exists()
