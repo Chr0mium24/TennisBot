@@ -4,6 +4,7 @@ from pathlib import Path
 from typing import Any
 
 from camera_calib_lab.contracts.experiment import ExperimentResult
+from camera_calib_lab.contracts.observations import ObservationSet, ObservationView
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.experiments.config import ExperimentConfig, experiment_config_from_mapping
 from camera_calib_lab.experiments.report import experiment_summary_markdown
@@ -16,7 +17,7 @@ from camera_calib_lab.registries.targets import target_registry
 from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
-from camera_calib_lab.simulation.render_passive import render_warped_passive_views
+from camera_calib_lab.simulation.render_passive import render_warped_passive_stereo_views, render_warped_passive_views
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
 
 
@@ -44,6 +45,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_synthetic_stereo_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_rendered" and config.dataset.get("topology") == "mono":
         result, manifest = run_rendered_passive_mono_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_rendered" and config.dataset.get("topology") == "stereo":
+        result, manifest = run_rendered_passive_stereo_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -208,6 +211,103 @@ def run_rendered_passive_mono_experiment(config: ExperimentConfig, run_dir: Path
     return result, manifest
 
 
+def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    image_size = tuple(config.dataset.get("image_size", (960, 720)))
+    view_count = int(config.dataset.get("view_count", 8))
+    method_rows = []
+    failures = []
+    artifact_dir = run_dir / "artifacts"
+    rendered_root = artifact_dir / "rendered_views"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "stereo":
+            failures.append({"method": method_id, "reason": "method is not stereo"})
+            continue
+        target = target_registry.get(method.target_id)
+        if target.target_type not in {"checkerboard", "charuco"}:
+            failures.append({"method": method_id, "reason": "rendered passive stereo smoke supports checkerboard and charuco only"})
+            continue
+        spec = target.default_spec()
+        safe_id = method_id.replace(".", "_")
+        left_paths, right_paths = render_warped_passive_stereo_views(
+            spec,
+            rendered_root / safe_id,
+            view_count=view_count,
+            canvas_size=(int(image_size[0]), int(image_size[1])),
+        )
+        detector = detector_registry.get(method.detector_id)
+        left_observations = detector.detect(
+            CaptureSession(
+                session_id=f"{config.experiment_id}:{method_id}:left",
+                topology="mono",
+                target=spec,
+                camera=CameraSpec(camera_id="left", width_px=int(image_size[0]), height_px=int(image_size[1])),
+                frames=frame_sets_for_paths("left", left_paths),
+                source="synthetic",
+            )
+        )
+        right_observations = detector.detect(
+            CaptureSession(
+                session_id=f"{config.experiment_id}:{method_id}:right",
+                topology="mono",
+                target=spec,
+                camera=CameraSpec(camera_id="right", width_px=int(image_size[0]), height_px=int(image_size[1])),
+                frames=frame_sets_for_paths("right", right_paths),
+                source="synthetic",
+            )
+        )
+        observations = combine_stereo_observations(
+            observation_id=f"{config.experiment_id}:{method_id}",
+            target_type=target.target_type,
+            image_size=(int(image_size[0]), int(image_size[1])),
+            left=left_observations,
+            right=right_observations,
+        )
+        solver = solver_registry.get(method.solver_id)
+        calibration = solver.solve(observations)
+        write_json(artifact_dir / f"{safe_id}_observations.json", observations.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_calibration.json", calibration.to_json_dict())
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": str(calibration.status),
+                "metrics": {
+                    **calibration.metrics,
+                    "detection_success_rate": detection_success_rate(observations),
+                },
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric="rectification_y_p95_px")
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=("rendered stereo views are homography warps, not a physical camera render",),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
 def run_synthetic_stereo_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
     load_builtin_plugins()
     seed = int(config.dataset.get("seed", 20260611))
@@ -293,3 +393,38 @@ def detection_success_rate(observations: Any) -> float:
         return 0.0
     accepted = sum(1 for view in observations.views if view.accepted)
     return accepted / len(observations.views)
+
+
+def frame_sets_for_paths(camera_id: str, paths: list[Path]) -> tuple[FrameSet, ...]:
+    return tuple(
+        FrameSet(
+            view_id=f"view{index + 1:03d}",
+            camera_id=camera_id,
+            frame_paths=(path,),
+            frame_role="passive",
+        )
+        for index, path in enumerate(paths)
+    )
+
+
+def combine_stereo_observations(
+    observation_id: str,
+    target_type: str,
+    image_size: tuple[int, int],
+    left: ObservationSet,
+    right: ObservationSet,
+) -> ObservationSet:
+    views: list[ObservationView] = []
+    views.extend(left.views)
+    views.extend(right.views)
+    return ObservationSet(
+        observation_id=observation_id,
+        target_type=target_type,
+        topology="stereo",
+        image_size=image_size,
+        views=tuple(views),
+        metadata={
+            "left_observation_id": left.observation_id,
+            "right_observation_id": right.observation_id,
+        },
+    )

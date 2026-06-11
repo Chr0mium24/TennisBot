@@ -65,34 +65,18 @@ Results:
 - `uv run pytest` passed after runtime package export work: 15 tests.
 - Stereo solver now computes explicit bidirectional epipolar point-to-line RMS and rectified y-residual p95 instead of reusing stereo RMS as a proxy.
 - Current synthetic stereo explicit metrics: `epipolar_rms_px=0.10753720974694299`, `rectification_y_p95_px=0.20814819335937484`, `stereo_rms_px=0.08279818414547978`.
+- `rendered_passive_stereo_smoke` now generates paired warped checkerboard and ChArUco images, runs detector plugins for left/right images, solves stereo calibration, and writes the standard artifact contract.
+- `rendered_passive_stereo_smoke` status: `ready`.
+- Rendered passive stereo detection success rate: `1.0` for checkerboard and ChArUco.
+- Rendered passive stereo checkerboard metrics: `accepted_pairs=8`, `stereo_rms_px=3.975342636584425`, `epipolar_rms_px=0.7761608607410508`, `rectification_y_p95_px=1.7857185363769525`, `baseline_m=0.21243554775649637`.
+- Rendered passive stereo ChArUco metrics: `accepted_pairs=8`, `stereo_rms_px=2.9751005003820414`, `epipolar_rms_px=0.5864054852476189`, `rectification_y_p95_px=2.621224975585936`, `baseline_m=0.190600760343538`.
+- Current rendered passive stereo recommendation: `checkerboard.stereo.opencv`.
+- `uv run pytest` passed after rendered passive stereo smoke work: 16 tests.
 
 ## Next Implementation Slice
 
-1. Port ChArUco target generation and detection into the new target/detector contracts.
-2. Implement `mono.opencv_intrinsics` against `ObservationSet`.
-3. Generate a synthetic mono fixture and make `synthetic_mono_smoke` write `config.yaml`, `manifest.json`, `result.json`, and `summary.md`.
-4. Port phase target asset generation and phase decode behind the `phase.multifrequency_decode` detector id.
-
-Updated next slice:
-
-1. Port ChArUco target image generation and OpenCV detection into `targets/charuco.py` and `detection/charuco.py`.
-2. Add rendered synthetic passive images so detector plugins are exercised instead of bypassed.
-3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-4. Replace the current stereo RMS proxy metrics with explicit epipolar and rectification residual computations.
-5. Add runtime package export from the synthetic stereo result.
-
-Updated next slice:
-
-1. Add a rendered ChArUco synthetic session path so `synthetic_mono_smoke` can exercise `charuco.opencv` instead of only synthetic observations.
-2. Add ChArUco multi-view image warping for detector-backed mono calibration.
-3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-4. Add runtime package export from the synthetic stereo result.
-5. Replace the current rendered passive homography smoke with a camera-model rendered passive smoke that has stronger ground-truth comparability.
-
-Updated next slice:
-
 1. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-2. Add detector-backed stereo passive smoke using paired rendered views.
-3. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-4. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
-5. Add stronger package formats such as OpenCV YAML once stereo package semantics settle.
+2. Replace homography-only rendered passive views with a physical camera-model renderer for stronger ground-truth comparability.
+3. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+4. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
+5. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
