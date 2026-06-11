@@ -7,7 +7,13 @@ from typing import Any, Callable
 import cv2
 import numpy as np
 
-from camera_calib_lab.app.display_windows import destroy_window, show_preview_frame, wait_key
+from camera_calib_lab.app.display_windows import (
+    destroy_window,
+    preview_display_size,
+    resized_preview_frame,
+    show_preview_frame,
+    wait_key,
+)
 from camera_calib_lab.app.keyboard import is_capture_key, is_quit_key
 from camera_calib_lab.app.overlay import draw_detection_points, draw_status_overlay
 from camera_calib_lab.capture.devices import FrameSource, OpenCVCameraSource
@@ -45,6 +51,7 @@ class PassiveCaptureApp:
             self.request.device,
             width_px=self.request.camera.width_px,
             height_px=self.request.camera.height_px,
+            fps=self.request.camera.fps,
         )
         frames: list[FrameSet] = []
         frame_records: list[dict[str, Any]] = []
@@ -55,9 +62,9 @@ class PassiveCaptureApp:
                 frame = source.read()
                 mean_gray = mean_gray_value(frame)
                 exposure_ok = exposure_is_usable(mean_gray)
-                preview = draw_detection_points(frame, last_points) if last_points else frame
-                preview = draw_status_overlay(
-                    preview,
+                preview = passive_preview_frame(
+                    frame,
+                    last_points,
                     [
                         f"target={self.request.target.target_id}",
                         f"view={len(frames) + 1:03d}/{self.request.view_count}  space=capture  q/esc=finish",
@@ -160,6 +167,33 @@ class PassiveCaptureApp:
 def mean_gray_value(frame: np.ndarray) -> float:
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if frame.ndim == 3 else frame
     return float(np.mean(gray))
+
+
+def passive_preview_frame(
+    frame: np.ndarray,
+    points: tuple[tuple[float, float], ...],
+    status_lines: list[str],
+) -> np.ndarray:
+    display_size = preview_display_size(frame.shape)
+    preview = resized_preview_frame(frame, display_size)
+    display_points = scaled_points(points, frame.shape, display_size)
+    if display_points:
+        preview = draw_detection_points(preview, display_points)
+    return draw_status_overlay(preview, status_lines)
+
+
+def scaled_points(
+    points: tuple[tuple[float, float], ...],
+    frame_shape: tuple[int, ...],
+    display_size: tuple[int, int],
+) -> tuple[tuple[float, float], ...]:
+    if not points:
+        return ()
+    source_height, source_width = int(frame_shape[0]), int(frame_shape[1])
+    display_width, display_height = display_size
+    scale_x = display_width / source_width
+    scale_y = display_height / source_height
+    return tuple((float(x) * scale_x, float(y) * scale_y) for x, y in points)
 
 
 def default_detector_for_target(target_type: str) -> str:

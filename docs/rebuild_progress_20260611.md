@@ -335,6 +335,11 @@ Results:
 - `uv run pytest tests/unit/test_app_and_refinement.py tests/integration/test_capture_gui_cli.py -q` passed after the passive preview scaling fix: 10 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after the passive preview scaling fix; the full Python suite is now 174 tests.
 - Synced `README.md` and `docs/completion_audit_20260611.md` with the passive preview scaling fix and the current 174-test Python suite.
+- Optimized passive USB preview frame rate by requesting MJPG/FPS settings from OpenCV camera sources and moving passive preview detection-point/status overlays onto the already-resized display frame instead of drawing on the 3840x2160 source frame.
+- `v4l2-ctl --list-formats-ext -d /dev/video0` showed the practical cause of the slow preview: `/dev/video0` advertises `YUYV` at 3840x2160 as only 1 fps, while `MJPG` at 3840x2160 supports 30 fps, so OpenCV must request MJPG explicitly for high-resolution preview/capture.
+- `uv run pytest tests/unit/test_app_and_refinement.py tests/unit/test_capture_devices.py tests/integration/test_capture_gui_cli.py -q` passed after the passive preview frame-rate optimization: 12 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after the passive preview frame-rate optimization; the full Python suite is now 176 tests.
+- Synced `README.md` and `docs/completion_audit_20260611.md` with the passive preview frame-rate optimization and the current 176-test Python suite.
 
 ## Next Implementation Slice
 

@@ -15,14 +15,25 @@ class FrameSource(Protocol):
 
 
 class OpenCVCameraSource:
-    def __init__(self, device: str | int, width_px: int | None = None, height_px: int | None = None) -> None:
+    def __init__(
+        self,
+        device: str | int,
+        width_px: int | None = None,
+        height_px: int | None = None,
+        fps: float | None = None,
+        pixel_format: str = "MJPG",
+    ) -> None:
         self.device = device
         normalized: int | str = int(device) if str(device).isdigit() else device
         self.capture = cv2.VideoCapture(normalized)
+        if pixel_format:
+            self.capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*pixel_format[:4]))
         if width_px is not None:
             self.capture.set(cv2.CAP_PROP_FRAME_WIDTH, int(width_px))
         if height_px is not None:
             self.capture.set(cv2.CAP_PROP_FRAME_HEIGHT, int(height_px))
+        if fps is not None:
+            self.capture.set(cv2.CAP_PROP_FPS, float(fps))
 
     def read(self) -> np.ndarray:
         if not self.capture.isOpened():

@@ -61,6 +61,7 @@ class PhaseCaptureApp:
             self.device,
             width_px=self.camera.width_px if self.camera else None,
             height_px=self.camera.height_px if self.camera else None,
+            fps=self.camera.fps if self.camera else None,
         )
         frames: list[FrameSet] = []
         records: list[dict[str, Any]] = []

@@ -131,7 +131,12 @@ def dry_run_target_frame(request: PassiveCaptureRequest) -> np.ndarray:
 
 
 def opencv_frame(request: PassiveCaptureRequest, _index: int) -> np.ndarray:
-    source = OpenCVCameraSource(request.device, width_px=request.camera.width_px, height_px=request.camera.height_px)
+    source = OpenCVCameraSource(
+        request.device,
+        width_px=request.camera.width_px,
+        height_px=request.camera.height_px,
+        fps=request.camera.fps,
+    )
     try:
         return source.read()
     finally:

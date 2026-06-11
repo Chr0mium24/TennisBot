@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 
 from camera_calib_lab.app.display_windows import preview_display_size, resized_preview_frame
-from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
+from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp, passive_preview_frame, scaled_points
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, dry_run_target_frame
@@ -106,6 +106,16 @@ def test_passive_preview_resizes_display_frame_without_changing_saved_frame_cont
 
     assert preview.shape == (720, 1280, 3)
     assert frame.shape == (2160, 3840, 3)
+
+
+def test_passive_preview_draws_scaled_points_on_the_display_frame() -> None:
+    frame = np.zeros((2160, 3840, 3), dtype=np.uint8)
+
+    preview = passive_preview_frame(frame, ((1920.0, 1080.0),), ["preview"])
+
+    assert preview.shape == (720, 1280, 3)
+    assert scaled_points(((1920.0, 1080.0),), frame.shape, (1280, 720)) == ((640.0, 360.0),)
+    assert preview[360, 640].any()
 
 
 def test_robust_inlier_mask_rejects_large_residual() -> None:
