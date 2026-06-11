@@ -332,6 +332,7 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
     probe = report.get("probe", {}) if isinstance(report.get("probe", {}), dict) else {}
     validation = report.get("validation", {}) if isinstance(report.get("validation", {}), dict) else {}
     final_report_checks = report.get("final_report_checks", [])
+    inputs = report.get("inputs", {}) if isinstance(report.get("inputs", {}), dict) else {}
     thresholds = report.get("thresholds", {}) if isinstance(report.get("thresholds", {}), dict) else {}
     lines = [
         "# Hardware Validation Status",
@@ -343,9 +344,18 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
         f"- min_accepted_views: {thresholds.get('min_accepted_views', 'unknown')}",
         f"- min_phase_views: {thresholds.get('min_phase_views', 'unknown')}",
         "",
-        "## Missing Paths",
+        "## Inputs",
         "",
     ]
+    if inputs:
+        lines.extend(f"- {key}: `{value}`" for key, value in inputs.items())
+    else:
+        lines.append("- none")
+    lines.extend([
+        "",
+        "## Missing Paths",
+        "",
+    ])
     missing_paths = report.get("missing_paths", [])
     if missing_paths:
         lines.extend(f"- `{path}`" for path in missing_paths)

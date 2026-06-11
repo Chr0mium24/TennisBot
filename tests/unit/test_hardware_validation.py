@@ -520,6 +520,9 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
     assert "`" + str(tmp_path / "phase" / "capture_manifest.json") + "`" in markdown
     assert "capture phase-gui" in markdown
     assert "hardware finalize" in markdown
+    assert "## Inputs" in markdown
+    assert "capture_dir" in markdown
+    assert "hardware_validation.json" in markdown
     assert "## Final Report Check Evidence" in markdown
     assert "fail - final validation json exists" in markdown
     assert "min_accepted_views" in markdown

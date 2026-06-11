@@ -213,7 +213,7 @@ Results:
 - Updated final-report validation to accept status-bound evidence only when the bound final status JSON is accepted and contains the current validation result.
 - Updated `hardware finalize` to run a two-pass final status check: accepted runs automatically rewrite status-bound evidence and verify it again, while failed runs keep unbound evidence.
 - Fixed `hardware status` next commands to preserve custom `--min-accepted-views` and `--min-phase-views` thresholds when recommending `hardware finalize`.
-- Added explicit `inputs` and `thresholds` metadata to `hardware_status.json` and surfaced thresholds in `hardware_status.md` for final audit traceability.
+- Added explicit `inputs` and `thresholds` metadata to `hardware_status.json` and surfaced both in `hardware_status.md` for final audit traceability.
 
 ## Next Implementation Slice
 
