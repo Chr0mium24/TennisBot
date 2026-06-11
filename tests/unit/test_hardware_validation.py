@@ -41,7 +41,7 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
             "frame_set_count": 12,
         },
     )
-    write_json(calibration_dir / "manifest.json", {"status": "ready"})
+    write_json(calibration_dir / "manifest.json", {"status": "ready", "session": str(capture_dir)})
     write_json(calibration_dir / "calibration.json", {"status": "ready", "metrics": {"validation_rms_px": 0.42}})
     (calibration_dir / "summary.md").write_text("# Calibration\n", encoding="utf-8")
     write_json(comparison_dir / "manifest.json", {"status": "ready"})
@@ -100,6 +100,43 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     assert result["issue_count"] == 0
     assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
     assert any(check["name"] == "capture audit status is ready" for check in result["checks"])
+    assert any(check["name"] == "calibration session matches capture" and check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "comparison session matches capture" and check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "phase comparison session matches capture" and check["accepted"] for check in result["checks"])
+
+
+def test_hardware_validation_rejects_mismatched_session_artifacts(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    calibration_dir = tmp_path / "calibration"
+    comparison_dir = tmp_path / "comparison"
+    capture_dir.mkdir()
+    calibration_dir.mkdir()
+    comparison_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(capture_dir / "session.json", {"source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]})
+    write_json(calibration_dir / "manifest.json", {"status": "ready", "session": str(tmp_path / "other_capture")})
+    write_json(calibration_dir / "calibration.json", {"status": "ready", "metrics": {"validation_rms_px": 0.42}})
+    (calibration_dir / "summary.md").write_text("# Calibration\n", encoding="utf-8")
+    write_json(comparison_dir / "manifest.json", {"status": "ready"})
+    write_json(
+        comparison_dir / "result.json",
+        {
+            "status": "ready",
+            "dataset": {"source": "real", "session": str(tmp_path / "other_capture")},
+            "rankings": [{"rank": 1, "method": "checkerboard.mono.opencv", "score": 0.42}],
+        },
+    )
+    (comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
+    write_json(comparison_dir / "prediction.json", {"status": "ready"})
+    (comparison_dir / "artifacts").mkdir()
+    (comparison_dir / "artifacts" / "ranking.csv").write_text("rank,method\n1,checkerboard.mono.opencv\n", encoding="utf-8")
+    (comparison_dir / "artifacts" / "ranking.svg").write_text("<svg></svg>\n", encoding="utf-8")
+
+    result = validate_hardware_artifacts(capture_dir, calibration_dir=calibration_dir, comparison_dir=comparison_dir, min_accepted_views=2)
+
+    assert result["accepted"] is False
+    assert any(check["name"] == "calibration session matches capture" and not check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "comparison session matches capture" and not check["accepted"] for check in result["checks"])
 
 
 def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:

@@ -20,13 +20,13 @@ def validate_hardware_artifacts(
     if capture_audit_path is not None:
         checks.extend(validate_capture_audit(capture_audit_path, min_accepted_views=min_accepted_views))
     if calibration_dir is not None:
-        checks.extend(validate_calibration_dir(calibration_dir))
+        checks.extend(validate_calibration_dir(calibration_dir, expected_session=capture_dir))
     if comparison_dir is not None:
-        checks.extend(validate_comparison_dir(comparison_dir))
+        checks.extend(validate_comparison_dir(comparison_dir, expected_session=capture_dir))
     if phase_dir is not None:
         checks.extend(validate_phase_dir(phase_dir))
     if phase_comparison_dir is not None:
-        checks.extend(prefixed_checks("phase ", validate_comparison_dir(phase_comparison_dir)))
+        checks.extend(prefixed_checks("phase ", validate_comparison_dir(phase_comparison_dir, expected_session=phase_dir)))
     accepted = all(check["accepted"] for check in checks)
     return {
         "schema_version": 1,
@@ -297,29 +297,38 @@ def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dic
     ]
 
 
-def validate_calibration_dir(calibration_dir: Path) -> list[dict[str, Any]]:
+def validate_calibration_dir(calibration_dir: Path, expected_session: Path | None = None) -> list[dict[str, Any]]:
     manifest_path = calibration_dir / "manifest.json"
     calibration_path = calibration_dir / "calibration.json"
     summary_path = calibration_dir / "summary.md"
     manifest = read_json(manifest_path)
     calibration = read_json(calibration_path)
     metrics = calibration.get("metrics", {}) if isinstance(calibration.get("metrics", {}), dict) else {}
-    return [
+    checks = [
         check("calibration manifest exists", manifest_path.exists(), str(manifest_path)),
         check("calibration result exists", calibration_path.exists(), str(calibration_path)),
         check("calibration status is ready", calibration.get("status") == "ready", calibration.get("status")),
         check("validation_rms_px is recorded", metrics.get("validation_rms_px") is not None, metrics.get("validation_rms_px")),
         check("calibration summary exists", summary_path.exists(), str(summary_path)),
     ]
+    if expected_session is not None:
+        checks.append(
+            check(
+                "calibration session matches capture",
+                path_matches(manifest.get("session"), expected_session),
+                manifest.get("session"),
+            )
+        )
+    return checks
 
 
-def validate_comparison_dir(comparison_dir: Path) -> list[dict[str, Any]]:
+def validate_comparison_dir(comparison_dir: Path, expected_session: Path | None = None) -> list[dict[str, Any]]:
     result_path = comparison_dir / "result.json"
     manifest_path = comparison_dir / "manifest.json"
     result = read_json(result_path)
     manifest = read_json(manifest_path)
     dataset = result.get("dataset", {}) if isinstance(result.get("dataset", {}), dict) else {}
-    return [
+    checks = [
         check("comparison result exists", result_path.exists(), str(result_path)),
         check("comparison manifest exists", manifest_path.exists(), str(manifest_path)),
         check("comparison status is ready", result.get("status") == "ready", result.get("status")),
@@ -330,6 +339,15 @@ def validate_comparison_dir(comparison_dir: Path) -> list[dict[str, Any]]:
         check("comparison ranking csv exists", (comparison_dir / "artifacts" / "ranking.csv").exists(), str(comparison_dir / "artifacts" / "ranking.csv")),
         check("comparison ranking svg exists", (comparison_dir / "artifacts" / "ranking.svg").exists(), str(comparison_dir / "artifacts" / "ranking.svg")),
     ]
+    if expected_session is not None:
+        checks.append(
+            check(
+                "comparison session matches capture",
+                path_matches(dataset.get("session"), expected_session),
+                dataset.get("session"),
+            )
+        )
+    return checks
 
 
 def validate_capture_audit(audit_path: Path, min_accepted_views: int) -> list[dict[str, Any]]:
@@ -377,3 +395,12 @@ def check(name: str, accepted: bool, evidence: Any) -> dict[str, Any]:
 
 def prefixed_checks(prefix: str, checks: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return [{**item, "name": f"{prefix}{item['name']}"} for item in checks]
+
+
+def path_matches(actual: Any, expected: Path) -> bool:
+    if actual is None:
+        return False
+    actual_path = Path(str(actual))
+    if str(actual_path) == str(expected):
+        return True
+    return actual_path.resolve() == expected.resolve()

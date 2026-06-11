@@ -191,6 +191,8 @@ Results:
 - Hardware validation now checks the passive capture audit output, calibration `summary.md`, and comparison `artifacts/ranking.csv` / `artifacts/ranking.svg` files required by the hardware protocol.
 - `camera-calib-lab hardware status --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` now reports missing audit, summary, and ranking artifacts and recommends a final `hardware validate --capture-audit ...` command.
 - `uv run pytest -q` passed after hardware gate alignment work: 52 tests.
+- Hardware validation now rejects calibration and comparison artifacts whose recorded session path does not match the expected passive or phase capture session.
+- `uv run pytest -q` passed after hardware session-binding validation work: 53 tests.
 
 ## Next Implementation Slice
 
