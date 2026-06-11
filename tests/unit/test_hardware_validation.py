@@ -512,3 +512,27 @@ def test_hardware_evidence_markdown_keeps_incomplete_audit_row_when_rejected(tmp
     assert "| Real USB camera method comparisons |" in markdown
     assert "| Incomplete |" in markdown
     assert "hardware finalize" in markdown
+
+
+def test_hardware_evidence_markdown_requires_accepted_status_for_audit_snippet(tmp_path: Path) -> None:
+    result = {
+        "accepted": True,
+        "status": "ready",
+        "issue_count": 0,
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": True, "evidence": False}],
+    }
+    status_result = {"accepted": False, "status": "partial"}
+
+    markdown = hardware_evidence_markdown(
+        result,
+        validation_path=tmp_path / "hardware_validation.json",
+        status_result=status_result,
+        status_path=tmp_path / "hardware_status.json",
+    )
+
+    assert "- accepted: true" in markdown
+    assert "- final_status_accepted: false" in markdown
+    assert "final status is not accepted" in markdown
+    assert "| Incomplete |" in markdown
+    assert "| Achieved |" not in markdown

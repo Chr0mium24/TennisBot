@@ -198,6 +198,24 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert any(check["name"] == "final validation json is accepted" and not check["accepted"] for check in final_status["final_report_checks"])
     assert "Final Report Failed Checks" in final_status_markdown
 
+    status_bound_evidence_path = tmp_path / "status_bound_hardware_evidence.md"
+    status_bound_exit_code = main(
+        [
+            "hardware",
+            "evidence",
+            "--validation",
+            str(final_validation_path),
+            "--status",
+            str(final_status_path),
+            "--output",
+            str(status_bound_evidence_path),
+        ]
+    )
+    status_bound_evidence = status_bound_evidence_path.read_text(encoding="utf-8")
+    assert status_bound_exit_code == 1
+    assert "final_status_accepted: false" in status_bound_evidence
+    assert "| Incomplete |" in status_bound_evidence
+
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     report_path = tmp_path / "hardware_probe.json"

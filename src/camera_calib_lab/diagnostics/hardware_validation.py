@@ -346,8 +346,15 @@ def hardware_validation_markdown(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
-def hardware_evidence_markdown(result: dict[str, Any], validation_path: Path | None = None) -> str:
+def hardware_evidence_markdown(
+    result: dict[str, Any],
+    validation_path: Path | None = None,
+    status_result: dict[str, Any] | None = None,
+    status_path: Path | None = None,
+) -> str:
     accepted = result.get("accepted") is True
+    status_accepted = None if status_result is None else status_result.get("accepted") is True
+    audit_accepted = accepted and status_accepted is not False
     lines = [
         "# Hardware Validation Evidence",
         "",
@@ -357,15 +364,21 @@ def hardware_evidence_markdown(result: dict[str, Any], validation_path: Path | N
     ]
     if validation_path is not None:
         lines.append(f"- validation: `{validation_path}`")
+    if status_path is not None:
+        lines.append(f"- final_status: `{status_path}`")
+    if status_accepted is not None:
+        lines.append(f"- final_status_accepted: {str(status_accepted).lower()}")
     lines.extend(["", "## Completion Audit Update", ""])
-    if accepted:
+    if audit_accepted:
         lines.append(
             "- Hardware validation is accepted; the completion audit can cite this evidence for the real USB-camera gate."
         )
+    elif accepted and status_accepted is False:
+        lines.append("- Hardware validation is accepted, but final status is not accepted; do not mark the real USB-camera gate complete.")
     else:
         lines.append("- Hardware validation is not accepted; do not mark the real USB-camera gate complete.")
     lines.extend(["", "## Completion Audit Snippet", ""])
-    if accepted:
+    if audit_accepted:
         lines.extend(
             [
                 "| Requirement | Evidence | Status |",

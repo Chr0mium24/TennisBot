@@ -164,6 +164,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_validate.set_defaults(handler=hardware_validate_run)
     hardware_evidence = hardware_subparsers.add_parser("evidence", help="Summarize saved hardware validation evidence.")
     hardware_evidence.add_argument("--validation", required=True)
+    hardware_evidence.add_argument("--status", default="")
     hardware_evidence.add_argument("--output", default="")
     hardware_evidence.set_defaults(handler=hardware_evidence_run)
     hardware_finalize = hardware_subparsers.add_parser("finalize", help="Write and verify final hardware validation evidence.")
@@ -583,11 +584,16 @@ def hardware_evidence_run(args: argparse.Namespace) -> int:
     result = json.loads(validation_path.read_text(encoding="utf-8"))
     if not isinstance(result, dict):
         raise ValueError(f"{validation_path} must contain a JSON object")
-    markdown = hardware_evidence_markdown(result, validation_path=validation_path)
+    status_path = Path(args.status) if args.status else None
+    status_result = json.loads(status_path.read_text(encoding="utf-8")) if status_path is not None else None
+    if status_result is not None and not isinstance(status_result, dict):
+        raise ValueError(f"{status_path} must contain a JSON object")
+    markdown = hardware_evidence_markdown(result, validation_path=validation_path, status_result=status_result, status_path=status_path)
     if args.output:
         write_text(Path(args.output), markdown)
     print(markdown)
-    return 0 if result.get("accepted") is True else 1
+    status_ok = True if status_result is None else status_result.get("accepted") is True
+    return 0 if result.get("accepted") is True and status_ok else 1
 
 
 def hardware_finalize_run(args: argparse.Namespace) -> int:
