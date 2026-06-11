@@ -26,6 +26,14 @@ from camera_calib_lab.simulation.render_passive import render_camera_model_passi
 from camera_calib_lab.simulation.render_phase import write_warped_phase_assets
 from camera_calib_lab.simulation.prediction import prediction_report_from_result
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
+from camera_calib_lab.detection.phase.photometric import (
+    CandidateImagingModel,
+    FringePatchConfig,
+    encode_candidate_frames,
+    estimate_fringe_xy_center,
+    estimate_photometric_candidate_center,
+    render_fringe_xy_patch,
+)
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 
 
@@ -57,6 +65,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_rendered_passive_stereo_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_decode_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_photometric" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_photometric_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -495,6 +505,218 @@ def run_synthetic_phase_decode_experiment(config: ExperimentConfig, run_dir: Pat
         "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
     }
     return result, manifest
+
+
+def run_synthetic_phase_photometric_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    seed = int(config.dataset.get("seed", 20260611))
+    sample_count = int(config.dataset.get("sample_count", 8))
+    patch_config = FringePatchConfig(
+        patch_size_px=int(config.dataset.get("patch_size_px", 72)),
+        pitch_px=float(config.dataset.get("pitch_px", 18.0)),
+        phase_steps=int(config.dataset.get("phase_steps", 4)),
+    )
+    center_jitter_px = float(config.dataset.get("center_jitter_px", 8.0))
+    initial_noise_px = float(config.dataset.get("initial_noise_px", 0.6))
+    observed_model = candidate_model_from_mapping(
+        {
+            "name": "elliptic:3.5",
+            "defocus_radius_px": 3.5,
+            "defocus_ellipticity": 0.62,
+            "defocus_angle_deg": 28.0,
+            "gamma": 2.2,
+            "exposure": 0.9,
+            **dict(config.dataset.get("observed_imaging", {})),
+        }
+    )
+    candidates = [
+        candidate_model_from_mapping(item)
+        for item in config.dataset.get(
+            "fit_imaging_candidates",
+            (
+                {"name": "simple:0"},
+                {
+                    "name": observed_model.name,
+                    "defocus_radius_px": observed_model.defocus_radius_px,
+                    "defocus_ellipticity": observed_model.defocus_ellipticity,
+                    "defocus_angle_deg": observed_model.defocus_angle_deg,
+                    "gamma": observed_model.gamma,
+                    "exposure": observed_model.exposure,
+                    "black_level": observed_model.black_level,
+                },
+            ),
+        )
+    ]
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    method_rows = []
+    failures = []
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "phase photometric precision is mono only"})
+            continue
+        if method.target_id != "phase.screen":
+            failures.append({"method": method_id, "reason": "phase photometric precision supports phase.screen only"})
+            continue
+        method_rng = np.random.default_rng(seed)
+        samples = phase_photometric_samples(
+            method_id=method_id,
+            rng=method_rng,
+            sample_count=sample_count,
+            patch_config=patch_config,
+            observed_model=observed_model,
+            candidates=candidates,
+            center_jitter_px=center_jitter_px,
+            initial_noise_px=initial_noise_px,
+        )
+        metrics = phase_photometric_metrics(samples)
+        safe_id = method_id.replace(".", "_")
+        write_json(artifact_dir / f"{safe_id}_samples.json", {"method": method_id, "samples": samples})
+        write_json(artifact_dir / f"{safe_id}_metrics.json", metrics)
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": "ready" if metrics["detection_success_rate"] > 0.0 else "failed",
+                "metrics": metrics,
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric="roi_center_rms_px")
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=(
+            "synthetic phase photometric precision uses local ROI frames with PSF/ISP degradation; "
+            "it validates defocus-aware point refinement before full camera calibration",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "patch_config": {
+            "patch_size_px": patch_config.patch_size_px,
+            "pitch_px": patch_config.pitch_px,
+            "phase_steps": patch_config.phase_steps,
+        },
+        "observed_imaging": observed_model.__dict__,
+        "fit_imaging_candidates": [candidate.__dict__ for candidate in candidates],
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def candidate_model_from_mapping(payload: Any) -> CandidateImagingModel:
+    if isinstance(payload, str):
+        return CandidateImagingModel(name=payload)
+    if not isinstance(payload, dict):
+        raise ValueError("phase photometric candidate model must be a mapping or string")
+    return CandidateImagingModel(
+        name=str(payload.get("name", "candidate")),
+        defocus_radius_px=float(payload.get("defocus_radius_px", 0.0)),
+        defocus_ellipticity=float(payload.get("defocus_ellipticity", 1.0)),
+        defocus_angle_deg=float(payload.get("defocus_angle_deg", 0.0)),
+        gamma=float(payload.get("gamma", 1.0)),
+        exposure=float(payload.get("exposure", 1.0)),
+        black_level=float(payload.get("black_level", 0.0)),
+    )
+
+
+def phase_photometric_samples(
+    method_id: str,
+    rng: np.random.Generator,
+    sample_count: int,
+    patch_config: FringePatchConfig,
+    observed_model: CandidateImagingModel,
+    candidates: list[CandidateImagingModel],
+    center_jitter_px: float,
+    initial_noise_px: float,
+) -> list[dict[str, Any]]:
+    samples = []
+    nominal_center = np.asarray([0.5 * patch_config.patch_size_px, 0.5 * patch_config.patch_size_px], dtype=np.float64)
+    for index in range(sample_count):
+        truth = nominal_center + rng.uniform(-center_jitter_px, center_jitter_px, size=2)
+        initial = truth + rng.normal(0.0, initial_noise_px, size=2)
+        frames = encode_candidate_frames(render_fringe_xy_patch(truth, patch_config), observed_model)
+        if method_id == "phase.mono.photometric_candidate_reprojection":
+            estimate = estimate_photometric_candidate_center(frames, initial, patch_config, candidates)
+            center = None if estimate is None else np.asarray(estimate.center, dtype=np.float64)
+            candidate_name = None if estimate is None else estimate.candidate_name
+            residual_rms = None if estimate is None else estimate.residual_rms
+            direct_seed = None if estimate is None else estimate.direct_seed
+        else:
+            decoded = estimate_fringe_xy_center(frames, initial, patch_config.pitch_px, patch_config.phase_steps)
+            center = decoded
+            candidate_name = None
+            residual_rms = None
+            direct_seed = None
+        error = None if center is None else float(np.linalg.norm(center - truth))
+        samples.append(
+            {
+                "sample_id": f"sample{index + 1:03d}",
+                "truth_center_px": [float(truth[0]), float(truth[1])],
+                "initial_center_px": [float(initial[0]), float(initial[1])],
+                "estimated_center_px": None if center is None else [float(center[0]), float(center[1])],
+                "center_error_px": error,
+                "selected_candidate": candidate_name,
+                "photometric_residual_rms": residual_rms,
+                "direct_seed_px": direct_seed,
+            }
+        )
+    return samples
+
+
+def phase_photometric_metrics(samples: list[dict[str, Any]]) -> dict[str, Any]:
+    errors = [float(sample["center_error_px"]) for sample in samples if sample.get("center_error_px") is not None]
+    residuals = [
+        float(sample["photometric_residual_rms"])
+        for sample in samples
+        if sample.get("photometric_residual_rms") is not None
+    ]
+    selected_counts: dict[str, int] = {}
+    for sample in samples:
+        selected = sample.get("selected_candidate")
+        if selected is not None:
+            selected_counts[str(selected)] = selected_counts.get(str(selected), 0) + 1
+    return {
+        "detection_success_rate": len(errors) / max(1, len(samples)),
+        "sample_count": len(samples),
+        "accepted_samples": len(errors),
+        "roi_center_rms_px": rms_float(errors),
+        "roi_center_p95_px": percentile_float(errors, 95),
+        "roi_center_max_px": max(errors) if errors else None,
+        "photometric_residual_rms": rms_float(residuals),
+        "selected_candidate_counts": selected_counts,
+    }
+
+
+def rms_float(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return float(np.sqrt(np.mean(np.asarray(values, dtype=np.float64) ** 2)))
+
+
+def percentile_float(values: list[float], percentile_value: float) -> float | None:
+    if not values:
+        return None
+    return float(np.percentile(np.asarray(values, dtype=np.float64), percentile_value))
 
 
 def run_synthetic_stereo_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:

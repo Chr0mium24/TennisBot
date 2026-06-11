@@ -19,15 +19,16 @@ The remaining blockers for calling the rebuild complete are:
   - targets: `charuco.board`, `checkerboard.board`, `circle_grid.board`, `phase.screen`
   - detectors: `charuco.opencv`, `checkerboard.opencv`, `circle_grid.opencv`, `phase.multifrequency_decode`, `phase.multifrequency_decode.relaxed`
   - solvers: `mono.opencv_intrinsics`, `stereo.opencv_extrinsics`
-  - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
+  - methods: passive mono/stereo, circle-grid mono, phase mono/stereo method IDs, and `phase.mono.photometric_candidate_reprojection`
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 181 tests.
+- `uv run pytest -q` passed: 185 tests.
 - `cd frontend/review && bun test` passed: 3 Bun tests.
 - `cd frontend/review && bun run build` passed and wrote the browser bundle to `frontend/review/dist`.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.
 - `camera-calib-lab hardware status --hardware-audit-output runs/experiments/hardware_completion_audit.json --hardware-audit-markdown-output runs/experiments/hardware_completion_audit.md --hardware-completion-output runs/experiments/hardware_completion_bundle.json --hardware-completion-markdown-output runs/experiments/hardware_completion_bundle.md --completion-audit docs/completion_audit_20260611.md --completion-audit-output docs/completion_audit_20260611.md --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` passed non-invasively with `status=partial`, wrote JSON/Markdown reports, and reported the exact missing passive, phase, validation, evidence, finalizer, completion-audit, and final completion-bundle gate commands.
 - A 3-view real `captures/local/hardware_phase_session` phase capture was audited with status `ready`; strict and relaxed phase detection both accepted 3/3 views, `phase.mono.reprojection.strict` calibration completed with 3 accepted views and 72 points, and the strict/relaxed phase comparison completed with `detection_success_rate=1.0` and `validation_rms_px=28.928188053365783`.
+- `camera-calib-lab experiment run --config experiments/definitions/phase_photometric_precision.yaml --output runs/experiments/phase_photometric_precision` completed with status `ready`; the defocus-aware `phase.mono.photometric_candidate_reprojection` method selected the `elliptic:3.5` PSF/ISP candidate for all 8 ROI samples and reduced `roi_center_rms_px` from `0.031433270965080855` to `0.0008150689931375237`.
 - `tests/unit/test_architecture_boundaries.py` now guards the CLI/command/pipeline boundary, mono/stereo topology folders and IDs, method target/detector/solver composition, solver data-flow direction, GUI capture/review scope, runtime isolation from legacy reference code, and `src`-only package discovery.
 - `tests/integration/test_experiment_artifact_contract.py` now guards the standard experiment output contract across synthetic mono/stereo, rendered passive mono/stereo, and phase decode runs.
 - `tests/integration/test_runtime_package_export.py` now guards mono and stereo runtime package export/verify contracts.
@@ -50,7 +51,7 @@ The remaining blockers for calling the rebuild complete are:
 | Mono and stereo topology split | `solvers/mono/opencv_intrinsics.py`, `solvers/stereo/opencv_extrinsics.py`, `methods/mono`, `methods/stereo`, and topology guard tests for folders, IDs, and solver links | Achieved |
 | Circle grid plugin no longer filename-only | `circle_grid.board`, `circle_grid.opencv`, `circle_grid.mono.opencv`, integration tests | Achieved |
 | Passive rendered synthetic experiments | rendered mono/stereo configs and integration tests | Achieved |
-| Phase target and decode path | `phase.screen`, generated assets, warped phase decode experiment, and real phase-sequence homography inference for captured monitor perspective | Achieved |
+| Phase target and decode path | `phase.screen`, generated assets, warped phase decode experiment, real phase-sequence homography inference for captured monitor perspective, and defocus-aware fringe photometric candidate refinement for local ROI precision | Achieved |
 | Phase strict and relaxed gate variants | `phase.mono.reprojection.strict`, `phase.mono.reprojection.relaxed`, `phase.stereo.reprojection.strict`, `phase.stereo.reprojection.relaxed`, `phase_gate_compare` smoke, and phase hardware comparison gate in `hardware validate --phase-comparison` | Achieved |
 | First-class simulation CLI surface | `simulate session` writes synthetic session config, observations, ground truth, manifest, and summary artifacts through the simulator registry; `simulate phase-pattern` and `simulate pose-coverage` run the corresponding simulation experiment configs; `simulate predict` writes readiness prediction artifacts from a saved session without inventing calibration results | Achieved |
 | Stable config-first CLI surface | CLI surface contract tests cover documented top-level command groups, key subcommands, config/session/artifact path flags, and the final hardware protocol command/flag surface; experiment config validation rejects malformed config shapes with clear `ValueError`s; checked-in experiment and default capture YAML definitions are validated against registered plugins and topology/output contracts | Achieved |

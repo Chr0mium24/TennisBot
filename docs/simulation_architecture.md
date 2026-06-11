@@ -152,10 +152,12 @@ Phase-pattern simulation should compare:
 - multi-frequency phase;
 - phase plus binary/gray-code unwrap helpers;
 - photometric fullboard variants.
+- defocus-aware fringe photometric candidate fitting, including PSF/ISP model selection for local ROI center refinement.
 
 Primary metrics:
 
 - decoded center RMS;
+- ROI center RMS after photometric refinement;
 - p95 decode error;
 - invalid pixel/view rate;
 - calibration RMS after corner extraction;

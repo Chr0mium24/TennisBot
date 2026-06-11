@@ -42,3 +42,23 @@ register_method(
         gate_id="phase.relaxed_capture_gate",
     )
 )
+
+register_method(
+    CalibrationMethod(
+        id="phase.mono.photometric_candidate_reprojection",
+        name="Phase mono reprojection with defocus-aware photometric candidate refinement",
+        topology="mono",
+        target_id="phase.screen",
+        detector_id="phase.multifrequency_decode",
+        solver_id="mono.opencv_intrinsics",
+        metric_ids=(
+            "detection_success_rate",
+            "roi_center_rms_px",
+            "roi_center_p95_px",
+            "photometric_residual_rms",
+            "calibration_rms_px",
+            "validation_rms_px",
+        ),
+        gate_id="phase.photometric_candidate_gate",
+    )
+)

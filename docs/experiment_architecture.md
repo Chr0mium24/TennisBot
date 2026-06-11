@@ -131,6 +131,8 @@ Use a small set of stable metrics before adding many specialized ones:
 | `corner_rms_px` | passive targets | detected point error when ground truth exists |
 | `decode_center_rms_px` | phase | decoded center/correspondence error |
 | `decode_p95_px` | phase | tail error for phase decode |
+| `roi_center_rms_px` | phase photometric | local ROI center error after PSF/ISP-aware refinement |
+| `photometric_residual_rms` | phase photometric | image residual after affine brightness matching |
 | `calibration_rms_px` | mono/stereo | OpenCV reprojection RMS |
 | `validation_rms_px` | mono/stereo | held-out reprojection RMS |
 | `epipolar_rms_px` | stereo | stereo consistency |
