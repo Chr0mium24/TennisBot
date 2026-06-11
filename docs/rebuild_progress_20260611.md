@@ -197,6 +197,8 @@ Results:
 - `uv run pytest -q` passed after capture-audit session binding work: 54 tests.
 - Hardware validation now checks phase capture source, phase capture root, minimum phase sequence view count, and complete frame count per phase sequence.
 - `uv run pytest -q` passed after phase capture gate strengthening work: 55 tests.
+- Hardware validation now requires phase hardware comparison results to include and rank both `phase.mono.reprojection.strict` and `phase.mono.reprojection.relaxed`.
+- `uv run pytest -q` passed after phase comparison required-method validation work: 56 tests.
 
 ## Next Implementation Slice
 

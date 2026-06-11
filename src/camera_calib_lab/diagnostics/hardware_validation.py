@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+REQUIRED_PHASE_METHODS = ("phase.mono.reprojection.strict", "phase.mono.reprojection.relaxed")
+
 
 def validate_hardware_artifacts(
     capture_dir: Path,
@@ -34,7 +36,16 @@ def validate_hardware_artifacts(
     if phase_dir is not None:
         checks.extend(validate_phase_dir(phase_dir, min_phase_views=min_phase_views))
     if phase_comparison_dir is not None:
-        checks.extend(prefixed_checks("phase ", validate_comparison_dir(phase_comparison_dir, expected_session=phase_dir)))
+        checks.extend(
+            prefixed_checks(
+                "phase ",
+                validate_comparison_dir(
+                    phase_comparison_dir,
+                    expected_session=phase_dir,
+                    required_methods=REQUIRED_PHASE_METHODS,
+                ),
+            )
+        )
     accepted = all(check["accepted"] for check in checks)
     return {
         "schema_version": 1,
@@ -332,12 +343,22 @@ def validate_calibration_dir(calibration_dir: Path, expected_session: Path | Non
     return checks
 
 
-def validate_comparison_dir(comparison_dir: Path, expected_session: Path | None = None) -> list[dict[str, Any]]:
+def validate_comparison_dir(
+    comparison_dir: Path,
+    expected_session: Path | None = None,
+    required_methods: tuple[str, ...] = (),
+) -> list[dict[str, Any]]:
     result_path = comparison_dir / "result.json"
     manifest_path = comparison_dir / "manifest.json"
     result = read_json(result_path)
     manifest = read_json(manifest_path)
     dataset = result.get("dataset", {}) if isinstance(result.get("dataset", {}), dict) else {}
+    methods = set(result.get("methods", [])) if isinstance(result.get("methods", []), list) else set()
+    ranked_methods = {
+        str(row.get("method"))
+        for row in result.get("rankings", [])
+        if isinstance(row, dict) and row.get("method") is not None
+    }
     checks = [
         check("comparison result exists", result_path.exists(), str(result_path)),
         check("comparison manifest exists", manifest_path.exists(), str(manifest_path)),
@@ -356,6 +377,13 @@ def validate_comparison_dir(comparison_dir: Path, expected_session: Path | None 
                 path_matches(dataset.get("session"), expected_session),
                 dataset.get("session"),
             )
+        )
+    for method_id in required_methods:
+        checks.extend(
+            [
+                check(f"comparison includes method {method_id}", method_id in methods, sorted(methods)),
+                check(f"comparison ranks method {method_id}", method_id in ranked_methods, sorted(ranked_methods)),
+            ]
         )
     return checks
 

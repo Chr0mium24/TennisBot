@@ -88,7 +88,11 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
         {
             "status": "ready",
             "dataset": {"source": "real", "session": str(phase_dir)},
-            "rankings": [{"rank": 1, "method": "phase.mono.reprojection.strict", "score": 0.2}],
+            "methods": ["phase.mono.reprojection.strict", "phase.mono.reprojection.relaxed"],
+            "rankings": [
+                {"rank": 1, "method": "phase.mono.reprojection.strict", "score": 0.2},
+                {"rank": 2, "method": "phase.mono.reprojection.relaxed", "score": 0.3},
+            ],
         },
     )
     (phase_comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
@@ -109,6 +113,8 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     assert result["accepted"] is True
     assert result["issue_count"] == 0
     assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
+    assert any(check["name"] == "phase comparison includes method phase.mono.reprojection.relaxed" and check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "phase comparison ranks method phase.mono.reprojection.relaxed" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase source is real" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase capture records enough views" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "capture audit status is ready" for check in result["checks"])
@@ -206,6 +212,66 @@ def test_hardware_validation_rejects_incomplete_phase_capture(tmp_path: Path) ->
     assert result["accepted"] is False
     assert any(check["name"] == "phase capture records enough views" and not check["accepted"] for check in result["checks"])
     assert any(check["name"] == "phase sequences have complete frame count" and not check["accepted"] for check in result["checks"])
+
+
+def test_hardware_validation_rejects_phase_comparison_missing_relaxed_method(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    phase_dir = tmp_path / "phase"
+    phase_comparison_dir = tmp_path / "phase_comparison"
+    capture_dir.mkdir()
+    phase_dir.mkdir()
+    phase_comparison_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(capture_dir / "session.json", {"session_id": "capture", "source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]})
+    write_json(phase_dir / "capture_manifest.json", {"status": "ready", "session_root": str(phase_dir), "frame_set_count": 3, "phase_frame_count": 2})
+    write_json(
+        phase_dir / "session.json",
+        {
+            "session_id": "phase",
+            "source": "real",
+            "frames": [
+                {
+                    "view_id": f"phase_view{index:03d}",
+                    "frame_role": "phase_sequence",
+                    "frame_paths": [f"frames/view{index:03d}/frame000.png", f"frames/view{index:03d}/frame001.png"],
+                }
+                for index in range(3)
+            ],
+        },
+    )
+    write_json(phase_comparison_dir / "manifest.json", {"status": "ready"})
+    write_json(
+        phase_comparison_dir / "result.json",
+        {
+            "status": "ready",
+            "dataset": {"source": "real", "session": str(phase_dir)},
+            "methods": ["phase.mono.reprojection.strict"],
+            "rankings": [{"rank": 1, "method": "phase.mono.reprojection.strict", "score": 0.2}],
+        },
+    )
+    (phase_comparison_dir / "review.html").write_text("<!doctype html>\n", encoding="utf-8")
+    write_json(phase_comparison_dir / "prediction.json", {"status": "ready"})
+    (phase_comparison_dir / "artifacts").mkdir()
+    (phase_comparison_dir / "artifacts" / "ranking.csv").write_text("rank,method\n1,phase.mono.reprojection.strict\n", encoding="utf-8")
+    (phase_comparison_dir / "artifacts" / "ranking.svg").write_text("<svg></svg>\n", encoding="utf-8")
+
+    result = validate_hardware_artifacts(
+        capture_dir,
+        phase_dir=phase_dir,
+        phase_comparison_dir=phase_comparison_dir,
+        min_accepted_views=2,
+        min_phase_views=3,
+    )
+
+    assert result["accepted"] is False
+    assert any(
+        check["name"] == "phase comparison includes method phase.mono.reprojection.relaxed" and not check["accepted"]
+        for check in result["checks"]
+    )
+    assert any(
+        check["name"] == "phase comparison ranks method phase.mono.reprojection.relaxed" and not check["accepted"]
+        for check in result["checks"]
+    )
 
 
 def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:
