@@ -1,11 +1,12 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
-from camera_calib_lab.contracts.experiment import ExperimentResult
+from camera_calib_lab.contracts.experiment import ExperimentArtifact, ExperimentResult
 from camera_calib_lab.contracts.observations import ObservationSet, ObservationView
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.experiments.config import ExperimentConfig, experiment_config_from_mapping
@@ -19,6 +20,8 @@ from camera_calib_lab.registries.targets import target_registry
 from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.session import CaptureSession, FrameSet
+from camera_calib_lab.reports.html_review import write_experiment_review_html
+from camera_calib_lab.reports.plots import write_ranking_artifacts
 from camera_calib_lab.simulation.render_passive import render_camera_model_passive_stereo_views, render_camera_model_passive_views
 from camera_calib_lab.simulation.render_phase import write_warped_phase_assets
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
@@ -61,10 +64,80 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         }
 
     write_yaml(run_dir / "config.yaml", raw_config)
-    write_json(run_dir / "manifest.json", manifest)
+    report_artifacts = write_experiment_report_artifacts(result, run_dir)
+    result = result_with_artifacts(result, run_dir, report_artifacts)
+    report_artifacts = write_experiment_report_artifacts(result, run_dir)
+    result = result_with_artifacts(result, run_dir, report_artifacts)
     write_json(run_dir / "result.json", result.to_json_dict())
     (run_dir / "summary.md").write_text(experiment_summary_markdown(result), encoding="utf-8")
+    artifact_dir = run_dir / "artifacts"
+    if artifact_dir.exists():
+        manifest["artifacts"] = sorted(path.name for path in artifact_dir.iterdir())
+    manifest["reports"] = report_artifacts
+    write_json(run_dir / "manifest.json", manifest)
     return result
+
+
+def write_experiment_report_artifacts(result: ExperimentResult, run_dir: Path) -> list[dict[str, Any]]:
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    artifacts = []
+    artifacts.extend(write_ranking_artifacts(result, artifact_dir))
+    artifacts.append(
+        write_experiment_review_html(
+            result,
+            run_dir / "review.html",
+            relative_links={
+                "manifest": "manifest.json",
+                "result": "result.json",
+                "summary": "summary.md",
+                "ranking csv": "artifacts/ranking.csv",
+                "ranking svg": "artifacts/ranking.svg",
+            },
+        )
+    )
+    return artifacts
+
+
+def result_with_artifacts(
+    result: ExperimentResult,
+    run_dir: Path,
+    report_artifacts: list[dict[str, Any]],
+) -> ExperimentResult:
+    artifacts: dict[str, ExperimentArtifact] = {}
+    artifact_dir = run_dir / "artifacts"
+    if artifact_dir.exists():
+        for path in sorted(item for item in artifact_dir.iterdir() if item.is_file()):
+            artifacts[str(path)] = ExperimentArtifact(
+                kind=artifact_kind(path),
+                path=path,
+                description=f"Experiment artifact: {path.name}",
+            )
+    for item in report_artifacts:
+        path = Path(str(item["path"]))
+        artifacts[str(path)] = ExperimentArtifact(
+            kind=str(item["kind"]),
+            path=path,
+            description=str(item.get("description", "")),
+        )
+    return replace(result, artifacts=tuple(artifacts.values()))
+
+
+def artifact_kind(path: Path) -> str:
+    name = path.name
+    if name.endswith("_observations.json"):
+        return "observations"
+    if name.endswith("_calibration.json"):
+        return "calibration"
+    if name.endswith("_render_ground_truth.json"):
+        return "render_ground_truth"
+    if name.endswith("_phase_manifest.json"):
+        return "phase_manifest"
+    if name == "ranking.csv":
+        return "ranking_csv"
+    if name == "ranking.svg":
+        return "ranking_svg"
+    return path.suffix.lstrip(".") or "artifact"
 
 
 def run_synthetic_mono_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:

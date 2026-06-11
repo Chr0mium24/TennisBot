@@ -132,7 +132,11 @@ Results:
 - `camera-calib-lab target generate --target circle_grid.board --output runs/targets/circle_grid.png --spacing-px 72 --margin-px 72` completed and wrote an `864x648` target image.
 - `uv run pytest tests/integration/test_circle_grid_target_and_detection.py -q` passed after circle-grid target/detector work: 2 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after circle-grid target/detector work: 22 tests.
+- Report modules now replace the remaining report placeholders with static experiment HTML review, ranking CSV/SVG, and detection overlay writers.
+- Experiment runs now write `review.html`, `artifacts/ranking.csv`, and `artifacts/ranking.svg`, and expose generated files through both `result.json` artifacts and `manifest.json` reports.
+- `uv run pytest tests/unit/test_reports.py tests/integration/test_synthetic_mono_experiment.py -q` passed after report module work: 4 tests.
+- `camera-calib-lab experiment run --config experiments/definitions/synthetic_mono_smoke.yaml --output runs/experiments/synthetic_mono_smoke` returned populated calibration, observation, ranking, and HTML review artifact entries.
 
 ## Next Implementation Slice
 
-1. Replace the remaining report and simulation placeholder modules, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.
+1. Replace the remaining simulation placeholder modules, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.
