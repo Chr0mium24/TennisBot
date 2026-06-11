@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 177 tests.
+- `uv run pytest -q` passed: 178 tests.
 - `cd frontend/review && bun test` passed: 3 Bun tests.
 - `cd frontend/review && bun run build` passed and wrote the browser bundle to `frontend/review/dist`.
 - `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` passed non-invasively with `/dev/video0`, `/dev/video1`, and `DISPLAY=:0`.

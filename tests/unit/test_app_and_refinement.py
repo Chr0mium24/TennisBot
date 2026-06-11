@@ -73,7 +73,7 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
     load_builtin_plugins()
     target = target_registry.get("phase.screen").default_spec()
     camera = CameraSpec(camera_id="cam1", width_px=160, height_px=90)
-    fake_frames = [np.full((90, 160, 3), 90 + index, dtype=np.uint8) for index in range(20)]
+    fake_frames = [np.full((90, 160, 3), 90 + index, dtype=np.uint8) for index in range(120)]
 
     key_reader = KeySequence([32])
     manifest = PhaseCaptureApp(
@@ -92,8 +92,10 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
     assert manifest["status"] == "ready"
     assert manifest["frame_set_count"] == 1
     assert key_reader.call_count == manifest["phase_frame_count"] + 1
+    assert key_reader.delays.count(1000) == manifest["phase_frame_count"]
     assert fake_frames[0].mean() == 90.0
-    assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")).mean() == 91.0
+    assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")).mean() == 95.0
+    assert fake_frames[0].mean() != cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")).mean()
     assert (tmp_path / "phase_session" / "session.json").exists()
 
 
@@ -172,9 +174,11 @@ class KeySequence:
     def __init__(self, keys: list[int]) -> None:
         self.keys = keys
         self.call_count = 0
+        self.delays: list[int] = []
 
-    def __call__(self, _delay_ms: int) -> int:
+    def __call__(self, delay_ms: int) -> int:
         self.call_count += 1
+        self.delays.append(delay_ms)
         if self.keys:
             return self.keys.pop(0)
         return -1

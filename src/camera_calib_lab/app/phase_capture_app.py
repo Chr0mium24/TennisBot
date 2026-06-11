@@ -46,7 +46,8 @@ class PhaseCaptureApp:
     window_initializer: WindowInitializer = make_fullscreen
     window_closer: WindowCloser = destroy_window
     display_window_name: str = "CameraCalibLab Phase Target"
-    display_settle_ms: int = 80
+    display_settle_ms: int = 1000
+    camera_flush_frames: int = 4
 
     def run(self) -> dict[str, Any]:
         manifest = write_phase_assets(
@@ -123,6 +124,7 @@ class PhaseCaptureApp:
             )
             self.frame_display(self.display_window_name, preview)
             self.key_reader(self.display_settle_ms)
+            self.flush_camera_buffer(source)
             captured = source.read()
             output_path = view_dir / f"phase_{int(frame_record['index']):02d}.png"
             if not cv2.imwrite(str(output_path), captured):
@@ -146,6 +148,10 @@ class PhaseCaptureApp:
             ),
             metadata,
         )
+
+    def flush_camera_buffer(self, source: FrameSource) -> None:
+        for _index in range(max(0, int(self.camera_flush_frames))):
+            source.read()
 
     def write_session(
         self,

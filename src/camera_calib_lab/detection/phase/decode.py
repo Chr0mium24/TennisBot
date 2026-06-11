@@ -100,7 +100,7 @@ def phase_manifest_path(frame_set: FrameSet) -> Path | None:
 def read_phase_frames(frame_set: FrameSet, asset_root: Path) -> list[np.ndarray]:
     frames = []
     for path in frame_set.frame_paths:
-        frame_path = path if path.is_absolute() else asset_root / path
+        frame_path = path if path.is_absolute() or path.exists() else asset_root / path
         image = cv2.imread(str(frame_path), cv2.IMREAD_GRAYSCALE)
         if image is None:
             return []
