@@ -657,8 +657,8 @@ def validate_hardware_completion_bundle(
             {"row_count": len(real_usb_rows), "completion_audit": str(completion_audit_path)},
         ),
         check(
-            "completion audit marks real USB row achieved",
-            len(real_usb_rows) == 1 and "| Achieved |" in real_usb_rows[0],
+            "completion audit marks real USB row audit-ready",
+            len(real_usb_rows) == 1 and "| Audit Ready |" in real_usb_rows[0],
             real_usb_rows[0] if real_usb_rows else "",
         ),
         check("completion audit cites current status path", f"`{status_path}`" in completion_audit, str(status_path)),
@@ -799,18 +799,15 @@ def update_completion_audit_markdown(source_markdown: str, audit_result: dict[st
         raise ValueError("completion audit must contain exactly one real USB-camera requirement row")
     lines[row_indexes[0]] = (
         f"{REAL_USB_COMPLETION_ROW_PREFIX} `hardware audit` accepted status-bound final hardware evidence; "
-        f"`hardware complete` must accept the final bundle; see `{status_path}`, `{evidence_path}`, "
-        "`hardware_completion_audit.md`, `hardware_completion_bundle.md`, and `hardware_status.md` for full pass/fail evidence | Achieved |"
+        f"`hardware complete` must still accept the final bundle; see `{status_path}`, `{evidence_path}`, "
+        "`hardware_completion_audit.md`, `hardware_completion_bundle.md`, and `hardware_status.md` for full pass/fail evidence | Audit Ready |"
     )
     updated = "\n".join(lines).rstrip() + "\n"
     updated = updated.replace(
-        "The rebuild is substantially implemented, but the full objective is not yet proven complete.",
-        "The rebuild is implemented, and the full objective is proven complete after the final hardware completion bundle is accepted.",
-    )
-    updated = updated.replace(
         "The remaining blockers for calling the rebuild complete are:\n\n"
         "1. The method-comparison protocol requires local real-data comparisons before migration completion. Current tests cover synthetic, dry-run local capture paths, and injectable OpenCV app loops, but not real USB camera datasets.",
-        "There are no remaining blockers in this audit.",
+        "The remaining blocker for calling the rebuild complete is:\n\n"
+        "1. The final hardware completion bundle must be accepted by `hardware complete`.",
     )
     updated = replace_completion_decision(updated, audit_result)
     return updated

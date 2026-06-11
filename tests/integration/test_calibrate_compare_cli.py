@@ -461,7 +461,8 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "final_status_accepted: true" in evidence
     assert "| Audit Ready |" in evidence
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
-    assert "`hardware complete` must accept the final bundle" in updated_completion_audit
+    assert "`hardware complete` must still accept the final bundle" in updated_completion_audit
+    assert "| Audit Ready |" in updated_completion_audit
 
     audit_exit_code = main(
         [
@@ -491,8 +492,9 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert any(check["name"] == "completion audit output written" and check["accepted"] for check in rerun_audit["checks"])
     assert "# Hardware Completion Audit Gate" in rerun_audit_markdown
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in rerun_updated_completion_audit
-    assert "`hardware complete` must accept the final bundle" in rerun_updated_completion_audit
-    assert "| Achieved |" in rerun_updated_completion_audit
+    assert "`hardware complete` must still accept the final bundle" in rerun_updated_completion_audit
+    assert "| Audit Ready |" in rerun_updated_completion_audit
+    assert "| Achieved |" not in rerun_updated_completion_audit
 
     completion_report_path = tmp_path / "hardware_completion_bundle.json"
     completion_report_markdown_path = tmp_path / "hardware_completion_bundle.md"
