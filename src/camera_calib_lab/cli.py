@@ -14,6 +14,7 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
+from camera_calib_lab.targets.checkerboard import write_checkerboard_image
 from camera_calib_lab.targets.charuco import write_charuco_board_image
 
 
@@ -40,6 +41,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate_target.add_argument("--width", type=int, default=1600)
     generate_target.add_argument("--height", type=int, default=1100)
     generate_target.add_argument("--margin-px", type=int, default=40)
+    generate_target.add_argument("--square-px", type=int, default=80)
     generate_target.set_defaults(handler=target_generate)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
@@ -70,14 +72,23 @@ def target_generate(args: argparse.Namespace) -> int:
     load_builtin_plugins()
     target = target_registry.get(args.target)
     spec = target.default_spec()
-    if spec.target_type != "charuco":
-        raise ValueError("target generate currently supports charuco.board")
-    metadata = write_charuco_board_image(
-        TargetSpec(target_id=spec.target_id, target_type=spec.target_type, parameters=spec.parameters),
-        Path(args.output),
-        image_size=(int(args.width), int(args.height)),
-        margin_px=int(args.margin_px),
-    )
+    target_spec = TargetSpec(target_id=spec.target_id, target_type=spec.target_type, parameters=spec.parameters)
+    if spec.target_type == "charuco":
+        metadata = write_charuco_board_image(
+            target_spec,
+            Path(args.output),
+            image_size=(int(args.width), int(args.height)),
+            margin_px=int(args.margin_px),
+        )
+    elif spec.target_type == "checkerboard":
+        metadata = write_checkerboard_image(
+            target_spec,
+            Path(args.output),
+            square_px=int(args.square_px),
+            margin_px=int(args.margin_px),
+        )
+    else:
+        raise ValueError("target generate currently supports charuco.board and checkerboard.board")
     print(json.dumps(metadata, indent=2, sort_keys=True))
     return 0
 

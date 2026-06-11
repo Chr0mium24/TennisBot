@@ -51,6 +51,9 @@ Results:
 - `camera-calib-lab target generate --target charuco.board` generated a ChArUco PNG and metadata JSON.
 - `charuco.opencv` now detects generated ChArUco images and emits an `ObservationSet`.
 - `uv run pytest` passed after ChArUco target/detector work: 11 tests.
+- `camera-calib-lab target generate --target checkerboard.board` generated a checkerboard PNG and metadata JSON.
+- `checkerboard.opencv` now detects generated checkerboard images and emits an `ObservationSet`.
+- `uv run pytest` passed after checkerboard target/detector work: 13 tests.
 
 ## Next Implementation Slice
 
@@ -71,6 +74,6 @@ Updated next slice:
 
 1. Add a rendered ChArUco synthetic session path so `synthetic_mono_smoke` can exercise `charuco.opencv` instead of only synthetic observations.
 2. Add ChArUco multi-view image warping for detector-backed mono calibration.
-3. Port checkerboard target generation/detection to provide the required passive baseline.
+3. Add detector-backed mono calibration smoke for checkerboard and ChArUco rendered images.
 4. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
 5. Add runtime package export from the synthetic stereo result.
