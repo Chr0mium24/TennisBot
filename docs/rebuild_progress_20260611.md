@@ -294,6 +294,10 @@ Results:
 - Expanded the architecture-boundary guard for the documented image data flow: methods must resolve to compatible target/detector/solver plugins, method plugin files must stay declarative instead of importing pipeline steps, and solver implementation files must not import image/capture/detection layers.
 - `uv run pytest tests/unit/test_architecture_boundaries.py tests/unit/test_registries.py tests/integration/test_cli_plugins.py tests/integration/test_charuco_target_and_detection.py tests/integration/test_checkerboard_target_and_detection.py tests/integration/test_circle_grid_target_and_detection.py tests/integration/test_phase_target_and_detection.py tests/integration/test_calibrate_compare_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the image data-flow guard.
 - `uv run pytest -q` passed after the image data-flow guard; the full Python suite is now 97 tests.
+- Added a cross-run experiment artifact contract test covering synthetic mono/stereo, rendered passive mono/stereo, and phase decode experiments; every experiment must now write the standard root artifacts, manifest/report references, result artifact paths, ranking artifacts, prediction report, review HTML, and summary Markdown.
+- Updated experiment summary Markdown to include an `## Artifacts` table sourced from `ExperimentResult.artifacts`, so each run's human-readable report lists the files that support the result.
+- `uv run pytest tests/integration/test_experiment_artifact_contract.py tests/integration/test_synthetic_mono_experiment.py tests/integration/test_synthetic_stereo_experiment.py tests/integration/test_rendered_passive_mono_experiment.py tests/integration/test_rendered_passive_stereo_experiment.py tests/integration/test_phase_decode_experiment.py tests/unit/test_reports.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the experiment artifact contract work.
+- `uv run pytest -q` passed after the experiment artifact contract work; the full Python suite is now 102 tests.
 
 ## Next Implementation Slice
 

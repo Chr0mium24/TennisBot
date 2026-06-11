@@ -20,6 +20,10 @@ def experiment_summary_markdown(result: ExperimentResult) -> str:
         lines.append(
             f"| {row['rank']} | {row['method']} | {row['primary_metric']} | {float(row['score']):.6f} |"
         )
+    if result.artifacts:
+        lines.extend(["", "## Artifacts", "", "| kind | path | description |", "|---|---|---|"])
+        for artifact in result.artifacts:
+            lines.append(f"| {artifact.kind} | {artifact.path} | {artifact.description or 'n/a'} |")
     if result.failures:
         lines.extend(["", "## Failures", ""])
         lines.extend(f"- {item}" for item in result.failures)
