@@ -75,6 +75,7 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
     camera = CameraSpec(camera_id="cam1", width_px=160, height_px=90)
     fake_frames = [np.full((90, 160, 3), 90 + index, dtype=np.uint8) for index in range(20)]
 
+    key_reader = KeySequence([32])
     manifest = PhaseCaptureApp(
         target=target,
         output_dir=tmp_path / "phase_session",
@@ -83,13 +84,14 @@ def test_phase_capture_app_interactive_loop_writes_phase_session(tmp_path: Path)
         view_count=1,
         frame_source=FakeFrameSource(fake_frames),
         frame_display=noop_display,
-        key_reader=KeySequence([32]),
+        key_reader=key_reader,
         window_initializer=noop_window,
         window_closer=noop_window,
     ).run()
 
     assert manifest["status"] == "ready"
     assert manifest["frame_set_count"] == 1
+    assert key_reader.call_count == manifest["phase_frame_count"] + 1
     assert (tmp_path / "phase_session" / "session.json").exists()
     assert cv2.imread(str(tmp_path / "phase_session" / "cam1" / "view001" / "phase_00.png")) is not None
 
@@ -159,8 +161,10 @@ class FakeFrameSource:
 class KeySequence:
     def __init__(self, keys: list[int]) -> None:
         self.keys = keys
+        self.call_count = 0
 
     def __call__(self, _delay_ms: int) -> int:
+        self.call_count += 1
         if self.keys:
             return self.keys.pop(0)
         return -1

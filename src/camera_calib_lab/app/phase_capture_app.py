@@ -39,6 +39,7 @@ class PhaseCaptureApp:
     window_initializer: WindowInitializer = make_fullscreen
     window_closer: WindowCloser = destroy_window
     display_window_name: str = "CameraCalibLab Phase Target"
+    display_settle_ms: int = 80
 
     def run(self) -> dict[str, Any]:
         manifest = write_phase_assets(
@@ -115,6 +116,7 @@ class PhaseCaptureApp:
                 [f"capturing {view_id}", f"phase frame={int(frame_record['index']):02d}"],
             )
             self.frame_display(self.display_window_name, preview)
+            self.key_reader(self.display_settle_ms)
             captured = source.read()
             output_path = view_dir / f"phase_{int(frame_record['index']):02d}.png"
             if not cv2.imwrite(str(output_path), captured):

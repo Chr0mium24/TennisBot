@@ -340,6 +340,8 @@ Results:
 - `uv run pytest tests/unit/test_app_and_refinement.py tests/unit/test_capture_devices.py tests/integration/test_capture_gui_cli.py -q` passed after the passive preview frame-rate optimization: 12 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after the passive preview frame-rate optimization; the full Python suite is now 176 tests.
 - Synced `README.md` and `docs/completion_audit_20260611.md` with the passive preview frame-rate optimization and the current 176-test Python suite.
+- Clarified and tightened phase GUI capture: `capture phase-gui` still names the generic GUI entry point, while `configs/default_phase_capture.yaml` selects the `phase.screen` XY multi-frequency fringe target. During capture, each generated phase frame is now displayed and given an 80 ms OpenCV refresh/settle interval before the camera frame is read, so the screen sequence actually advances before each saved `phase_XX.png`.
+- `uv run pytest tests/unit/test_app_and_refinement.py tests/integration/test_capture_gui_cli.py tests/integration/test_phase_target_and_detection.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the phase display refresh fix.
 
 ## Next Implementation Slice
 
