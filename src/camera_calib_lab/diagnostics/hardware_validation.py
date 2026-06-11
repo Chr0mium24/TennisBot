@@ -110,6 +110,8 @@ def hardware_status_report(
     status_markdown_output: Path = Path("runs/experiments/hardware_status.md"),
     hardware_audit_output: Path = Path("runs/experiments/hardware_completion_audit.json"),
     hardware_audit_markdown_output: Path = Path("runs/experiments/hardware_completion_audit.md"),
+    hardware_completion_output: Path = Path("runs/experiments/hardware_completion_bundle.json"),
+    hardware_completion_markdown_output: Path = Path("runs/experiments/hardware_completion_bundle.md"),
     completion_audit_path: Path = Path("docs/completion_audit_20260611.md"),
     completion_audit_output: Path = Path("docs/completion_audit_20260611.md"),
     min_accepted_views: int = 10,
@@ -151,8 +153,17 @@ def hardware_status_report(
         completion_audit_path=completion_audit_path,
         completion_audit_output=completion_audit_output,
     )
+    completion_command = hardware_complete_command(
+        status_output=status_output,
+        evidence_output=evidence_output,
+        hardware_audit_output=hardware_audit_output,
+        hardware_audit_markdown_output=hardware_audit_markdown_output,
+        completion_audit_path=completion_audit_output,
+        hardware_completion_output=hardware_completion_output,
+        hardware_completion_markdown_output=hardware_completion_markdown_output,
+    )
     next_commands = (
-        [audit_command]
+        [audit_command, completion_command]
         if accepted
         else hardware_next_commands(
             probe_report_path=probe_report_path,
@@ -168,6 +179,8 @@ def hardware_status_report(
             status_markdown_output=status_markdown_output,
             hardware_audit_output=hardware_audit_output,
             hardware_audit_markdown_output=hardware_audit_markdown_output,
+            hardware_completion_output=hardware_completion_output,
+            hardware_completion_markdown_output=hardware_completion_markdown_output,
             completion_audit_path=completion_audit_path,
             completion_audit_output=completion_audit_output,
             min_accepted_views=min_accepted_views,
@@ -192,6 +205,8 @@ def hardware_status_report(
             "status_markdown_output": str(status_markdown_output),
             "hardware_audit_output": str(hardware_audit_output),
             "hardware_audit_markdown_output": str(hardware_audit_markdown_output),
+            "hardware_completion_output": str(hardware_completion_output),
+            "hardware_completion_markdown_output": str(hardware_completion_markdown_output),
             "completion_audit_path": str(completion_audit_path),
             "completion_audit_output": str(completion_audit_output),
         },
@@ -335,6 +350,8 @@ def hardware_next_commands(
     status_markdown_output: Path,
     hardware_audit_output: Path,
     hardware_audit_markdown_output: Path,
+    hardware_completion_output: Path,
+    hardware_completion_markdown_output: Path,
     completion_audit_path: Path,
     completion_audit_output: Path,
     min_accepted_views: int,
@@ -351,7 +368,7 @@ def hardware_next_commands(
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
-            f"uv run camera-calib-lab hardware finalize --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --validation-output {validation_output} --evidence-output {evidence_output} --status-output {status_output} --status-markdown-output {status_markdown_output} --hardware-audit-output {hardware_audit_output} --hardware-audit-markdown-output {hardware_audit_markdown_output} --completion-audit {completion_audit_path} --completion-audit-output {completion_audit_output} --min-accepted-views {min_accepted_views} --min-phase-views {min_phase_views}",
+            f"uv run camera-calib-lab hardware finalize --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --validation-output {validation_output} --evidence-output {evidence_output} --status-output {status_output} --status-markdown-output {status_markdown_output} --hardware-audit-output {hardware_audit_output} --hardware-audit-markdown-output {hardware_audit_markdown_output} --hardware-completion-output {hardware_completion_output} --hardware-completion-markdown-output {hardware_completion_markdown_output} --completion-audit {completion_audit_path} --completion-audit-output {completion_audit_output} --min-accepted-views {min_accepted_views} --min-phase-views {min_phase_views}",
             hardware_audit_command(
                 status_output=status_output,
                 evidence_output=evidence_output,
@@ -359,6 +376,15 @@ def hardware_next_commands(
                 hardware_audit_markdown_output=hardware_audit_markdown_output,
                 completion_audit_path=completion_audit_path,
                 completion_audit_output=completion_audit_output,
+            ),
+            hardware_complete_command(
+                status_output=status_output,
+                evidence_output=evidence_output,
+                hardware_audit_output=hardware_audit_output,
+                hardware_audit_markdown_output=hardware_audit_markdown_output,
+                completion_audit_path=completion_audit_output,
+                hardware_completion_output=hardware_completion_output,
+                hardware_completion_markdown_output=hardware_completion_markdown_output,
             ),
         ]
     )
@@ -377,6 +403,23 @@ def hardware_audit_command(
         f"uv run camera-calib-lab hardware audit --status {status_output} --evidence {evidence_output} "
         f"--output {hardware_audit_output} --markdown-output {hardware_audit_markdown_output} "
         f"--completion-audit {completion_audit_path} --completion-audit-output {completion_audit_output}"
+    )
+
+
+def hardware_complete_command(
+    status_output: Path,
+    evidence_output: Path,
+    hardware_audit_output: Path,
+    hardware_audit_markdown_output: Path,
+    completion_audit_path: Path,
+    hardware_completion_output: Path,
+    hardware_completion_markdown_output: Path,
+) -> str:
+    return (
+        f"uv run camera-calib-lab hardware complete --status {status_output} --evidence {evidence_output} "
+        f"--hardware-audit {hardware_audit_output} --hardware-audit-markdown {hardware_audit_markdown_output} "
+        f"--completion-audit {completion_audit_path} --output {hardware_completion_output} "
+        f"--markdown-output {hardware_completion_markdown_output}"
     )
 
 

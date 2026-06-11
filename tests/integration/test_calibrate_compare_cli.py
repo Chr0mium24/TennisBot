@@ -444,9 +444,12 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert status["inputs"]["hardware_audit_markdown_output"] == str(audit_markdown_path)
     assert status["inputs"]["completion_audit_path"] == str(completion_audit_path)
     assert status["inputs"]["completion_audit_output"] == str(completion_audit_output_path)
-    assert "hardware audit" in status["next_commands"][-1]
-    assert f"--output {audit_path}" in status["next_commands"][-1]
-    assert f"--completion-audit-output {completion_audit_output_path}" in status["next_commands"][-1]
+    assert "hardware audit" in status["next_commands"][-2]
+    assert f"--output {audit_path}" in status["next_commands"][-2]
+    assert f"--completion-audit-output {completion_audit_output_path}" in status["next_commands"][-2]
+    assert "hardware complete" in status["next_commands"][-1]
+    assert f"--hardware-audit {audit_path}" in status["next_commands"][-1]
+    assert f"--completion-audit {completion_audit_output_path}" in status["next_commands"][-1]
     assert all(check["accepted"] for check in status["final_report_checks"])
     assert all(check["accepted"] for check in audit["checks"])
     assert any(check["name"] == "completion audit output written" and check["accepted"] for check in audit["checks"])
@@ -659,6 +662,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     evidence_path = tmp_path / "hardware_evidence.md"
     hardware_audit_path = tmp_path / "hardware_completion_audit.json"
     hardware_audit_markdown_path = tmp_path / "hardware_completion_audit.md"
+    hardware_completion_path = tmp_path / "hardware_completion_bundle.json"
+    hardware_completion_markdown_path = tmp_path / "hardware_completion_bundle.md"
     completion_audit_path = tmp_path / "completion_audit.md"
     completion_audit_output_path = tmp_path / "updated_completion_audit.md"
 
@@ -688,6 +693,10 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             str(hardware_audit_path),
             "--hardware-audit-markdown-output",
             str(hardware_audit_markdown_path),
+            "--hardware-completion-output",
+            str(hardware_completion_path),
+            "--hardware-completion-markdown-output",
+            str(hardware_completion_markdown_path),
             "--completion-audit",
             str(completion_audit_path),
             "--completion-audit-output",
@@ -713,6 +722,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert report["inputs"]["status_markdown_output"] == str(markdown_path)
     assert report["inputs"]["hardware_audit_output"] == str(hardware_audit_path)
     assert report["inputs"]["hardware_audit_markdown_output"] == str(hardware_audit_markdown_path)
+    assert report["inputs"]["hardware_completion_output"] == str(hardware_completion_path)
+    assert report["inputs"]["hardware_completion_markdown_output"] == str(hardware_completion_markdown_path)
     assert report["inputs"]["completion_audit_path"] == str(completion_audit_path)
     assert report["inputs"]["completion_audit_output"] == str(completion_audit_output_path)
     assert report["missing_paths"][0] == str(probe_path)
@@ -722,26 +733,36 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert "hardware probe" in report["next_commands"][0]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
-    assert "--capture-audit" in report["next_commands"][-2]
-    assert "--probe-report" in report["next_commands"][-2]
-    assert "--validation-output" in report["next_commands"][-2]
-    assert "--evidence-output" in report["next_commands"][-2]
-    assert f"--status-output {report_path}" in report["next_commands"][-2]
-    assert f"--status-markdown-output {markdown_path}" in report["next_commands"][-2]
-    assert f"--hardware-audit-output {hardware_audit_path}" in report["next_commands"][-2]
-    assert f"--hardware-audit-markdown-output {hardware_audit_markdown_path}" in report["next_commands"][-2]
-    assert f"--completion-audit {completion_audit_path}" in report["next_commands"][-2]
-    assert f"--completion-audit-output {completion_audit_output_path}" in report["next_commands"][-2]
-    assert "--min-accepted-views 9" in report["next_commands"][-2]
-    assert "--min-phase-views 4" in report["next_commands"][-2]
+    assert "--capture-audit" in report["next_commands"][-3]
+    assert "--probe-report" in report["next_commands"][-3]
+    assert "--validation-output" in report["next_commands"][-3]
+    assert "--evidence-output" in report["next_commands"][-3]
+    assert f"--status-output {report_path}" in report["next_commands"][-3]
+    assert f"--status-markdown-output {markdown_path}" in report["next_commands"][-3]
+    assert f"--hardware-audit-output {hardware_audit_path}" in report["next_commands"][-3]
+    assert f"--hardware-audit-markdown-output {hardware_audit_markdown_path}" in report["next_commands"][-3]
+    assert f"--hardware-completion-output {hardware_completion_path}" in report["next_commands"][-3]
+    assert f"--hardware-completion-markdown-output {hardware_completion_markdown_path}" in report["next_commands"][-3]
+    assert f"--completion-audit {completion_audit_path}" in report["next_commands"][-3]
+    assert f"--completion-audit-output {completion_audit_output_path}" in report["next_commands"][-3]
+    assert "--min-accepted-views 9" in report["next_commands"][-3]
+    assert "--min-phase-views 4" in report["next_commands"][-3]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown
-    assert "hardware finalize" in report["next_commands"][-2]
-    assert str(evidence_path) in report["next_commands"][-2]
-    assert "hardware audit" in report["next_commands"][-1]
+    assert "hardware finalize" in report["next_commands"][-3]
+    assert str(evidence_path) in report["next_commands"][-3]
+    assert "hardware audit" in report["next_commands"][-2]
+    assert f"--status {report_path}" in report["next_commands"][-2]
+    assert f"--evidence {evidence_path}" in report["next_commands"][-2]
+    assert f"--output {hardware_audit_path}" in report["next_commands"][-2]
+    assert f"--markdown-output {hardware_audit_markdown_path}" in report["next_commands"][-2]
+    assert f"--completion-audit {completion_audit_path}" in report["next_commands"][-2]
+    assert f"--completion-audit-output {completion_audit_output_path}" in report["next_commands"][-2]
+    assert "hardware complete" in report["next_commands"][-1]
     assert f"--status {report_path}" in report["next_commands"][-1]
     assert f"--evidence {evidence_path}" in report["next_commands"][-1]
-    assert f"--output {hardware_audit_path}" in report["next_commands"][-1]
-    assert f"--markdown-output {hardware_audit_markdown_path}" in report["next_commands"][-1]
-    assert f"--completion-audit {completion_audit_path}" in report["next_commands"][-1]
-    assert f"--completion-audit-output {completion_audit_output_path}" in report["next_commands"][-1]
+    assert f"--hardware-audit {hardware_audit_path}" in report["next_commands"][-1]
+    assert f"--hardware-audit-markdown {hardware_audit_markdown_path}" in report["next_commands"][-1]
+    assert f"--completion-audit {completion_audit_output_path}" in report["next_commands"][-1]
+    assert f"--output {hardware_completion_path}" in report["next_commands"][-1]
+    assert f"--markdown-output {hardware_completion_markdown_path}" in report["next_commands"][-1]

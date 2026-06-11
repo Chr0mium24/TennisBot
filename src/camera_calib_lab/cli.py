@@ -151,6 +151,8 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--evidence-output", default="runs/experiments/hardware_evidence.md")
     hardware_status.add_argument("--hardware-audit-output", default="runs/experiments/hardware_completion_audit.json")
     hardware_status.add_argument("--hardware-audit-markdown-output", default="runs/experiments/hardware_completion_audit.md")
+    hardware_status.add_argument("--hardware-completion-output", default="runs/experiments/hardware_completion_bundle.json")
+    hardware_status.add_argument("--hardware-completion-markdown-output", default="runs/experiments/hardware_completion_bundle.md")
     hardware_status.add_argument("--completion-audit", default="docs/completion_audit_20260611.md")
     hardware_status.add_argument("--completion-audit-output", default="docs/completion_audit_20260611.md")
     hardware_status.add_argument("--min-accepted-views", type=int, default=10)
@@ -190,6 +192,8 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_finalize.add_argument("--status-markdown-output", default="runs/experiments/hardware_status.md")
     hardware_finalize.add_argument("--hardware-audit-output", default="runs/experiments/hardware_completion_audit.json")
     hardware_finalize.add_argument("--hardware-audit-markdown-output", default="runs/experiments/hardware_completion_audit.md")
+    hardware_finalize.add_argument("--hardware-completion-output", default="runs/experiments/hardware_completion_bundle.json")
+    hardware_finalize.add_argument("--hardware-completion-markdown-output", default="runs/experiments/hardware_completion_bundle.md")
     hardware_finalize.add_argument("--completion-audit", default="docs/completion_audit_20260611.md")
     hardware_finalize.add_argument("--completion-audit-output", default="docs/completion_audit_20260611.md")
     hardware_finalize.add_argument("--min-accepted-views", type=int, default=10)
@@ -600,6 +604,8 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         status_markdown_output=status_markdown_output,
         hardware_audit_output=Path(args.hardware_audit_output),
         hardware_audit_markdown_output=Path(args.hardware_audit_markdown_output),
+        hardware_completion_output=Path(args.hardware_completion_output),
+        hardware_completion_markdown_output=Path(args.hardware_completion_markdown_output),
         completion_audit_path=Path(args.completion_audit),
         completion_audit_output=Path(args.completion_audit_output),
         min_accepted_views=int(args.min_accepted_views),
@@ -637,6 +643,8 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
     status_markdown_output = Path(args.status_markdown_output)
     audit_output = Path(args.hardware_audit_output)
     audit_markdown_output = Path(args.hardware_audit_markdown_output)
+    hardware_completion_output = Path(args.hardware_completion_output)
+    hardware_completion_markdown_output = Path(args.hardware_completion_markdown_output)
     completion_audit_path = Path(args.completion_audit)
     completion_audit_output = Path(args.completion_audit_output)
     validation_result = validate_hardware_artifacts(
@@ -667,6 +675,8 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
         status_markdown_output=status_markdown_output,
         hardware_audit_output=audit_output,
         hardware_audit_markdown_output=audit_markdown_output,
+        hardware_completion_output=hardware_completion_output,
+        hardware_completion_markdown_output=hardware_completion_markdown_output,
         completion_audit_path=completion_audit_path,
         completion_audit_output=completion_audit_output,
         min_accepted_views=int(args.min_accepted_views),
@@ -697,6 +707,8 @@ def hardware_finalize_run(args: argparse.Namespace) -> int:
             status_markdown_output=status_markdown_output,
             hardware_audit_output=audit_output,
             hardware_audit_markdown_output=audit_markdown_output,
+            hardware_completion_output=hardware_completion_output,
+            hardware_completion_markdown_output=hardware_completion_markdown_output,
             completion_audit_path=completion_audit_path,
             completion_audit_output=completion_audit_output,
             min_accepted_views=int(args.min_accepted_views),

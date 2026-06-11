@@ -30,6 +30,8 @@ To see the current validation state and exact next commands, run:
 uv run camera-calib-lab hardware status \
   --hardware-audit-output runs/experiments/hardware_completion_audit.json \
   --hardware-audit-markdown-output runs/experiments/hardware_completion_audit.md \
+  --hardware-completion-output runs/experiments/hardware_completion_bundle.json \
+  --hardware-completion-markdown-output runs/experiments/hardware_completion_bundle.md \
   --completion-audit docs/completion_audit_20260611.md \
   --completion-audit-output docs/completion_audit_20260611.md \
   --output runs/experiments/hardware_status.json \
@@ -42,7 +44,7 @@ Its generated `hardware finalize` command reuses the status JSON/Markdown, hardw
 The generated final `hardware audit` command remains available as an explicit rerun of the same gate.
 `hardware complete` is a read-only final bundle check: it verifies the accepted status-bound evidence, the accepted hardware completion-audit JSON/Markdown, and the updated completion audit document before the active rebuild goal is marked complete.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
-The status JSON and Markdown record the exact input paths, audit output paths, completion-audit paths, and thresholds used for the final gate.
+The status JSON and Markdown record the exact input paths, audit output paths, completion-bundle output paths, completion-audit paths, and thresholds used for the final gate.
 
 ## Passive Mono Validation
 
@@ -144,7 +146,13 @@ uv run camera-calib-lab hardware finalize \
   --validation-output runs/experiments/hardware_validation.json \
   --evidence-output runs/experiments/hardware_evidence.md \
   --status-output runs/experiments/hardware_status.json \
-  --status-markdown-output runs/experiments/hardware_status.md
+  --status-markdown-output runs/experiments/hardware_status.md \
+  --hardware-audit-output runs/experiments/hardware_completion_audit.json \
+  --hardware-audit-markdown-output runs/experiments/hardware_completion_audit.md \
+  --hardware-completion-output runs/experiments/hardware_completion_bundle.json \
+  --hardware-completion-markdown-output runs/experiments/hardware_completion_bundle.md \
+  --completion-audit docs/completion_audit_20260611.md \
+  --completion-audit-output docs/completion_audit_20260611.md
 ```
 
 Then run the read-only completion bundle verifier:
