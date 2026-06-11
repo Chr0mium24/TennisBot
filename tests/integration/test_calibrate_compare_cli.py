@@ -178,6 +178,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             "status",
             "--capture",
             str(tmp_path / "capture"),
+            "--capture-audit",
+            str(tmp_path / "capture_audit.json"),
             "--calibration",
             str(tmp_path / "calibration"),
             "--comparison",
@@ -200,6 +202,7 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert report["next_commands"]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
+    assert "--capture-audit" in report["next_commands"][-1]
     assert "--markdown-output" in report["next_commands"][-1]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown

@@ -188,6 +188,9 @@ Results:
 - `uv run pytest -q` passed after final hardware Markdown coverage work: 51 tests.
 - Final hardware validation Markdown now includes full pass/fail check evidence, so accepted real-camera runs remain auditable even when there are no failed checks.
 - `uv run pytest -q` passed after accepted-evidence Markdown work: 52 tests.
+- Hardware validation now checks the passive capture audit output, calibration `summary.md`, and comparison `artifacts/ranking.csv` / `artifacts/ranking.svg` files required by the hardware protocol.
+- `camera-calib-lab hardware status --output runs/experiments/hardware_status.json --markdown-output runs/experiments/hardware_status.md` now reports missing audit, summary, and ranking artifacts and recommends a final `hardware validate --capture-audit ...` command.
+- `uv run pytest -q` passed after hardware gate alignment work: 52 tests.
 
 ## Next Implementation Slice
 

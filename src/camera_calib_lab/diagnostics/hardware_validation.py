@@ -13,9 +13,12 @@ def validate_hardware_artifacts(
     phase_dir: Path | None = None,
     min_accepted_views: int = 10,
     phase_comparison_dir: Path | None = None,
+    capture_audit_path: Path | None = None,
 ) -> dict[str, Any]:
     checks: list[dict[str, Any]] = []
     checks.extend(validate_capture_dir(capture_dir, min_accepted_views=min_accepted_views))
+    if capture_audit_path is not None:
+        checks.extend(validate_capture_audit(capture_audit_path, min_accepted_views=min_accepted_views))
     if calibration_dir is not None:
         checks.extend(validate_calibration_dir(calibration_dir))
     if comparison_dir is not None:
@@ -30,6 +33,7 @@ def validate_hardware_artifacts(
         "accepted": accepted,
         "status": "ready" if accepted else "partial",
         "capture_dir": str(capture_dir),
+        "capture_audit_path": str(capture_audit_path) if capture_audit_path else None,
         "calibration_dir": str(calibration_dir) if calibration_dir else None,
         "comparison_dir": str(comparison_dir) if comparison_dir else None,
         "phase_dir": str(phase_dir) if phase_dir else None,
@@ -70,6 +74,7 @@ def probe_hardware_environment(
 
 def hardware_status_report(
     capture_dir: Path = Path("captures/local/hardware_checkerboard_mono"),
+    capture_audit_path: Path = Path("runs/experiments/hardware_checkerboard_mono_audit.json"),
     calibration_dir: Path = Path("runs/calibrations/hardware_checkerboard_mono"),
     comparison_dir: Path = Path("runs/experiments/hardware_mono_method_compare"),
     phase_dir: Path = Path("captures/local/hardware_phase_session"),
@@ -82,6 +87,7 @@ def hardware_status_report(
     probe = probe_hardware_environment(video_paths=video_paths, env=env)
     validation = validate_hardware_artifacts(
         capture_dir=capture_dir,
+        capture_audit_path=capture_audit_path,
         calibration_dir=calibration_dir,
         comparison_dir=comparison_dir,
         phase_dir=phase_dir,
@@ -89,9 +95,17 @@ def hardware_status_report(
         min_accepted_views=min_accepted_views,
     )
     accepted = bool(probe["accepted"] and validation["accepted"])
-    missing = missing_hardware_paths(capture_dir, calibration_dir, comparison_dir, phase_dir, phase_comparison_dir)
+    missing = missing_hardware_paths(
+        capture_dir,
+        capture_audit_path,
+        calibration_dir,
+        comparison_dir,
+        phase_dir,
+        phase_comparison_dir,
+    )
     next_commands = hardware_next_commands(
         capture_dir=capture_dir,
+        capture_audit_path=capture_audit_path,
         calibration_dir=calibration_dir,
         comparison_dir=comparison_dir,
         phase_dir=phase_dir,
@@ -116,6 +130,7 @@ def hardware_status_report(
 
 def missing_hardware_paths(
     capture_dir: Path,
+    capture_audit_path: Path,
     calibration_dir: Path,
     comparison_dir: Path,
     phase_dir: Path,
@@ -124,24 +139,31 @@ def missing_hardware_paths(
     required = [
         capture_dir / "manifest.json",
         capture_dir / "session.json",
+        capture_audit_path,
         calibration_dir / "calibration.json",
         calibration_dir / "manifest.json",
+        calibration_dir / "summary.md",
         comparison_dir / "result.json",
         comparison_dir / "manifest.json",
         comparison_dir / "review.html",
         comparison_dir / "prediction.json",
+        comparison_dir / "artifacts" / "ranking.csv",
+        comparison_dir / "artifacts" / "ranking.svg",
         phase_dir / "capture_manifest.json",
         phase_dir / "session.json",
         phase_comparison_dir / "result.json",
         phase_comparison_dir / "manifest.json",
         phase_comparison_dir / "review.html",
         phase_comparison_dir / "prediction.json",
+        phase_comparison_dir / "artifacts" / "ranking.csv",
+        phase_comparison_dir / "artifacts" / "ranking.svg",
     ]
     return [path for path in required if not path.exists()]
 
 
 def hardware_next_commands(
     capture_dir: Path,
+    capture_audit_path: Path,
     calibration_dir: Path,
     comparison_dir: Path,
     phase_dir: Path,
@@ -157,12 +179,12 @@ def hardware_next_commands(
         [
             "uv run camera-calib-lab target generate --target checkerboard.board --output runs/targets/hardware_checkerboard.png --square-px 90 --margin-px 60",
             f"uv run camera-calib-lab capture passive-gui --config configs/default_checkerboard_capture.yaml --output {capture_dir} --views 12 --device 0",
-            f"uv run camera-calib-lab capture audit --session {capture_dir} --output runs/experiments/hardware_checkerboard_mono_audit.json",
+            f"uv run camera-calib-lab capture audit --session {capture_dir} --output {capture_audit_path}",
             f"uv run camera-calib-lab calibrate run --session {capture_dir} --method checkerboard.mono.opencv --output {calibration_dir}",
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
-            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
+            f"uv run camera-calib-lab hardware validate --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
         ]
     )
     return commands
@@ -214,7 +236,14 @@ def hardware_validation_markdown(result: dict[str, Any]) -> str:
         "## Inputs",
         "",
     ]
-    for key in ["capture_dir", "calibration_dir", "comparison_dir", "phase_dir", "phase_comparison_dir"]:
+    for key in [
+        "capture_dir",
+        "capture_audit_path",
+        "calibration_dir",
+        "comparison_dir",
+        "phase_dir",
+        "phase_comparison_dir",
+    ]:
         value = result.get(key)
         if value:
             lines.append(f"- {key}: `{value}`")
@@ -271,6 +300,7 @@ def validate_capture_dir(capture_dir: Path, min_accepted_views: int) -> list[dic
 def validate_calibration_dir(calibration_dir: Path) -> list[dict[str, Any]]:
     manifest_path = calibration_dir / "manifest.json"
     calibration_path = calibration_dir / "calibration.json"
+    summary_path = calibration_dir / "summary.md"
     manifest = read_json(manifest_path)
     calibration = read_json(calibration_path)
     metrics = calibration.get("metrics", {}) if isinstance(calibration.get("metrics", {}), dict) else {}
@@ -279,6 +309,7 @@ def validate_calibration_dir(calibration_dir: Path) -> list[dict[str, Any]]:
         check("calibration result exists", calibration_path.exists(), str(calibration_path)),
         check("calibration status is ready", calibration.get("status") == "ready", calibration.get("status")),
         check("validation_rms_px is recorded", metrics.get("validation_rms_px") is not None, metrics.get("validation_rms_px")),
+        check("calibration summary exists", summary_path.exists(), str(summary_path)),
     ]
 
 
@@ -296,6 +327,19 @@ def validate_comparison_dir(comparison_dir: Path) -> list[dict[str, Any]]:
         check("comparison is session-backed", "session" in dataset, dataset.get("session")),
         check("comparison review exists", (comparison_dir / "review.html").exists(), str(comparison_dir / "review.html")),
         check("comparison prediction exists", (comparison_dir / "prediction.json").exists(), str(comparison_dir / "prediction.json")),
+        check("comparison ranking csv exists", (comparison_dir / "artifacts" / "ranking.csv").exists(), str(comparison_dir / "artifacts" / "ranking.csv")),
+        check("comparison ranking svg exists", (comparison_dir / "artifacts" / "ranking.svg").exists(), str(comparison_dir / "artifacts" / "ranking.svg")),
+    ]
+
+
+def validate_capture_audit(audit_path: Path, min_accepted_views: int) -> list[dict[str, Any]]:
+    audit = read_json(audit_path)
+    return [
+        check("capture audit exists", audit_path.exists(), str(audit_path)),
+        check("capture audit status is ready", audit.get("status") == "ready", audit.get("status")),
+        check("capture audit has no missing frames", audit.get("missing_frame_count") == 0, audit.get("missing_frame_count")),
+        check("capture audit has no unreadable frames", audit.get("unreadable_frame_count") == 0, audit.get("unreadable_frame_count")),
+        check("capture audit has enough frame sets", int(audit.get("frame_set_count", 0) or 0) >= min_accepted_views, audit.get("frame_set_count")),
     ]
 
 

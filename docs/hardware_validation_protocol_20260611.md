@@ -122,6 +122,7 @@ Then run:
 ```bash
 uv run camera-calib-lab hardware validate \
   --capture captures/local/hardware_checkerboard_mono \
+  --capture-audit runs/experiments/hardware_checkerboard_mono_audit.json \
   --calibration runs/calibrations/hardware_checkerboard_mono \
   --comparison runs/experiments/hardware_mono_method_compare \
   --phase captures/local/hardware_phase_session \
@@ -135,7 +136,9 @@ Acceptance evidence:
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
 - The capture checks prove `dry_run=false` and `source=real`.
-- The comparison checks prove rankings, review, and prediction artifacts exist.
+- The capture audit checks prove captured frames are present and readable.
+- The calibration checks prove `calibration.json`, `manifest.json`, and `summary.md` exist.
+- The comparison checks prove rankings, review, prediction, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist.
 - The phase checks prove synchronized sequence capture and strict/relaxed phase comparison artifacts exist.
 
 The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.

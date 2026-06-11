@@ -51,7 +51,7 @@ The remaining blockers for calling the rebuild complete are:
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
 | First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, session-backed `compare mono --session`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | `capture passive-gui` and `capture phase-gui` expose OpenCV preview/display workflows; tests cover dry-run/assets-only CLI paths and injected app loops | Achieved for MVP workflow |
-| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware status` reports missing passive and phase hardware artifacts and next commands; `hardware validate` can verify saved passive/phase protocol outputs, write JSON/Markdown evidence, and reject dry-run evidence; no accepted real USB-camera artifact set is saved yet | Incomplete |
+| Real USB camera method comparisons | `hardware probe` confirms a likely-capable environment; `hardware status` reports missing passive and phase hardware artifacts and next commands; `hardware validate` can verify saved passive/phase protocol outputs including capture audit, calibration summary, ranking CSV/SVG, review, prediction, JSON/Markdown evidence, and dry-run rejection; no accepted real USB-camera artifact set is saved yet | Incomplete |
 
 ## Image Data Flow Verification
 
