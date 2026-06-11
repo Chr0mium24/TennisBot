@@ -38,6 +38,8 @@ bun run build
 
 Current automated verification passes `uv run pytest -q` with 79 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
+Generated captures, runs, and calibration packages live under ignored artifact roots (`captures/`, `runs/`, and `calibration_packages/`) so real hardware evidence can be produced locally without committing large output files.
+
 ## Documentation
 
 - [Rebuild architecture](docs/camera_calib_lab_rebuild_architecture_20260611.md): target architecture, plugin boundaries, and image data flow.
