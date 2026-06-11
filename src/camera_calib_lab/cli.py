@@ -16,12 +16,14 @@ from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
     completion_audit_markdown,
     completion_audit_update_result,
+    hardware_completion_bundle_markdown,
     hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
     validate_completion_audit_evidence,
+    validate_hardware_completion_bundle,
     validate_hardware_artifacts,
 )
 from camera_calib_lab.experiments.report import experiment_summary_markdown
@@ -201,6 +203,15 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_audit.add_argument("--completion-audit", default="")
     hardware_audit.add_argument("--completion-audit-output", default="")
     hardware_audit.set_defaults(handler=hardware_audit_run)
+    hardware_complete = hardware_subparsers.add_parser("complete", help="Check whether final hardware evidence proves rebuild completion.")
+    hardware_complete.add_argument("--status", default="runs/experiments/hardware_status.json")
+    hardware_complete.add_argument("--evidence", default="runs/experiments/hardware_evidence.md")
+    hardware_complete.add_argument("--hardware-audit", default="runs/experiments/hardware_completion_audit.json")
+    hardware_complete.add_argument("--hardware-audit-markdown", default="runs/experiments/hardware_completion_audit.md")
+    hardware_complete.add_argument("--completion-audit", default="docs/completion_audit_20260611.md")
+    hardware_complete.add_argument("--output", default="")
+    hardware_complete.add_argument("--markdown-output", default="")
+    hardware_complete.set_defaults(handler=hardware_complete_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -715,6 +726,22 @@ def hardware_audit_run(args: argparse.Namespace) -> int:
         write_json(Path(args.output), result)
     if args.markdown_output:
         write_text(Path(args.markdown_output), completion_audit_markdown(result))
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["accepted"] else 1
+
+
+def hardware_complete_run(args: argparse.Namespace) -> int:
+    result = validate_hardware_completion_bundle(
+        status_path=Path(args.status),
+        evidence_path=Path(args.evidence),
+        hardware_audit_path=Path(args.hardware_audit),
+        hardware_audit_markdown_path=Path(args.hardware_audit_markdown),
+        completion_audit_path=Path(args.completion_audit),
+    )
+    if args.output:
+        write_json(Path(args.output), result)
+    if args.markdown_output:
+        write_text(Path(args.markdown_output), hardware_completion_bundle_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 

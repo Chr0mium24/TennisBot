@@ -223,7 +223,10 @@ Results:
 - Added completion-audit update validation to the final hardware gate, so malformed or missing audit documents produce rejected gate JSON/Markdown instead of crashing or silently skipping the final update.
 - Expanded `hardware_completion_audit.md` to include completion-audit input/output paths, update status, and update errors so the final gate is self-describing without opening JSON.
 - Added a final completion-audit output write/readback check so unwritable audit destinations produce rejected gate JSON/Markdown instead of escaping as CLI errors.
+- Added `hardware complete` as a read-only final bundle verifier that requires accepted status-bound evidence, accepted hardware completion-audit JSON/Markdown, and an updated completion audit document before reporting the rebuild hardware gate complete.
+- `uv run pytest -q` passed after final completion bundle verifier work: 72 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after final completion bundle verifier work.
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, and mark completion only after `hardware_validation.json`, `hardware_evidence.md`, `hardware_status.json`, and `hardware_completion_audit.json` all show `accepted=true`.
+1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, then run `hardware complete`; mark completion only after `hardware_validation.json`, `hardware_evidence.md`, `hardware_status.json`, `hardware_completion_audit.json`, and `hardware_completion_bundle.json` all show `accepted=true`.

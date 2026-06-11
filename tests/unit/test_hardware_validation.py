@@ -5,12 +5,14 @@ from pathlib import Path
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.diagnostics.hardware_validation import (
     completion_audit_update_result,
+    hardware_completion_bundle_markdown,
     hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
     probe_hardware_environment,
     update_completion_audit_markdown,
+    validate_hardware_completion_bundle,
     validate_hardware_artifacts,
     validate_final_report_artifacts,
 )
@@ -77,6 +79,23 @@ def test_completion_audit_update_result_rejects_missing_audit_source(tmp_path: P
     assert result["issue_count"] == 1
     assert "missing_completion_audit.md" in result["completion_audit_error"]
     assert any(check["name"] == "completion audit updated" and not check["accepted"] for check in result["checks"])
+
+
+def test_hardware_completion_bundle_rejects_missing_final_gate(tmp_path: Path) -> None:
+    result = validate_hardware_completion_bundle(
+        status_path=tmp_path / "hardware_status.json",
+        evidence_path=tmp_path / "hardware_evidence.md",
+        hardware_audit_path=tmp_path / "hardware_completion_audit.json",
+        hardware_audit_markdown_path=tmp_path / "hardware_completion_audit.md",
+        completion_audit_path=tmp_path / "completion_audit.md",
+    )
+    markdown = hardware_completion_bundle_markdown(result)
+
+    assert result["accepted"] is False
+    assert any(check["name"] == "hardware completion audit json exists" and not check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "completion audit document exists" and not check["accepted"] for check in result["checks"])
+    assert "# Hardware Completion Bundle" in markdown
+    assert "- accepted: false" in markdown
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:

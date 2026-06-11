@@ -338,6 +338,35 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert not completion_audit_output_path.exists()
     assert completion_audit_path.read_text(encoding="utf-8") == completion_audit_fixture()
 
+    completion_report_path = tmp_path / "rejected_completion_bundle.json"
+    completion_report_markdown_path = tmp_path / "rejected_completion_bundle.md"
+    completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(final_status_path),
+            "--evidence",
+            str(status_bound_evidence_path),
+            "--hardware-audit",
+            str(final_audit_path),
+            "--hardware-audit-markdown",
+            str(final_audit_markdown_path),
+            "--completion-audit",
+            str(final_completion_audit_path),
+            "--output",
+            str(completion_report_path),
+            "--markdown-output",
+            str(completion_report_markdown_path),
+        ]
+    )
+    completion_report = json.loads(completion_report_path.read_text(encoding="utf-8"))
+    assert completion_exit_code == 1
+    assert completion_report["accepted"] is False
+    assert any(check["name"] == "status-bound evidence gate is accepted" and not check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "hardware completion audit json is accepted" and not check["accepted"] for check in completion_report["checks"])
+    assert "# Hardware Completion Bundle" in completion_report_markdown_path.read_text(encoding="utf-8")
+
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     report_path = tmp_path / "hardware_probe.json"
@@ -458,6 +487,37 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "# Hardware Completion Audit Gate" in rerun_audit_markdown
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in rerun_updated_completion_audit
     assert "| Achieved |" in rerun_updated_completion_audit
+
+    completion_report_path = tmp_path / "hardware_completion_bundle.json"
+    completion_report_markdown_path = tmp_path / "hardware_completion_bundle.md"
+    completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_output_path),
+            "--output",
+            str(completion_report_path),
+            "--markdown-output",
+            str(completion_report_markdown_path),
+        ]
+    )
+    completion_report = json.loads(completion_report_path.read_text(encoding="utf-8"))
+    completion_report_markdown = completion_report_markdown_path.read_text(encoding="utf-8")
+    assert completion_exit_code == 0
+    assert completion_report["accepted"] is True
+    assert all(check["accepted"] for check in completion_report["checks"])
+    assert completion_report["completion_audit_path"] == str(completion_audit_output_path)
+    assert "# Hardware Completion Bundle" in completion_report_markdown
+    assert "- accepted: true" in completion_report_markdown
 
 
 def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:

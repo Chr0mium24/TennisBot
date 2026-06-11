@@ -559,6 +559,119 @@ def validate_completion_audit_evidence(status_path: Path, evidence_path: Path) -
     }
 
 
+def validate_hardware_completion_bundle(
+    status_path: Path = Path("runs/experiments/hardware_status.json"),
+    evidence_path: Path = Path("runs/experiments/hardware_evidence.md"),
+    hardware_audit_path: Path = Path("runs/experiments/hardware_completion_audit.json"),
+    hardware_audit_markdown_path: Path = Path("runs/experiments/hardware_completion_audit.md"),
+    completion_audit_path: Path = Path("docs/completion_audit_20260611.md"),
+) -> dict[str, Any]:
+    status_bound_gate = validate_completion_audit_evidence(status_path, evidence_path)
+    audit = read_json(hardware_audit_path)
+    audit_markdown = read_text(hardware_audit_markdown_path)
+    completion_audit = read_text(completion_audit_path)
+    audit_checks = audit.get("checks", []) if isinstance(audit.get("checks", []), list) else []
+    real_usb_rows = [
+        line
+        for line in completion_audit.splitlines()
+        if line.startswith(REAL_USB_COMPLETION_ROW_PREFIX)
+    ]
+    checks = [
+        check(
+            "status-bound evidence gate is accepted",
+            status_bound_gate.get("accepted") is True,
+            {
+                "status": str(status_path),
+                "evidence": str(evidence_path),
+                "issue_count": status_bound_gate.get("issue_count"),
+            },
+        ),
+        check("hardware completion audit json exists", hardware_audit_path.exists(), str(hardware_audit_path)),
+        check("hardware completion audit markdown exists", hardware_audit_markdown_path.exists(), str(hardware_audit_markdown_path)),
+        check("hardware completion audit json is accepted", audit.get("accepted") is True, audit.get("accepted")),
+        check("hardware completion audit json has no issues", audit.get("issue_count") == 0, audit.get("issue_count")),
+        check("hardware completion audit status path matches", audit.get("status_path") == str(status_path), audit.get("status_path")),
+        check("hardware completion audit evidence path matches", audit.get("evidence_path") == str(evidence_path), audit.get("evidence_path")),
+        check("hardware completion audit updated completion audit", audit.get("completion_audit_updated") is True, audit.get("completion_audit_updated")),
+        check("hardware completion audit output matches checked completion audit", audit.get("completion_audit_output") == str(completion_audit_path), audit.get("completion_audit_output")),
+        check(
+            "hardware completion audit recorded update check",
+            passed_check_exists(audit_checks, "completion audit updated"),
+            check_names(audit_checks),
+        ),
+        check(
+            "hardware completion audit recorded output write check",
+            passed_check_exists(audit_checks, "completion audit output written"),
+            check_names(audit_checks),
+        ),
+        check("hardware completion audit markdown is accepted", "- accepted: true" in audit_markdown, str(hardware_audit_markdown_path)),
+        check("completion audit document exists", completion_audit_path.exists(), str(completion_audit_path)),
+        check(
+            "completion audit has one real USB row",
+            len(real_usb_rows) == 1,
+            {"row_count": len(real_usb_rows), "completion_audit": str(completion_audit_path)},
+        ),
+        check(
+            "completion audit marks real USB row achieved",
+            len(real_usb_rows) == 1 and "| Achieved |" in real_usb_rows[0],
+            real_usb_rows[0] if real_usb_rows else "",
+        ),
+        check(
+            "completion audit decision allows goal completion",
+            "The active rebuild goal can be marked complete" in completion_audit,
+            str(completion_audit_path),
+        ),
+    ]
+    accepted = all(item["accepted"] for item in checks)
+    return {
+        "schema_version": 1,
+        "accepted": accepted,
+        "status": "ready" if accepted else "partial",
+        "status_path": str(status_path),
+        "evidence_path": str(evidence_path),
+        "hardware_audit_path": str(hardware_audit_path),
+        "hardware_audit_markdown_path": str(hardware_audit_markdown_path),
+        "completion_audit_path": str(completion_audit_path),
+        "status_bound_gate": status_bound_gate,
+        "checks": checks,
+        "issue_count": sum(1 for item in checks if not item["accepted"]),
+    }
+
+
+def passed_check_exists(checks: list[Any], name: str) -> bool:
+    return any(isinstance(item, dict) and item.get("name") == name and item.get("accepted") is True for item in checks)
+
+
+def check_names(checks: list[Any]) -> list[str]:
+    return [str(item.get("name", "")) for item in checks if isinstance(item, dict)]
+
+
+def hardware_completion_bundle_markdown(result: dict[str, Any]) -> str:
+    lines = [
+        "# Hardware Completion Bundle",
+        "",
+        f"- status: {result.get('status', 'unknown')}",
+        f"- accepted: {str(result.get('accepted', False)).lower()}",
+        f"- issue_count: {result.get('issue_count', 'unknown')}",
+        f"- status_path: `{result.get('status_path', '')}`",
+        f"- evidence_path: `{result.get('evidence_path', '')}`",
+        f"- hardware_audit_path: `{result.get('hardware_audit_path', '')}`",
+        f"- hardware_audit_markdown_path: `{result.get('hardware_audit_markdown_path', '')}`",
+        f"- completion_audit_path: `{result.get('completion_audit_path', '')}`",
+        "",
+        "## Failed Checks",
+        "",
+    ]
+    lines.extend(checks_markdown(result.get("checks", [])))
+    lines.extend(["", "## Check Evidence", ""])
+    lines.extend(check_evidence_markdown(result.get("checks", [])))
+    lines.extend(["", "## Status-Bound Evidence Gate", ""])
+    status_bound_gate = result.get("status_bound_gate", {}) if isinstance(result.get("status_bound_gate", {}), dict) else {}
+    lines.extend(check_evidence_markdown(status_bound_gate.get("checks", [])))
+    lines.append("")
+    return "\n".join(lines)
+
+
 def completion_audit_markdown(result: dict[str, Any]) -> str:
     lines = [
         "# Hardware Completion Audit Gate",

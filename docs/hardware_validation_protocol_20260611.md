@@ -40,6 +40,7 @@ The status report remains `partial` until the final validation JSON, validation 
 Its generated `hardware finalize` command reuses the status JSON/Markdown, hardware-audit, and completion-audit output paths so the final reports stay in one evidence bundle.
 `hardware finalize` writes the completion-audit gate JSON/Markdown itself, verifies the completion audit document can be safely updated, and accepted runs update this rebuild audit through the same gate.
 The generated final `hardware audit` command remains available as an explicit rerun of the same gate.
+`hardware complete` is a read-only final bundle check: it verifies the accepted status-bound evidence, the accepted hardware completion-audit JSON/Markdown, and the updated completion audit document before the active rebuild goal is marked complete.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
 The status JSON and Markdown record the exact input paths, audit output paths, completion-audit paths, and thresholds used for the final gate.
 
@@ -146,6 +147,19 @@ uv run camera-calib-lab hardware finalize \
   --status-markdown-output runs/experiments/hardware_status.md
 ```
 
+Then run the read-only completion bundle verifier:
+
+```bash
+uv run camera-calib-lab hardware complete \
+  --status runs/experiments/hardware_status.json \
+  --evidence runs/experiments/hardware_evidence.md \
+  --hardware-audit runs/experiments/hardware_completion_audit.json \
+  --hardware-audit-markdown runs/experiments/hardware_completion_audit.md \
+  --completion-audit docs/completion_audit_20260611.md \
+  --output runs/experiments/hardware_completion_bundle.json \
+  --markdown-output runs/experiments/hardware_completion_bundle.md
+```
+
 Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
@@ -154,6 +168,7 @@ Acceptance evidence:
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
 - `hardware status` accepts status-bound evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
 - `hardware_completion_audit.json` has `accepted=true`, records passed `completion audit updated` and `completion audit output written` checks, and `hardware_completion_audit.md` contains the final pass/fail evidence plus the completion-audit input/output paths and update status.
+- `hardware_completion_bundle.json` has `accepted=true`, proving the status/evidence gate, hardware completion-audit gate, and updated completion audit document agree.
 - `uv run camera-calib-lab hardware audit --status runs/experiments/hardware_status.json --evidence runs/experiments/hardware_evidence.md --output runs/experiments/hardware_completion_audit.json --markdown-output runs/experiments/hardware_completion_audit.md --completion-audit docs/completion_audit_20260611.md --completion-audit-output docs/completion_audit_20260611.md` can be rerun and returns success only after the final status-bound evidence is accepted.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
