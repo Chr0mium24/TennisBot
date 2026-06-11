@@ -54,3 +54,23 @@ def test_capture_passive_dry_run_writes_session_contract(tmp_path: Path) -> None
     assert observations["target_type"] == "checkerboard"
     assert observations["views"][0]["accepted"] is True
     assert len(observations["views"][0]["image_points"]) == 54
+
+    top_level_observations_output = output_dir / "top_level_observations.json"
+    assert (
+        main(
+            [
+                "detect",
+                "run",
+                "--session",
+                str(output_dir),
+                "--method",
+                "checkerboard.mono.opencv",
+                "--output",
+                str(top_level_observations_output),
+            ]
+        )
+        == 0
+    )
+    top_level_observations = json.loads(top_level_observations_output.read_text(encoding="utf-8"))
+    assert top_level_observations["observation_id"].endswith("checkerboard.opencv")
+    assert top_level_observations["views"][0]["accepted"] is True

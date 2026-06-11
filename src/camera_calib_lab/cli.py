@@ -118,6 +118,15 @@ def build_parser() -> argparse.ArgumentParser:
     detect_capture.add_argument("--output", default="")
     detect_capture.set_defaults(handler=capture_detect)
 
+    detect = subparsers.add_parser("detect", help="Run detector plugins on captured sessions.")
+    detect_subparsers = detect.add_subparsers(dest="detect_command", required=True)
+    run_detection = detect_subparsers.add_parser("run", help="Run a detector or method detector on a captured session.")
+    run_detection.add_argument("--session", required=True)
+    run_detection.add_argument("--detector", default="")
+    run_detection.add_argument("--method", default="")
+    run_detection.add_argument("--output", default="")
+    run_detection.set_defaults(handler=detect_run)
+
     calibrate = subparsers.add_parser("calibrate", help="Run calibration from a captured session.")
     calibrate_subparsers = calibrate.add_subparsers(dest="calibrate_command", required=True)
     run_calibration = calibrate_subparsers.add_parser("run", help="Detect and solve a captured session with a method.")
@@ -495,24 +504,61 @@ def capture_audit(args: argparse.Namespace) -> int:
 
 
 def capture_detect(args: argparse.Namespace) -> int:
+    payload = run_detection_on_session(
+        session_path=Path(args.session),
+        output_path=Path(args.output) if args.output else None,
+        detector_id=str(args.detector or ""),
+        method_id="",
+    )
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0 if payload["status"] in {"ready", "partial"} else 1
+
+
+def detect_run(args: argparse.Namespace) -> int:
+    payload = run_detection_on_session(
+        session_path=Path(args.session),
+        output_path=Path(args.output) if args.output else None,
+        detector_id=str(args.detector or ""),
+        method_id=str(args.method or ""),
+    )
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0 if payload["status"] in {"ready", "partial"} else 1
+
+
+def run_detection_on_session(
+    session_path: Path,
+    output_path: Path | None,
+    detector_id: str = "",
+    method_id: str = "",
+) -> dict[str, Any]:
     load_builtin_plugins()
-    session = read_capture_session(Path(args.session))
-    detector_id = args.detector or detector_id_for_target(session.target.target_type)
+    session = read_capture_session(session_path)
+    resolved_method_id = method_id
+    if method_id:
+        method = method_registry.get(method_id)
+        if method.topology != session.topology:
+            raise ValueError(f"{method_id} requires {method.topology} observations, but session is {session.topology}")
+        if method.target_id != session.target.target_id:
+            raise ValueError(f"{method_id} expects target {method.target_id}, but session uses {session.target.target_id}")
+        if detector_id and detector_id != method.detector_id:
+            raise ValueError(f"{method_id} uses detector {method.detector_id}, not {detector_id}")
+        detector_id = method.detector_id
+    detector_id = detector_id or detector_id_for_target(session.target.target_type)
     detector = detector_registry.get(detector_id)
     observations = detector.detect(session)
-    output = Path(args.output) if args.output else Path(args.session) / "observations.json"
+    output = output_path or session_path / "observations.json"
     write_json(output, observations.to_json_dict())
     payload = {
         "status": "ready" if observations.accepted_views() else "partial",
         "detector": detector_id,
-        "session": str(args.session),
+        "method": resolved_method_id or None,
+        "session": str(session_path),
         "output": str(output),
         "view_count": len(observations.views),
         "accepted_view_count": len(observations.accepted_views()),
         "image_size": list(observations.image_size),
     }
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    return 0 if payload["status"] in {"ready", "partial"} else 1
+    return payload
 
 
 def calibrate_run(args: argparse.Namespace) -> int:

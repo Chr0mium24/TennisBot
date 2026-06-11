@@ -888,10 +888,11 @@ This keeps the GUI as a capture and review surface. It does not become the archi
 The CLI should be stable and config-first:
 
 ```bash
-uv run camera-calib-lab target generate --config configs/default_charuco_capture.yaml
-uv run camera-calib-lab capture run --config configs/default_phase_capture.yaml
-uv run camera-calib-lab detect run --session captures/local/session001 --method charuco.mono.opencv
-uv run camera-calib-lab calibrate run --session captures/local/session001 --method charuco.mono.opencv
+uv run camera-calib-lab target generate --target charuco.board --output runs/targets/charuco_board.png
+uv run camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output captures/local/session001
+uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output captures/local/phase001
+uv run camera-calib-lab detect run --session captures/local/session001 --method checkerboard.mono.opencv
+uv run camera-calib-lab calibrate run --session captures/local/session001 --method checkerboard.mono.opencv
 uv run camera-calib-lab compare mono --config experiments/definitions/mono_method_compare.yaml
 uv run camera-calib-lab compare stereo --config experiments/definitions/stereo_method_compare.yaml
 uv run camera-calib-lab experiment run --config experiments/definitions/synthetic_mono_smoke.yaml

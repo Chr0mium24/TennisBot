@@ -261,6 +261,8 @@ Results:
 - Added integration coverage for `camera-calib-lab simulate session` and top-level CLI help visibility; `uv run pytest tests/integration/test_simulate_cli.py -q` passed with 2 tests.
 - Implemented the remaining documented simulation CLI surfaces: `simulate phase-pattern` and `simulate pose-coverage` run their versioned experiment configs through the experiment runner, while `simulate predict` writes `manifest.json`, `prediction.json`, and `summary.md` from a saved capture session and optional observations without inventing a calibration result.
 - Expanded simulation CLI integration coverage to 5 tests; `uv run pytest tests/integration/test_simulate_cli.py -q` passed after the simulation command completion work.
+- Implemented the top-level `detect run` CLI surface promised by the architecture tree; it reuses the same detector execution path as `capture detect`, can resolve a detector from `--method`, and writes standard `ObservationSet` JSON.
+- Added regression coverage for `detect run` and top-level help visibility; the full Python suite is now 85 tests.
 
 ## Next Implementation Slice
 
