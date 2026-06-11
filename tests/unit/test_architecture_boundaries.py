@@ -6,6 +6,7 @@ from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SRC_ROOT = REPO_ROOT / "src" / "camera_calib_lab"
+APP_ROOT = SRC_ROOT / "app"
 COMMANDS_ROOT = SRC_ROOT / "commands"
 METHODS_ROOT = SRC_ROOT / "methods"
 SOLVERS_ROOT = SRC_ROOT / "solvers"
@@ -226,3 +227,38 @@ def test_solver_implementations_do_not_depend_on_image_capture_or_detection_laye
                     f"{path.relative_to(REPO_ROOT)} imports {module}; solvers should consume "
                     "ObservationSet contracts instead of image/capture/detection layers"
                 )
+
+
+def test_gui_layer_stays_a_capture_and_review_surface() -> None:
+    expected_app_modules = {
+        "__init__.py",
+        "display_windows.py",
+        "keyboard.py",
+        "overlay.py",
+        "passive_capture_app.py",
+        "phase_capture_app.py",
+        "review_app.py",
+    }
+    assert {path.name for path in APP_ROOT.glob("*.py")} == expected_app_modules
+
+    disallowed_prefixes = (
+        "camera_calib_lab.comparison",
+        "camera_calib_lab.diagnostics",
+        "camera_calib_lab.experiments",
+        "camera_calib_lab.methods",
+        "camera_calib_lab.packaging",
+        "camera_calib_lab.pipelines",
+        "camera_calib_lab.solvers",
+    )
+    disallowed_modules = {"fastapi", "flask", "starlette"}
+
+    for path in sorted(APP_ROOT.glob("*.py")):
+        for module in _imports(path):
+            assert module not in disallowed_modules, (
+                f"{path.relative_to(REPO_ROOT)} imports {module}; the local GUI should not "
+                "depend on a browser/server capture route"
+            )
+            assert not module.startswith(disallowed_prefixes), (
+                f"{path.relative_to(REPO_ROOT)} imports {module}; GUI modules should write "
+                "capture/review artifacts and leave calibration to CLI or experiment pipelines"
+            )
