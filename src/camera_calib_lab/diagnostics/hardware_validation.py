@@ -157,6 +157,23 @@ def hardware_status_report(
         "schema_version": 1,
         "accepted": accepted,
         "status": "ready" if accepted else "partial",
+        "inputs": {
+            "probe_report_path": str(probe_report_path),
+            "capture_dir": str(capture_dir),
+            "capture_audit_path": str(capture_audit_path),
+            "calibration_dir": str(calibration_dir),
+            "comparison_dir": str(comparison_dir),
+            "phase_dir": str(phase_dir),
+            "phase_comparison_dir": str(phase_comparison_dir),
+            "validation_output": str(validation_output),
+            "evidence_output": str(evidence_output),
+            "status_output": str(status_output),
+            "status_markdown_output": str(status_markdown_output),
+        },
+        "thresholds": {
+            "min_accepted_views": min_accepted_views,
+            "min_phase_views": min_phase_views,
+        },
         "probe": probe,
         "validation": validation,
         "final_report_checks": final_report_checks,
@@ -315,6 +332,7 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
     probe = report.get("probe", {}) if isinstance(report.get("probe", {}), dict) else {}
     validation = report.get("validation", {}) if isinstance(report.get("validation", {}), dict) else {}
     final_report_checks = report.get("final_report_checks", [])
+    thresholds = report.get("thresholds", {}) if isinstance(report.get("thresholds", {}), dict) else {}
     lines = [
         "# Hardware Validation Status",
         "",
@@ -322,6 +340,8 @@ def hardware_status_markdown(report: dict[str, Any]) -> str:
         f"- accepted: {str(report.get('accepted', False)).lower()}",
         f"- probe_status: {probe.get('status', 'unknown')}",
         f"- validation_status: {validation.get('status', 'unknown')}",
+        f"- min_accepted_views: {thresholds.get('min_accepted_views', 'unknown')}",
+        f"- min_phase_views: {thresholds.get('min_phase_views', 'unknown')}",
         "",
         "## Missing Paths",
         "",

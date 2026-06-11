@@ -385,6 +385,9 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert exit_code in {0, 1}
     assert report["status"] in {"ready", "partial"}
     assert report["next_commands"]
+    assert report["thresholds"] == {"min_accepted_views": 9, "min_phase_views": 4}
+    assert report["inputs"]["status_output"] == str(report_path)
+    assert report["inputs"]["status_markdown_output"] == str(markdown_path)
     assert report["missing_paths"][0] == str(probe_path)
     assert str(validation_path) in report["missing_paths"]
     assert str(validation_path.with_suffix(".md")) in report["missing_paths"]

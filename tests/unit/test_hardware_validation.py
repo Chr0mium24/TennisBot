@@ -357,6 +357,9 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
 
     assert result["accepted"] is False
     assert result["probe"]["accepted"] is True
+    assert result["thresholds"] == {"min_accepted_views": 9, "min_phase_views": 4}
+    assert result["inputs"]["capture_dir"] == str(tmp_path / "capture")
+    assert result["inputs"]["status_output"] == str(tmp_path / "custom_status.json")
     assert result["missing_paths"]
     assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
     assert any("capture passive-gui" in command for command in result["next_commands"])
@@ -519,6 +522,8 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
     assert "hardware finalize" in markdown
     assert "## Final Report Check Evidence" in markdown
     assert "fail - final validation json exists" in markdown
+    assert "min_accepted_views" in markdown
+    assert "min_phase_views" in markdown
     assert "display environment exists" in markdown
 
 
