@@ -28,14 +28,19 @@ To see the current validation state and exact next commands, run:
 
 ```bash
 uv run camera-calib-lab hardware status \
+  --hardware-audit-output runs/experiments/hardware_completion_audit.json \
+  --hardware-audit-markdown-output runs/experiments/hardware_completion_audit.md \
+  --completion-audit docs/completion_audit_20260611.md \
+  --completion-audit-output docs/completion_audit_20260611.md \
   --output runs/experiments/hardware_status.json \
   --markdown-output runs/experiments/hardware_status.md
 ```
 
 The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved and match the current hardware artifacts.
 Its generated `hardware finalize` command reuses the status JSON/Markdown output paths so the final reports stay in one evidence bundle.
+Its generated final `hardware audit` command reuses the status/evidence paths and writes the completion-audit gate output before updating this rebuild audit.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
-The status JSON and Markdown record the exact input paths and thresholds used for the final gate.
+The status JSON and Markdown record the exact input paths, audit output paths, completion-audit paths, and thresholds used for the final gate.
 
 ## Passive Mono Validation
 

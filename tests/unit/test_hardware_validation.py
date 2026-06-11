@@ -391,6 +391,10 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
         evidence_output=tmp_path / "hardware_evidence.md",
         status_output=tmp_path / "custom_status.json",
         status_markdown_output=tmp_path / "custom_status.md",
+        hardware_audit_output=tmp_path / "hardware_completion_audit.json",
+        hardware_audit_markdown_output=tmp_path / "hardware_completion_audit.md",
+        completion_audit_path=tmp_path / "completion_audit.md",
+        completion_audit_output=tmp_path / "updated_completion_audit.md",
         min_accepted_views=9,
         min_phase_views=4,
         video_paths=[video0],
@@ -402,6 +406,8 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert result["thresholds"] == {"min_accepted_views": 9, "min_phase_views": 4}
     assert result["inputs"]["capture_dir"] == str(tmp_path / "capture")
     assert result["inputs"]["status_output"] == str(tmp_path / "custom_status.json")
+    assert result["inputs"]["hardware_audit_output"] == str(tmp_path / "hardware_completion_audit.json")
+    assert result["inputs"]["completion_audit_output"] == str(tmp_path / "updated_completion_audit.md")
     assert result["missing_paths"]
     assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
     assert any("capture passive-gui" in command for command in result["next_commands"])
@@ -411,15 +417,21 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert str(tmp_path / "hardware_validation.json") in result["missing_paths"]
     assert str(tmp_path / "hardware_validation.md") in result["missing_paths"]
     assert str(tmp_path / "hardware_evidence.md") in result["missing_paths"]
-    assert "hardware finalize" in result["next_commands"][-1]
-    assert "--capture-audit" in result["next_commands"][-1]
-    assert "--validation-output" in result["next_commands"][-1]
-    assert "--evidence-output" in result["next_commands"][-1]
-    assert "--status-output" in result["next_commands"][-1]
-    assert str(tmp_path / "custom_status.json") in result["next_commands"][-1]
-    assert str(tmp_path / "custom_status.md") in result["next_commands"][-1]
-    assert "--min-accepted-views 9" in result["next_commands"][-1]
-    assert "--min-phase-views 4" in result["next_commands"][-1]
+    assert "hardware finalize" in result["next_commands"][-2]
+    assert "--capture-audit" in result["next_commands"][-2]
+    assert "--validation-output" in result["next_commands"][-2]
+    assert "--evidence-output" in result["next_commands"][-2]
+    assert "--status-output" in result["next_commands"][-2]
+    assert str(tmp_path / "custom_status.json") in result["next_commands"][-2]
+    assert str(tmp_path / "custom_status.md") in result["next_commands"][-2]
+    assert "--min-accepted-views 9" in result["next_commands"][-2]
+    assert "--min-phase-views 4" in result["next_commands"][-2]
+    assert "hardware audit" in result["next_commands"][-1]
+    assert f"--status {tmp_path / 'custom_status.json'}" in result["next_commands"][-1]
+    assert f"--evidence {tmp_path / 'hardware_evidence.md'}" in result["next_commands"][-1]
+    assert f"--output {tmp_path / 'hardware_completion_audit.json'}" in result["next_commands"][-1]
+    assert f"--completion-audit {tmp_path / 'completion_audit.md'}" in result["next_commands"][-1]
+    assert f"--completion-audit-output {tmp_path / 'updated_completion_audit.md'}" in result["next_commands"][-1]
     assert any(check["name"] == "final validation json exists" and not check["accepted"] for check in result["final_report_checks"])
 
 

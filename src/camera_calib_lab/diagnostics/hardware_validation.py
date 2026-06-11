@@ -108,6 +108,10 @@ def hardware_status_report(
     evidence_output: Path = Path("runs/experiments/hardware_evidence.md"),
     status_output: Path = Path("runs/experiments/hardware_status.json"),
     status_markdown_output: Path = Path("runs/experiments/hardware_status.md"),
+    hardware_audit_output: Path = Path("runs/experiments/hardware_completion_audit.json"),
+    hardware_audit_markdown_output: Path = Path("runs/experiments/hardware_completion_audit.md"),
+    completion_audit_path: Path = Path("docs/completion_audit_20260611.md"),
+    completion_audit_output: Path = Path("docs/completion_audit_20260611.md"),
     min_accepted_views: int = 10,
     min_phase_views: int = 3,
     video_paths: list[Path] | None = None,
@@ -139,20 +143,36 @@ def hardware_status_report(
     final_report_checks = validate_final_report_artifacts(validation_output, evidence_output, validation, status_output=status_output)
     final_reports_accepted = all(item["accepted"] for item in final_report_checks)
     accepted = bool(probe["accepted"] and validation["accepted"] and final_reports_accepted)
-    next_commands = hardware_next_commands(
-        probe_report_path=probe_report_path,
-        capture_dir=capture_dir,
-        capture_audit_path=capture_audit_path,
-        calibration_dir=calibration_dir,
-        comparison_dir=comparison_dir,
-        phase_dir=phase_dir,
-        phase_comparison_dir=phase_comparison_dir,
-        validation_output=validation_output,
-        evidence_output=evidence_output,
+    audit_command = hardware_audit_command(
         status_output=status_output,
-        status_markdown_output=status_markdown_output,
-        min_accepted_views=min_accepted_views,
-        min_phase_views=min_phase_views,
+        evidence_output=evidence_output,
+        hardware_audit_output=hardware_audit_output,
+        hardware_audit_markdown_output=hardware_audit_markdown_output,
+        completion_audit_path=completion_audit_path,
+        completion_audit_output=completion_audit_output,
+    )
+    next_commands = (
+        [audit_command]
+        if accepted
+        else hardware_next_commands(
+            probe_report_path=probe_report_path,
+            capture_dir=capture_dir,
+            capture_audit_path=capture_audit_path,
+            calibration_dir=calibration_dir,
+            comparison_dir=comparison_dir,
+            phase_dir=phase_dir,
+            phase_comparison_dir=phase_comparison_dir,
+            validation_output=validation_output,
+            evidence_output=evidence_output,
+            status_output=status_output,
+            status_markdown_output=status_markdown_output,
+            hardware_audit_output=hardware_audit_output,
+            hardware_audit_markdown_output=hardware_audit_markdown_output,
+            completion_audit_path=completion_audit_path,
+            completion_audit_output=completion_audit_output,
+            min_accepted_views=min_accepted_views,
+            min_phase_views=min_phase_views,
+        )
     )
     return {
         "schema_version": 1,
@@ -170,6 +190,10 @@ def hardware_status_report(
             "evidence_output": str(evidence_output),
             "status_output": str(status_output),
             "status_markdown_output": str(status_markdown_output),
+            "hardware_audit_output": str(hardware_audit_output),
+            "hardware_audit_markdown_output": str(hardware_audit_markdown_output),
+            "completion_audit_path": str(completion_audit_path),
+            "completion_audit_output": str(completion_audit_output),
         },
         "thresholds": {
             "min_accepted_views": min_accepted_views,
@@ -179,7 +203,7 @@ def hardware_status_report(
         "validation": validation,
         "final_report_checks": final_report_checks,
         "missing_paths": [str(path) for path in missing],
-        "next_commands": next_commands if not accepted else [],
+        "next_commands": next_commands,
         "notes": [
             "status is non-invasive: it does not open the camera or read frames",
             "accepted=true requires real, non-dry-run passive capture plus ready passive/phase comparison outputs and saved final validation evidence",
@@ -309,6 +333,10 @@ def hardware_next_commands(
     evidence_output: Path,
     status_output: Path,
     status_markdown_output: Path,
+    hardware_audit_output: Path,
+    hardware_audit_markdown_output: Path,
+    completion_audit_path: Path,
+    completion_audit_output: Path,
     min_accepted_views: int,
     min_phase_views: int,
 ) -> list[str]:
@@ -324,9 +352,32 @@ def hardware_next_commands(
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
             f"uv run camera-calib-lab hardware finalize --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --validation-output {validation_output} --evidence-output {evidence_output} --status-output {status_output} --status-markdown-output {status_markdown_output} --min-accepted-views {min_accepted_views} --min-phase-views {min_phase_views}",
+            hardware_audit_command(
+                status_output=status_output,
+                evidence_output=evidence_output,
+                hardware_audit_output=hardware_audit_output,
+                hardware_audit_markdown_output=hardware_audit_markdown_output,
+                completion_audit_path=completion_audit_path,
+                completion_audit_output=completion_audit_output,
+            ),
         ]
     )
     return commands
+
+
+def hardware_audit_command(
+    status_output: Path,
+    evidence_output: Path,
+    hardware_audit_output: Path,
+    hardware_audit_markdown_output: Path,
+    completion_audit_path: Path,
+    completion_audit_output: Path,
+) -> str:
+    return (
+        f"uv run camera-calib-lab hardware audit --status {status_output} --evidence {evidence_output} "
+        f"--output {hardware_audit_output} --markdown-output {hardware_audit_markdown_output} "
+        f"--completion-audit {completion_audit_path} --completion-audit-output {completion_audit_output}"
+    )
 
 
 def hardware_status_markdown(report: dict[str, Any]) -> str:
