@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.commands.plugins import configure_plugins
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.capture_pipeline import (
     audit_capture_session_path,
@@ -26,7 +27,6 @@ from camera_calib_lab.pipelines.hardware_pipeline import (
 from camera_calib_lab.pipelines.experiment_pipeline import run_configured_experiment
 from camera_calib_lab.pipelines.inspect_pipeline import review_ui_manifest
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
-from camera_calib_lab.pipelines.plugin_pipeline import builtin_plugin_registry_manifest
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
     run_simulation_experiment,
@@ -45,10 +45,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="CameraCalibLab calibration and experiment CLI.")
     subparsers = parser.add_subparsers(dest="command", required=True)
 
-    plugins = subparsers.add_parser("plugins", help="Inspect built-in plugin registries.")
-    plugin_subparsers = plugins.add_subparsers(dest="plugin_command", required=True)
-    list_plugins = plugin_subparsers.add_parser("list", help="List registered built-in plugins.")
-    list_plugins.set_defaults(handler=plugins_list)
+    configure_plugins(subparsers)
 
     target = subparsers.add_parser("target", help="Generate and inspect calibration targets.")
     target_subparsers = target.add_subparsers(dest="target_command", required=True)
@@ -312,12 +309,6 @@ def build_parser() -> argparse.ArgumentParser:
     verify_package.set_defaults(handler=package_verify)
 
     return parser
-
-
-def plugins_list(_args: argparse.Namespace) -> int:
-    payload = builtin_plugin_registry_manifest()
-    print(json.dumps(payload, indent=2, sort_keys=True))
-    return 0
 
 
 def target_generate(args: argparse.Namespace) -> int:
