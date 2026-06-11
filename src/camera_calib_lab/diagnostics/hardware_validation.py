@@ -535,7 +535,7 @@ def hardware_evidence_markdown(
             "- Hardware validation and final status are accepted; the completion audit can cite this status-bound evidence for the real USB-camera gate."
         )
     elif accepted and status_accepted is None:
-        lines.append("- Hardware validation is accepted, but final status is not bound; run `hardware finalize` and `hardware audit` before marking the real USB-camera gate complete.")
+        lines.append("- Hardware validation is accepted, but final status is not bound; run `hardware finalize`, `hardware audit`, and `hardware complete` before marking the real USB-camera gate complete.")
     elif accepted and status_accepted is False:
         lines.append("- Hardware validation is accepted, but final status is not accepted; do not mark the real USB-camera gate complete.")
     else:
@@ -554,7 +554,7 @@ def hardware_evidence_markdown(
             [
                 "| Requirement | Evidence | Status |",
                 "|---|---|---|",
-                "| Real USB camera method comparisons | Hardware validation is not completion-audit ready; keep the completion audit row incomplete until `hardware finalize` and `hardware audit` return success with status-bound evidence | Incomplete |",
+                "| Real USB camera method comparisons | Hardware validation is not completion-audit ready; keep the completion audit row incomplete until `hardware finalize`, `hardware audit`, and `hardware complete` return success with status-bound evidence | Incomplete |",
             ]
         )
     lines.extend(["", "## Inputs", ""])

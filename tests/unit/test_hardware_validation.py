@@ -696,6 +696,7 @@ def test_hardware_evidence_markdown_requires_status_binding_before_completion(tm
     assert "| Real USB camera method comparisons |" in markdown
     assert "| Incomplete |" in markdown
     assert "| Achieved |" not in markdown
+    assert "hardware complete" in markdown
     assert "probe accepted hardware environment" in markdown
     assert "phase comparison ranks method phase.mono.reprojection.relaxed" in markdown
 
@@ -749,6 +750,8 @@ def test_hardware_evidence_markdown_keeps_incomplete_audit_row_when_rejected(tmp
     assert "| Real USB camera method comparisons |" in markdown
     assert "| Incomplete |" in markdown
     assert "hardware finalize" in markdown
+    assert "hardware audit" in markdown
+    assert "hardware complete" in markdown
 
 
 def test_hardware_evidence_markdown_requires_accepted_status_for_audit_snippet(tmp_path: Path) -> None:

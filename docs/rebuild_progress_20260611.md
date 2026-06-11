@@ -227,6 +227,7 @@ Results:
 - Updated `hardware status` next commands to append `hardware complete` after the final audit command and to preserve custom completion-bundle output paths through the status -> finalize -> complete handoff.
 - Tightened `hardware complete` so requested final bundle JSON/Markdown outputs are written, read back, and recorded as required checks.
 - Tightened `hardware complete` so `hardware_completion_audit.md` must match the current `hardware_completion_audit.json` render instead of merely containing an accepted marker.
+- Updated generated hardware evidence Markdown so incomplete real-camera gates point to the full `hardware finalize` -> `hardware audit` -> `hardware complete` chain.
 - `uv run pytest -q` passed after final completion bundle verifier work: 72 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after final completion bundle verifier work.
 
