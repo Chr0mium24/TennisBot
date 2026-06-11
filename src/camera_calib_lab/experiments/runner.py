@@ -3,6 +3,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
+
 from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.observations import ObservationSet, ObservationView
 from camera_calib_lab.contracts.status import ArtifactStatus
@@ -184,6 +186,7 @@ def run_rendered_passive_mono_experiment(config: ExperimentConfig, run_dir: Path
                 "status": str(calibration.status),
                 "metrics": {
                     **calibration.metrics,
+                    **mono_ground_truth_metrics(calibration.camera_matrix, render_ground_truth),
                     "detection_success_rate": detection_success_rate(observations),
                 },
             }
@@ -282,6 +285,7 @@ def run_rendered_passive_stereo_experiment(config: ExperimentConfig, run_dir: Pa
                 "status": str(calibration.status),
                 "metrics": {
                     **calibration.metrics,
+                    **stereo_ground_truth_metrics(calibration.metrics, render_ground_truth),
                     "detection_success_rate": detection_success_rate(observations),
                 },
             }
@@ -502,6 +506,44 @@ def phase_decode_metrics(observations: ObservationSet) -> dict[str, float]:
         "decode_center_rms_px": float(sum(value * value for value in errors) / len(errors)) ** 0.5,
         "decode_p95_px": float(max(view.quality.get("max_decode_error_px", 0.0) for view in observations.accepted_views())),
     }
+
+
+def mono_ground_truth_metrics(camera_matrix: Any, render_ground_truth: dict[str, Any]) -> dict[str, float]:
+    if camera_matrix is None:
+        return {}
+    estimated = matrix3x3(camera_matrix)
+    truth = matrix3x3(render_ground_truth["camera_matrix"])
+    return {
+        "gt_fx_error_px": abs(float(estimated[0, 0] - truth[0, 0])),
+        "gt_fy_error_px": abs(float(estimated[1, 1] - truth[1, 1])),
+        "gt_principal_point_error_px": float(np.linalg.norm(estimated[:2, 2] - truth[:2, 2])),
+        "gt_focal_relative_error": float(
+            np.mean(
+                [
+                    abs(float(estimated[0, 0] - truth[0, 0])) / max(abs(float(truth[0, 0])), 1e-9),
+                    abs(float(estimated[1, 1] - truth[1, 1])) / max(abs(float(truth[1, 1])), 1e-9),
+                ]
+            )
+        ),
+    }
+
+
+def stereo_ground_truth_metrics(calibration_metrics: dict[str, Any], render_ground_truth: dict[str, Any]) -> dict[str, float]:
+    baseline = calibration_metrics.get("baseline_m")
+    truth_baseline = render_ground_truth.get("baseline_m")
+    if baseline is None or truth_baseline is None:
+        return {}
+    baseline_f = float(baseline)
+    truth_f = float(truth_baseline)
+    return {
+        "gt_baseline_m": truth_f,
+        "gt_baseline_error_m": abs(baseline_f - truth_f),
+        "gt_baseline_relative_error": abs(baseline_f - truth_f) / max(abs(truth_f), 1e-12),
+    }
+
+
+def matrix3x3(value: Any) -> np.ndarray:
+    return np.asarray(value, dtype=np.float64).reshape(3, 3)
 
 
 def frame_sets_for_paths(camera_id: str, paths: list[Path]) -> tuple[FrameSet, ...]:

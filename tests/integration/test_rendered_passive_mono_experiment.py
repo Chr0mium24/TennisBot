@@ -26,6 +26,8 @@ def test_rendered_passive_mono_experiment_uses_detectors(tmp_path: Path) -> None
     rows = result["metrics"]["method_rows"]
     assert {row["method"] for row in rows} == {"checkerboard.mono.opencv", "charuco.mono.opencv"}
     assert all(row["metrics"]["detection_success_rate"] == 1.0 for row in rows)
+    assert all(row["metrics"]["gt_focal_relative_error"] < 0.6 for row in rows)
+    assert all(row["metrics"]["gt_principal_point_error_px"] < 100.0 for row in rows)
     assert (output_dir / "artifacts" / "rendered_views" / "checkerboard_mono_opencv" / "view001.png").exists()
     assert (output_dir / "artifacts" / "charuco_mono_opencv_observations.json").exists()
     render_ground_truth = json.loads(

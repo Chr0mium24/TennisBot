@@ -95,10 +95,14 @@ Results:
 - Current warped phase decode metrics: `detection_success_rate=1.0`, `decode_center_rms_px=0.37143941016085535`, `decode_p95_px=0.6174018746818767`.
 - `uv run pytest tests/integration/test_phase_target_and_detection.py tests/integration/test_phase_decode_experiment.py` passed after warped phase work: 3 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after warped phase work: 19 tests.
+- Rendered passive experiment metrics now include camera-model ground-truth comparisons.
+- Current mono ground-truth comparison: checkerboard `gt_focal_relative_error=0.14548557410521681`, `gt_principal_point_error_px=81.46523613594889`; ChArUco `gt_focal_relative_error=0.4826170903838114`, `gt_principal_point_error_px=63.28552216566016`.
+- Current stereo ground-truth comparison: checkerboard `gt_baseline_error_m=0.028429350972396766`, `gt_baseline_relative_error=0.2369112581033064`; ChArUco `gt_baseline_error_m=0.032039392339990175`, `gt_baseline_relative_error=0.2669949361665848`.
+- `uv run pytest tests/integration/test_rendered_passive_mono_experiment.py tests/integration/test_rendered_passive_stereo_experiment.py` passed after ground-truth comparison work: 2 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after ground-truth comparison work: 19 tests.
 
 ## Next Implementation Slice
 
-1. Add camera-model ground-truth comparisons to rendered passive experiment summaries.
-2. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
-3. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
-4. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
+1. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+2. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
+3. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
