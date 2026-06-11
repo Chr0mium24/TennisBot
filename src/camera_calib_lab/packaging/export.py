@@ -96,5 +96,16 @@ def write_package_summary(path: Path, package_payload: dict[str, Any], verificat
         "",
     ]
     lines.extend(f"- {name}" for name in package_payload["files"])
+    lines.extend(
+        [
+            "",
+            "## Verification",
+            "",
+            f"- accepted: {verification['accepted']}",
+            f"- missing_files: {verification.get('missing_files', [])}",
+        ]
+    )
+    if "opencv_yaml" in verification:
+        lines.append(f"- opencv_yaml_accepted: {verification['opencv_yaml'].get('accepted')}")
     lines.append("")
     path.write_text("\n".join(lines), encoding="utf-8")

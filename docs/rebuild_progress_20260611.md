@@ -301,6 +301,10 @@ Results:
 - Expanded the architecture-boundary guard for GUI scope: `app/` must stay limited to the MVP capture/review modules and must not import solvers, methods, experiments, pipelines, packaging, diagnostics, comparison, or browser/server capture frameworks.
 - `uv run pytest tests/unit/test_architecture_boundaries.py tests/integration/test_capture_gui_cli.py tests/integration/test_capture_passive_cli.py tests/integration/test_cli_plugins.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the GUI scope guard.
 - `uv run pytest -q` passed after the GUI scope guard; the full Python suite is now 103 tests.
+- Expanded runtime package export coverage into a mono/stereo contract test: exported packages must include schema/version metadata, source run, topology, recommended method id, calibration JSON, OpenCV YAML, topology-specific JSON, package JSON, verification JSON, summary Markdown, and a successful `package verify` result.
+- Updated runtime package summary Markdown to include a `## Verification` section with accepted status, missing files, and OpenCV YAML acceptance.
+- `uv run pytest tests/integration/test_runtime_package_export.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_synthetic_mono_experiment.py tests/integration/test_synthetic_stereo_experiment.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the runtime package contract work.
+- `uv run pytest -q` passed after the runtime package contract work; the full Python suite is now 104 tests.
 
 ## Next Implementation Slice
 
