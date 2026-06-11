@@ -36,7 +36,7 @@ bun run build
 - TypeScript/Bun artifact review UI;
 - artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
 
-Current automated verification passes `uv run pytest -q` with 76 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
+Current automated verification passes `uv run pytest -q` with 79 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 ## Documentation
 

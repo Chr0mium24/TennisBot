@@ -79,6 +79,38 @@ def test_hardware_finalize_help_explains_audit_ready_handoff(capsys: pytest.Capt
     assert "Final status-bound hardware evidence Markdown output path" in normalized_help
 
 
+def test_hardware_probe_help_explains_non_invasive_check(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "probe", "--help"])
+
+    normalized_help = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    assert "without opening cameras or reading frames" in normalized_help
+    assert "Optional hardware probe JSON output path" in normalized_help
+
+
+def test_hardware_validate_help_explains_real_artifact_rejection(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "validate", "--help"])
+
+    normalized_help = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    assert "Dry-run, synthetic, stale, or session-mismatched artifacts are rejected" in normalized_help
+    assert "Passive real-camera capture session directory" in normalized_help
+    assert "Strict/relaxed phase method-comparison output directory" in normalized_help
+
+
+def test_hardware_evidence_help_explains_status_binding(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["hardware", "evidence", "--help"])
+
+    normalized_help = " ".join(capsys.readouterr().out.split())
+    assert exc.value.code == 0
+    assert "Pass --status to bind the evidence to an accepted final status" in normalized_help
+    assert "before the Audit Ready gate" in normalized_help
+    assert "Hardware validation JSON produced by hardware validate or hardware finalize" in normalized_help
+
+
 def write_real_like_hardware_artifacts(tmp_path: Path) -> dict[str, Path]:
     probe_report_path = tmp_path / "probe.json"
     capture_dir = tmp_path / "capture"

@@ -252,6 +252,9 @@ Results:
 - Expanded `hardware status --help` and `hardware finalize --help` with default artifact paths, final command-chain descriptions, Audit Ready handoff wording, and final completion bundle output descriptions.
 - Added regression coverage for `hardware status --help` and `hardware finalize --help`, so the full `status -> finalize -> audit -> complete` hardware evidence chain remains visible in the CLI itself.
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after hardware status/finalize CLI help coverage; full Python suite is now 76 tests.
+- Expanded `hardware probe --help`, `hardware validate --help`, and `hardware evidence --help` with non-invasive probe wording, dry-run/synthetic/stale/session-mismatch rejection, and status-bound evidence/Audit Ready handoff descriptions.
+- Added regression coverage for `hardware probe --help`, `hardware validate --help`, and `hardware evidence --help`, so every hardware protocol command now has CLI help coverage for its role in the final evidence chain.
+- `uv run pytest tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after complete hardware protocol CLI help coverage; full Python suite is now 79 tests.
 
 ## Next Implementation Slice
 

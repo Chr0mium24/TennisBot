@@ -136,8 +136,13 @@ def build_parser() -> argparse.ArgumentParser:
 
     hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
     hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
-    hardware_probe = hardware_subparsers.add_parser("probe", help="Check non-invasive hardware readiness.")
-    hardware_probe.add_argument("--output", default="")
+    hardware_probe = hardware_subparsers.add_parser(
+        "probe",
+        help="Check non-invasive hardware readiness.",
+        description="Check video device nodes and display environment without opening cameras or reading frames.",
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    hardware_probe.add_argument("--output", default="", help="Optional hardware probe JSON output path.")
     hardware_probe.set_defaults(handler=hardware_probe_run)
     hardware_status = hardware_subparsers.add_parser(
         "status",
@@ -168,23 +173,39 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--output", default="", help="Optional hardware status JSON output path.")
     hardware_status.add_argument("--markdown-output", default="", help="Optional hardware status Markdown output path.")
     hardware_status.set_defaults(handler=hardware_status_run)
-    hardware_validate = hardware_subparsers.add_parser("validate", help="Validate saved real-camera protocol outputs.")
-    hardware_validate.add_argument("--probe-report", default="")
-    hardware_validate.add_argument("--capture", required=True)
-    hardware_validate.add_argument("--capture-audit", default="")
-    hardware_validate.add_argument("--calibration", default="")
-    hardware_validate.add_argument("--comparison", default="")
-    hardware_validate.add_argument("--phase", default="")
-    hardware_validate.add_argument("--phase-comparison", default="")
-    hardware_validate.add_argument("--min-accepted-views", type=int, default=10)
-    hardware_validate.add_argument("--min-phase-views", type=int, default=3)
-    hardware_validate.add_argument("--output", default="")
-    hardware_validate.add_argument("--markdown-output", default="")
+    hardware_validate = hardware_subparsers.add_parser(
+        "validate",
+        help="Validate saved real-camera protocol outputs.",
+        description=(
+            "Validate saved passive and phase real-hardware artifacts for the final gate. "
+            "Dry-run, synthetic, stale, or session-mismatched artifacts are rejected."
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    hardware_validate.add_argument("--probe-report", default="", help="Optional saved non-invasive hardware probe JSON.")
+    hardware_validate.add_argument("--capture", required=True, help="Passive real-camera capture session directory.")
+    hardware_validate.add_argument("--capture-audit", default="", help="Capture audit JSON for the passive session.")
+    hardware_validate.add_argument("--calibration", default="", help="Calibration output directory for the passive session.")
+    hardware_validate.add_argument("--comparison", default="", help="Passive mono method-comparison output directory.")
+    hardware_validate.add_argument("--phase", default="", help="Phase display/camera capture session directory.")
+    hardware_validate.add_argument("--phase-comparison", default="", help="Strict/relaxed phase method-comparison output directory.")
+    hardware_validate.add_argument("--min-accepted-views", type=int, default=10, help="Minimum accepted passive capture views required.")
+    hardware_validate.add_argument("--min-phase-views", type=int, default=3, help="Minimum complete phase sequence views required.")
+    hardware_validate.add_argument("--output", default="", help="Optional hardware validation JSON output path.")
+    hardware_validate.add_argument("--markdown-output", default="", help="Optional hardware validation Markdown output path.")
     hardware_validate.set_defaults(handler=hardware_validate_run)
-    hardware_evidence = hardware_subparsers.add_parser("evidence", help="Summarize saved hardware validation evidence.")
-    hardware_evidence.add_argument("--validation", required=True)
-    hardware_evidence.add_argument("--status", default="")
-    hardware_evidence.add_argument("--output", default="")
+    hardware_evidence = hardware_subparsers.add_parser(
+        "evidence",
+        help="Summarize saved hardware validation evidence.",
+        description=(
+            "Render hardware validation JSON as Markdown evidence. "
+            "Pass --status to bind the evidence to an accepted final status before the Audit Ready gate."
+        ),
+        formatter_class=argparse.ArgumentDefaultsHelpFormatter,
+    )
+    hardware_evidence.add_argument("--validation", required=True, help="Hardware validation JSON produced by hardware validate or hardware finalize.")
+    hardware_evidence.add_argument("--status", default="", help="Optional final hardware status JSON used to make evidence status-bound.")
+    hardware_evidence.add_argument("--output", default="", help="Optional hardware evidence Markdown output path.")
     hardware_evidence.set_defaults(handler=hardware_evidence_run)
     hardware_finalize = hardware_subparsers.add_parser(
         "finalize",
