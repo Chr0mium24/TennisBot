@@ -34,6 +34,7 @@ uv run camera-calib-lab hardware status \
 
 The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved and match the current hardware artifacts.
 Its generated `hardware finalize` command reuses the status JSON/Markdown output paths so the final reports stay in one evidence bundle.
+If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
 
 ## Passive Mono Validation
 

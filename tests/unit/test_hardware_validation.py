@@ -349,6 +349,8 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
         evidence_output=tmp_path / "hardware_evidence.md",
         status_output=tmp_path / "custom_status.json",
         status_markdown_output=tmp_path / "custom_status.md",
+        min_accepted_views=9,
+        min_phase_views=4,
         video_paths=[video0],
         env={"DISPLAY": ":0"},
     )
@@ -371,6 +373,8 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert "--status-output" in result["next_commands"][-1]
     assert str(tmp_path / "custom_status.json") in result["next_commands"][-1]
     assert str(tmp_path / "custom_status.md") in result["next_commands"][-1]
+    assert "--min-accepted-views 9" in result["next_commands"][-1]
+    assert "--min-phase-views 4" in result["next_commands"][-1]
     assert any(check["name"] == "final validation json exists" and not check["accepted"] for check in result["final_report_checks"])
 
 

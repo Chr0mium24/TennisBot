@@ -369,6 +369,10 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             str(validation_path),
             "--evidence-output",
             str(evidence_path),
+            "--min-accepted-views",
+            "9",
+            "--min-phase-views",
+            "4",
             "--output",
             str(report_path),
             "--markdown-output",
@@ -394,6 +398,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert "--evidence-output" in report["next_commands"][-1]
     assert f"--status-output {report_path}" in report["next_commands"][-1]
     assert f"--status-markdown-output {markdown_path}" in report["next_commands"][-1]
+    assert "--min-accepted-views 9" in report["next_commands"][-1]
+    assert "--min-phase-views 4" in report["next_commands"][-1]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown
     assert "hardware finalize" in report["next_commands"][-1]
