@@ -661,6 +661,8 @@ def validate_hardware_completion_bundle(
             len(real_usb_rows) == 1 and "| Achieved |" in real_usb_rows[0],
             real_usb_rows[0] if real_usb_rows else "",
         ),
+        check("completion audit cites current status path", f"`{status_path}`" in completion_audit, str(status_path)),
+        check("completion audit cites current evidence path", f"`{evidence_path}`" in completion_audit, str(evidence_path)),
         check(
             "completion audit decision allows goal completion",
             "The active rebuild goal can be marked complete" in completion_audit,

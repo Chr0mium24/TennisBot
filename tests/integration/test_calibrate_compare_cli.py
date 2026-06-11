@@ -523,6 +523,8 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert completion_report["completion_bundle_markdown_output"] == str(completion_report_markdown_path)
     assert any(check["name"] == "completion bundle json output written" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion bundle markdown output written" and check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion audit cites current status path" and check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion audit cites current evidence path" and check["accepted"] for check in completion_report["checks"])
     assert "# Hardware Completion Bundle" in completion_report_markdown
     assert "- accepted: true" in completion_report_markdown
     assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown
@@ -579,6 +581,34 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     stale_completion_report = json.loads(stale_completion_report_path.read_text(encoding="utf-8"))
     assert stale_completion_exit_code == 1
     assert any(check["name"] == "hardware completion audit markdown matches json" and not check["accepted"] for check in stale_completion_report["checks"])
+
+    wrong_completion_audit_path = tmp_path / "wrong_updated_completion_audit.md"
+    wrong_completion_audit_path.write_text(
+        updated_completion_audit.replace(str(evidence_path), str(tmp_path / "other_hardware_evidence.md")),
+        encoding="utf-8",
+    )
+    wrong_completion_report_path = tmp_path / "wrong_hardware_completion_bundle.json"
+    wrong_completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(wrong_completion_audit_path),
+            "--output",
+            str(wrong_completion_report_path),
+        ]
+    )
+    wrong_completion_report = json.loads(wrong_completion_report_path.read_text(encoding="utf-8"))
+    assert wrong_completion_exit_code == 1
+    assert any(check["name"] == "completion audit cites current evidence path" and not check["accepted"] for check in wrong_completion_report["checks"])
 
 
 def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:
