@@ -274,6 +274,8 @@ Results:
 - Moved capture config parsing and passive capture orchestration into `pipelines/capture_pipeline.py`; `capture passive`, `capture passive-gui`, and `capture phase-gui` now share the same parsed capture request parts instead of duplicating config/session setup inside the CLI.
 - Moved comparison orchestration into `pipelines/comparison_pipeline.py`; config-backed mono/stereo comparisons now wrap the experiment runner there, and session-backed mono comparison owns method compatibility checks, per-method artifacts, rankings, reports, prediction, manifest, and config writing outside the CLI.
 
+- Moved hardware validation/probe/status/evidence/finalize/audit/complete orchestration into `pipelines/hardware_pipeline.py`; CLI hardware commands now adapt arguments and return codes while the pipeline owns final-gate data flow, evidence rendering, completion-audit updates, and completion-bundle readback checks.
+
 ## Next Implementation Slice
 
 1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, then run `hardware complete`; mark completion only after `hardware_validation.json`, `hardware_status.json`, `hardware_completion_audit.json`, and `hardware_completion_bundle.json` show `accepted=true`, and `hardware_evidence.md` shows `accepted: true` plus `final_status_accepted: true`.

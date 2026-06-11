@@ -3,25 +3,12 @@ from __future__ import annotations
 import argparse
 import json
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Sequence
 
 from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.audit import audit_capture_session
-from camera_calib_lab.diagnostics.hardware_validation import (
-    completion_audit_markdown,
-    completion_audit_update_result,
-    hardware_completion_bundle_markdown,
-    hardware_evidence_markdown,
-    hardware_status_markdown,
-    hardware_status_report,
-    hardware_validation_markdown,
-    probe_hardware_environment,
-    validate_completion_audit_evidence,
-    validate_hardware_completion_bundle,
-    validate_hardware_artifacts,
-)
 from camera_calib_lab.experiments.runner import run_experiment_config
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
@@ -29,6 +16,15 @@ from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_sess
 from camera_calib_lab.pipelines.capture_pipeline import capture_request_parts_from_config, run_passive_capture_from_config
 from camera_calib_lab.pipelines.comparison_pipeline import requested_method_ids, run_comparison_config, run_mono_session_comparison
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
+from camera_calib_lab.pipelines.hardware_pipeline import (
+    render_hardware_evidence,
+    run_hardware_audit,
+    run_hardware_complete,
+    run_hardware_finalize,
+    run_hardware_probe,
+    run_hardware_status,
+    run_hardware_validate,
+)
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
@@ -521,7 +517,7 @@ def compare_run(args: argparse.Namespace, expected_topology: str) -> int:
 
 
 def hardware_validate_run(args: argparse.Namespace) -> int:
-    result = validate_hardware_artifacts(
+    result = run_hardware_validate(
         probe_report_path=Path(args.probe_report) if args.probe_report else None,
         capture_dir=Path(args.capture),
         capture_audit_path=Path(args.capture_audit) if args.capture_audit else None,
@@ -531,27 +527,21 @@ def hardware_validate_run(args: argparse.Namespace) -> int:
         phase_comparison_dir=Path(args.phase_comparison) if args.phase_comparison else None,
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
+        output_path=Path(args.output) if args.output else None,
+        markdown_output_path=Path(args.markdown_output) if args.markdown_output else None,
     )
-    if args.output:
-        write_json(Path(args.output), result)
-    if args.markdown_output:
-        write_text(Path(args.markdown_output), hardware_validation_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 
 
 def hardware_probe_run(args: argparse.Namespace) -> int:
-    result = probe_hardware_environment()
-    if args.output:
-        write_json(Path(args.output), result)
+    result = run_hardware_probe(Path(args.output) if args.output else None)
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
 
 
 def hardware_status_run(args: argparse.Namespace) -> int:
-    status_output = Path(args.output) if args.output else Path("runs/experiments/hardware_status.json")
-    status_markdown_output = Path(args.markdown_output) if args.markdown_output else status_output.with_suffix(".md")
-    result = hardware_status_report(
+    result = run_hardware_status(
         probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
         capture_audit_path=Path(args.capture_audit),
@@ -561,8 +551,6 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         phase_comparison_dir=Path(args.phase_comparison),
         validation_output=Path(args.validation_output),
         evidence_output=Path(args.evidence_output),
-        status_output=status_output,
-        status_markdown_output=status_markdown_output,
         hardware_audit_output=Path(args.hardware_audit_output),
         hardware_audit_markdown_output=Path(args.hardware_audit_markdown_output),
         hardware_completion_output=Path(args.hardware_completion_output),
@@ -571,148 +559,6 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         completion_audit_output=Path(args.completion_audit_output),
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
-    )
-    if args.output:
-        write_json(Path(args.output), result)
-    if args.markdown_output:
-        write_text(Path(args.markdown_output), hardware_status_markdown(result))
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result["accepted"] else 1
-
-
-def hardware_evidence_run(args: argparse.Namespace) -> int:
-    validation_path = Path(args.validation)
-    result = json.loads(validation_path.read_text(encoding="utf-8"))
-    if not isinstance(result, dict):
-        raise ValueError(f"{validation_path} must contain a JSON object")
-    status_path = Path(args.status) if args.status else None
-    status_result = json.loads(status_path.read_text(encoding="utf-8")) if status_path is not None else None
-    if status_result is not None and not isinstance(status_result, dict):
-        raise ValueError(f"{status_path} must contain a JSON object")
-    markdown = hardware_evidence_markdown(result, validation_path=validation_path, status_result=status_result, status_path=status_path)
-    if args.output:
-        write_text(Path(args.output), markdown)
-    print(markdown)
-    status_ok = True if status_result is None else status_result.get("accepted") is True
-    return 0 if result.get("accepted") is True and status_ok else 1
-
-
-def hardware_finalize_run(args: argparse.Namespace) -> int:
-    validation_output = Path(args.validation_output)
-    evidence_output = Path(args.evidence_output)
-    status_output = Path(args.status_output)
-    status_markdown_output = Path(args.status_markdown_output)
-    audit_output = Path(args.hardware_audit_output)
-    audit_markdown_output = Path(args.hardware_audit_markdown_output)
-    hardware_completion_output = Path(args.hardware_completion_output)
-    hardware_completion_markdown_output = Path(args.hardware_completion_markdown_output)
-    completion_audit_path = Path(args.completion_audit)
-    completion_audit_output = Path(args.completion_audit_output)
-    validation_result = validate_hardware_artifacts(
-        probe_report_path=Path(args.probe_report),
-        capture_dir=Path(args.capture),
-        capture_audit_path=Path(args.capture_audit),
-        calibration_dir=Path(args.calibration),
-        comparison_dir=Path(args.comparison),
-        phase_dir=Path(args.phase),
-        phase_comparison_dir=Path(args.phase_comparison),
-        min_accepted_views=int(args.min_accepted_views),
-        min_phase_views=int(args.min_phase_views),
-    )
-    write_json(validation_output, validation_result)
-    write_text(validation_output.with_suffix(".md"), hardware_validation_markdown(validation_result))
-    write_text(evidence_output, hardware_evidence_markdown(validation_result, validation_path=validation_output))
-    status_result = hardware_status_report(
-        probe_report_path=Path(args.probe_report),
-        capture_dir=Path(args.capture),
-        capture_audit_path=Path(args.capture_audit),
-        calibration_dir=Path(args.calibration),
-        comparison_dir=Path(args.comparison),
-        phase_dir=Path(args.phase),
-        phase_comparison_dir=Path(args.phase_comparison),
-        validation_output=validation_output,
-        evidence_output=evidence_output,
-        status_output=status_output,
-        status_markdown_output=status_markdown_output,
-        hardware_audit_output=audit_output,
-        hardware_audit_markdown_output=audit_markdown_output,
-        hardware_completion_output=hardware_completion_output,
-        hardware_completion_markdown_output=hardware_completion_markdown_output,
-        completion_audit_path=completion_audit_path,
-        completion_audit_output=completion_audit_output,
-        min_accepted_views=int(args.min_accepted_views),
-        min_phase_views=int(args.min_phase_views),
-    )
-    write_json(status_output, status_result)
-    if status_result["accepted"]:
-        write_text(
-            evidence_output,
-            hardware_evidence_markdown(
-                validation_result,
-                validation_path=validation_output,
-                status_result=status_result,
-                status_path=status_output,
-            ),
-        )
-        status_result = hardware_status_report(
-            probe_report_path=Path(args.probe_report),
-            capture_dir=Path(args.capture),
-            capture_audit_path=Path(args.capture_audit),
-            calibration_dir=Path(args.calibration),
-            comparison_dir=Path(args.comparison),
-            phase_dir=Path(args.phase),
-            phase_comparison_dir=Path(args.phase_comparison),
-            validation_output=validation_output,
-            evidence_output=evidence_output,
-            status_output=status_output,
-            status_markdown_output=status_markdown_output,
-            hardware_audit_output=audit_output,
-            hardware_audit_markdown_output=audit_markdown_output,
-            hardware_completion_output=hardware_completion_output,
-            hardware_completion_markdown_output=hardware_completion_markdown_output,
-            completion_audit_path=completion_audit_path,
-            completion_audit_output=completion_audit_output,
-            min_accepted_views=int(args.min_accepted_views),
-            min_phase_views=int(args.min_phase_views),
-        )
-        write_json(status_output, status_result)
-    write_text(status_markdown_output, hardware_status_markdown(status_result))
-    audit_result = validate_completion_audit_evidence(status_output, evidence_output)
-    audit_result, updated_audit = completion_audit_update_result(audit_result, completion_audit_path, completion_audit_output)
-    if updated_audit is not None:
-        audit_result = write_completion_audit_output(completion_audit_output, updated_audit, audit_result)
-    write_json(audit_output, audit_result)
-    write_text(audit_markdown_output, completion_audit_markdown(audit_result))
-    print(json.dumps(status_result, indent=2, sort_keys=True))
-    return 0 if audit_result["accepted"] else 1
-
-
-def hardware_audit_run(args: argparse.Namespace) -> int:
-    result = validate_completion_audit_evidence(Path(args.status), Path(args.evidence))
-    if args.completion_audit:
-        completion_audit_path = Path(args.completion_audit)
-        completion_audit_output = Path(args.completion_audit_output) if args.completion_audit_output else completion_audit_path
-        result, updated_audit = completion_audit_update_result(result, completion_audit_path, completion_audit_output)
-        if updated_audit is not None:
-            result = write_completion_audit_output(completion_audit_output, updated_audit, result)
-    if args.output:
-        write_json(Path(args.output), result)
-    if args.markdown_output:
-        write_text(Path(args.markdown_output), completion_audit_markdown(result))
-    print(json.dumps(result, indent=2, sort_keys=True))
-    return 0 if result["accepted"] else 1
-
-
-def hardware_complete_run(args: argparse.Namespace) -> int:
-    result = validate_hardware_completion_bundle(
-        status_path=Path(args.status),
-        evidence_path=Path(args.evidence),
-        hardware_audit_path=Path(args.hardware_audit),
-        hardware_audit_markdown_path=Path(args.hardware_audit_markdown),
-        completion_audit_path=Path(args.completion_audit),
-    )
-    result = write_hardware_completion_bundle_outputs(
-        result,
         output_path=Path(args.output) if args.output else None,
         markdown_output_path=Path(args.markdown_output) if args.markdown_output else None,
     )
@@ -720,143 +566,67 @@ def hardware_complete_run(args: argparse.Namespace) -> int:
     return 0 if result["accepted"] else 1
 
 
-def write_hardware_completion_bundle_outputs(
-    result: dict[str, Any],
-    output_path: Path | None,
-    markdown_output_path: Path | None,
-) -> dict[str, Any]:
-    candidate = hardware_completion_bundle_output_result(
-        result,
-        output_path=output_path,
-        json_check=completion_bundle_output_check("completion bundle json output written", output_path)
-        if output_path is not None
-        else None,
-        markdown_output_path=markdown_output_path,
-        markdown_check=completion_bundle_output_check("completion bundle markdown output written", markdown_output_path)
-        if markdown_output_path is not None
-        else None,
+def hardware_evidence_run(args: argparse.Namespace) -> int:
+    result = render_hardware_evidence(
+        validation_path=Path(args.validation),
+        status_path=Path(args.status) if args.status else None,
+        output_path=Path(args.output) if args.output else None,
     )
-    json_evidence: dict[str, Any] | None = None
-    markdown_evidence: dict[str, Any] | None = None
-    if output_path is not None:
-        json_evidence = {"output": str(output_path)}
-        try:
-            write_json(output_path, candidate)
-            json_evidence["final_readback_matches"] = json.loads(output_path.read_text(encoding="utf-8")) == candidate
-        except (OSError, json.JSONDecodeError) as exc:
-            json_evidence["final_readback_matches"] = False
-            json_evidence["error"] = f"{output_path}: {exc}"
-    if markdown_output_path is not None:
-        markdown_evidence = {"output": str(markdown_output_path)}
-        try:
-            content = hardware_completion_bundle_markdown(candidate)
-            write_text(markdown_output_path, content)
-            markdown_evidence["final_readback_matches"] = markdown_output_path.read_text(encoding="utf-8") == content
-        except OSError as exc:
-            markdown_evidence["final_readback_matches"] = False
-            markdown_evidence["error"] = f"{markdown_output_path}: {exc}"
-    if (
-        (json_evidence is None or json_evidence.get("final_readback_matches") is True)
-        and (markdown_evidence is None or markdown_evidence.get("final_readback_matches") is True)
-    ):
-        return candidate
-    final = hardware_completion_bundle_output_result(
-        result,
-        output_path=output_path,
-        json_check=completion_bundle_output_check("completion bundle json output written", output_path, evidence=json_evidence)
-        if output_path is not None
-        else None,
-        markdown_output_path=markdown_output_path,
-        markdown_check=completion_bundle_output_check("completion bundle markdown output written", markdown_output_path, evidence=markdown_evidence)
-        if markdown_output_path is not None
-        else None,
+    print(result.markdown)
+    return 0 if result.accepted else 1
+
+
+def hardware_finalize_run(args: argparse.Namespace) -> int:
+    result = run_hardware_finalize(
+        probe_report_path=Path(args.probe_report),
+        capture_dir=Path(args.capture),
+        capture_audit_path=Path(args.capture_audit),
+        calibration_dir=Path(args.calibration),
+        comparison_dir=Path(args.comparison),
+        phase_dir=Path(args.phase),
+        phase_comparison_dir=Path(args.phase_comparison),
+        validation_output=Path(args.validation_output),
+        evidence_output=Path(args.evidence_output),
+        status_output=Path(args.status_output),
+        status_markdown_output=Path(args.status_markdown_output),
+        audit_output=Path(args.hardware_audit_output),
+        audit_markdown_output=Path(args.hardware_audit_markdown_output),
+        hardware_completion_output=Path(args.hardware_completion_output),
+        hardware_completion_markdown_output=Path(args.hardware_completion_markdown_output),
+        completion_audit_path=Path(args.completion_audit),
+        completion_audit_output=Path(args.completion_audit_output),
+        min_accepted_views=int(args.min_accepted_views),
+        min_phase_views=int(args.min_phase_views),
     )
-    if output_path is not None:
-        try:
-            write_json(output_path, final)
-        except OSError:
-            pass
-    if markdown_output_path is not None:
-        try:
-            write_text(markdown_output_path, hardware_completion_bundle_markdown(final))
-        except OSError:
-            pass
-    return final
+    print(json.dumps(result.status_result, indent=2, sort_keys=True))
+    return 0 if result.audit_result["accepted"] else 1
 
 
-def completion_bundle_output_check(
-    name: str,
-    path: Path | None,
-    evidence: dict[str, Any] | None = None,
-) -> dict[str, Any]:
-    check_evidence = evidence if evidence is not None else {"output": str(path), "final_readback_matches": True}
-    return {"name": name, "accepted": check_evidence.get("final_readback_matches") is True, "evidence": check_evidence}
+def hardware_audit_run(args: argparse.Namespace) -> int:
+    result = run_hardware_audit(
+        status_path=Path(args.status),
+        evidence_path=Path(args.evidence),
+        output_path=Path(args.output) if args.output else None,
+        markdown_output_path=Path(args.markdown_output) if args.markdown_output else None,
+        completion_audit_path=Path(args.completion_audit) if args.completion_audit else None,
+        completion_audit_output=Path(args.completion_audit_output) if args.completion_audit_output else None,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["accepted"] else 1
 
 
-def hardware_completion_bundle_output_result(
-    result: dict[str, Any],
-    output_path: Path | None,
-    json_check: dict[str, Any] | None,
-    markdown_output_path: Path | None,
-    markdown_check: dict[str, Any] | None,
-) -> dict[str, Any]:
-    updated = {**result, "checks": list(result.get("checks", []))}
-    if output_path is not None:
-        updated["completion_bundle_output"] = str(output_path)
-        updated["checks"].append(
-            json_check
-            if json_check is not None
-            else {
-                "name": "completion bundle json output written",
-                "accepted": True,
-                "evidence": {"output": str(output_path), "final_readback_matches": True},
-            }
-        )
-    if markdown_output_path is not None:
-        updated["completion_bundle_markdown_output"] = str(markdown_output_path)
-        updated["checks"].append(
-            markdown_check
-            if markdown_check is not None
-            else {
-                "name": "completion bundle markdown output written",
-                "accepted": True,
-                "evidence": {"output": str(markdown_output_path), "final_readback_matches": True},
-            }
-        )
-    updated["issue_count"] = sum(1 for item in updated["checks"] if not item.get("accepted"))
-    updated["accepted"] = updated["issue_count"] == 0
-    updated["status"] = "ready" if updated["accepted"] else "partial"
-    return updated
-
-
-def write_completion_audit_output(path: Path, content: str, result: dict[str, Any]) -> dict[str, Any]:
-    updated = {**result, "checks": list(result.get("checks", []))}
-    try:
-        write_text(path, content)
-        saved_content = path.read_text(encoding="utf-8")
-        accepted = saved_content == content
-        evidence: dict[str, Any] = {"output": str(path)}
-        if not accepted:
-            evidence["error"] = "written content differs from rendered completion audit"
-    except OSError as exc:
-        accepted = False
-        evidence = {"output": str(path), "error": f"{path}: {exc}"}
-    updated["checks"].append({"name": "completion audit output written", "accepted": accepted, "evidence": evidence})
-    if accepted:
-        updated["completion_audit_output"] = str(path)
-        updated["completion_audit_updated"] = True
-    else:
-        updated["accepted"] = False
-        updated["status"] = "partial"
-        updated["completion_audit_updated"] = False
-        updated["completion_audit_error"] = str(evidence.get("error", "completion audit output write failed"))
-    updated["issue_count"] = sum(1 for item in updated["checks"] if not item["accepted"])
-    return updated
-
-
-def write_text(path: Path, content: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content, encoding="utf-8")
+def hardware_complete_run(args: argparse.Namespace) -> int:
+    result = run_hardware_complete(
+        status_path=Path(args.status),
+        evidence_path=Path(args.evidence),
+        hardware_audit_path=Path(args.hardware_audit),
+        hardware_audit_markdown_path=Path(args.hardware_audit_markdown),
+        completion_audit_path=Path(args.completion_audit),
+        output_path=Path(args.output) if args.output else None,
+        markdown_output_path=Path(args.markdown_output) if args.markdown_output else None,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["accepted"] else 1
 
 
 def package_export(args: argparse.Namespace) -> int:
