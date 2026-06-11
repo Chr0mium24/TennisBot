@@ -171,6 +171,9 @@ Results:
 - `camera-calib-lab hardware status --output runs/experiments/hardware_status.json` completed non-invasively with `status=partial`: hardware probe is ready, required real hardware capture/calibration/comparison artifacts are still missing, and the report lists the exact next commands.
 - Fixed hardware validation existence checks so missing JSON artifacts are reported as failed checks instead of empty payloads.
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware status work: 11 tests.
+- Added CLI entry points for the OpenCV app workflows: `capture passive-gui` and `capture phase-gui`.
+- `hardware status` now recommends `capture passive-gui` for the real hardware passive capture step.
+- `uv run pytest tests/integration/test_capture_gui_cli.py tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after GUI capture CLI work: 13 tests.
 
 ## Next Implementation Slice
 

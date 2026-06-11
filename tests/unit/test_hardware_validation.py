@@ -92,4 +92,4 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert result["probe"]["accepted"] is True
     assert result["missing_paths"]
     assert any(check["name"] == "capture manifest exists" and not check["accepted"] for check in result["validation"]["checks"])
-    assert any("capture passive" in command for command in result["next_commands"])
+    assert any("capture passive-gui" in command for command in result["next_commands"])

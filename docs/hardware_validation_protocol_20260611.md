@@ -40,7 +40,7 @@ uv run camera-calib-lab target generate \
   --square-px 90 \
   --margin-px 60
 
-uv run camera-calib-lab capture passive \
+uv run camera-calib-lab capture passive-gui \
   --config configs/default_checkerboard_capture.yaml \
   --output captures/local/hardware_checkerboard_mono \
   --views 12 \
@@ -81,14 +81,14 @@ Acceptance evidence:
 ## Phase Display Validation
 
 ```bash
-uv run camera-calib-lab target generate \
-  --target phase.screen \
-  --output captures/local/hardware_phase_assets \
-  --width 1280 \
-  --height 720
+uv run camera-calib-lab capture phase-gui \
+  --config configs/default_phase_capture.yaml \
+  --output captures/local/hardware_phase_session \
+  --views 3 \
+  --device 0
 ```
 
-Then use the local phase capture app workflow to display the generated phase target fullscreen and capture at least 3 phase sequences.
+The phase GUI writes the phase target assets, displays the sequence fullscreen, and captures synchronized camera frame sequences.
 
 Acceptance evidence:
 

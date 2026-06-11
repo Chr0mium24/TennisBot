@@ -135,7 +135,7 @@ def hardware_next_commands(
     commands.extend(
         [
             "uv run camera-calib-lab target generate --target checkerboard.board --output runs/targets/hardware_checkerboard.png --square-px 90 --margin-px 60",
-            f"uv run camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output {capture_dir} --views 12 --device 0",
+            f"uv run camera-calib-lab capture passive-gui --config configs/default_checkerboard_capture.yaml --output {capture_dir} --views 12 --device 0",
             f"uv run camera-calib-lab capture audit --session {capture_dir} --output runs/experiments/hardware_checkerboard_mono_audit.json",
             f"uv run camera-calib-lab calibrate run --session {capture_dir} --method checkerboard.mono.opencv --output {calibration_dir}",
             f"uv run camera-calib-lab compare mono --session {capture_dir} --output {comparison_dir}",
