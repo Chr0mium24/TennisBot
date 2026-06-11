@@ -489,5 +489,26 @@ def test_hardware_evidence_markdown_summarizes_completion_gate(tmp_path: Path) -
     assert "# Hardware Validation Evidence" in markdown
     assert "- accepted: true" in markdown
     assert "completion audit can cite this evidence" in markdown
+    assert "## Completion Audit Snippet" in markdown
+    assert "| Real USB camera method comparisons |" in markdown
+    assert "| Achieved |" in markdown
     assert "probe accepted hardware environment" in markdown
     assert "phase comparison ranks method phase.mono.reprojection.relaxed" in markdown
+
+
+def test_hardware_evidence_markdown_keeps_incomplete_audit_row_when_rejected(tmp_path: Path) -> None:
+    result = {
+        "accepted": False,
+        "status": "partial",
+        "issue_count": 1,
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [{"name": "capture is not dry-run", "accepted": False, "evidence": True}],
+    }
+
+    markdown = hardware_evidence_markdown(result, validation_path=tmp_path / "hardware_validation.json")
+
+    assert "do not mark the real USB-camera gate complete" in markdown
+    assert "## Completion Audit Snippet" in markdown
+    assert "| Real USB camera method comparisons |" in markdown
+    assert "| Incomplete |" in markdown
+    assert "hardware finalize" in markdown

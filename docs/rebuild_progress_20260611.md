@@ -208,6 +208,7 @@ Results:
 - Added `hardware finalize` to write validation JSON/Markdown, evidence Markdown, and final status JSON/Markdown in one command; it returns success only when the final status accepts the current evidence.
 - Aligned `hardware status` next commands so the recommended `hardware finalize` step reuses the caller's status JSON/Markdown output paths.
 - Added full final-report pass/fail evidence to `hardware_status.md` so accepted final reports remain auditable, not just silent when no failures exist.
+- Added a completion-audit snippet to `hardware_evidence.md` so accepted hardware runs provide a direct row update for `docs/completion_audit_20260611.md`.
 
 ## Next Implementation Slice
 

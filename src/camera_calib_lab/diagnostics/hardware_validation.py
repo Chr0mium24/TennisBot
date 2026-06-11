@@ -364,6 +364,23 @@ def hardware_evidence_markdown(result: dict[str, Any], validation_path: Path | N
         )
     else:
         lines.append("- Hardware validation is not accepted; do not mark the real USB-camera gate complete.")
+    lines.extend(["", "## Completion Audit Snippet", ""])
+    if accepted:
+        lines.extend(
+            [
+                "| Requirement | Evidence | Status |",
+                "|---|---|---|",
+                "| Real USB camera method comparisons | `hardware finalize` accepted the saved real passive/phase artifacts, validation JSON/Markdown, evidence Markdown, and final status reports; see this evidence file and `hardware_status.md` for full pass/fail check evidence | Achieved |",
+            ]
+        )
+    else:
+        lines.extend(
+            [
+                "| Requirement | Evidence | Status |",
+                "|---|---|---|",
+                "| Real USB camera method comparisons | Hardware validation is not accepted; keep the completion audit row incomplete until `hardware finalize` returns success and final reports show `accepted=true` | Incomplete |",
+            ]
+        )
     lines.extend(["", "## Inputs", ""])
     input_keys = [
         "probe_report_path",

@@ -142,7 +142,7 @@ Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
-- `hardware_evidence.md` has `accepted=true`, no failed checks, and an accepted-check evidence list suitable for the completion audit.
+- `hardware_evidence.md` has `accepted=true`, no failed checks, an accepted-check evidence list, and a completion-audit snippet suitable for updating this rebuild audit.
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
