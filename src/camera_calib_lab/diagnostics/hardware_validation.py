@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,35 @@ def validate_hardware_artifacts(
         "phase_dir": str(phase_dir) if phase_dir else None,
         "checks": checks,
         "issue_count": sum(1 for check in checks if not check["accepted"]),
+    }
+
+
+def probe_hardware_environment(
+    video_paths: list[Path] | None = None,
+    env: dict[str, str] | None = None,
+) -> dict[str, Any]:
+    environment = os.environ if env is None else env
+    paths = sorted(video_paths if video_paths is not None else Path("/dev").glob("video*"))
+    video_devices = [str(path) for path in paths]
+    display = environment.get("DISPLAY", "")
+    wayland_display = environment.get("WAYLAND_DISPLAY", "")
+    checks = [
+        check("video device nodes exist", bool(video_devices), video_devices),
+        check("display environment exists", bool(display or wayland_display), {"DISPLAY": display, "WAYLAND_DISPLAY": wayland_display}),
+    ]
+    accepted = all(item["accepted"] for item in checks)
+    return {
+        "schema_version": 1,
+        "accepted": accepted,
+        "status": "ready" if accepted else "partial",
+        "video_devices": video_devices,
+        "display": {"DISPLAY": display, "WAYLAND_DISPLAY": wayland_display},
+        "checks": checks,
+        "issue_count": sum(1 for item in checks if not item["accepted"]),
+        "notes": [
+            "probe is non-invasive: it does not open the camera or read frames",
+            "run hardware validate after real capture/calibration/comparison artifacts are saved",
+        ],
     }
 
 

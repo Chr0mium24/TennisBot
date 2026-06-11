@@ -148,3 +148,15 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     report = json.loads(report_path.read_text(encoding="utf-8"))
     assert report["accepted"] is False
     assert any(check["name"] == "capture is not dry-run" and not check["accepted"] for check in report["checks"])
+
+
+def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
+    report_path = tmp_path / "hardware_probe.json"
+
+    exit_code = main(["hardware", "probe", "--output", str(report_path)])
+
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert exit_code in {0, 1}
+    assert report["status"] in {"ready", "partial"}
+    assert "video_devices" in report
+    assert "does not open the camera" in report["notes"][0]

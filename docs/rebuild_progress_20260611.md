@@ -164,6 +164,9 @@ Results:
 - Added `hardware validate` CLI to verify saved real-camera protocol outputs and reject dry-run/synthetic capture evidence.
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware validation work: 6 tests.
 - `camera-calib-lab hardware validate --capture captures/local/checkerboard_compare_smoke --calibration runs/calibrations/checkerboard_calibrate_smoke --comparison runs/experiments/checkerboard_compare_smoke --min-accepted-views 4 --output runs/experiments/checkerboard_compare_smoke/hardware_validation.json` correctly returned nonzero with `accepted=false` because the capture was dry-run/synthetic.
+- Added `hardware probe` CLI for non-invasive preflight checks.
+- `camera-calib-lab hardware probe --output runs/experiments/hardware_probe.json` completed with `accepted=true`, detecting `/dev/video0`, `/dev/video1`, and `DISPLAY=:0` without opening the camera or reading frames.
+- `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware probe work: 9 tests.
 
 ## Next Implementation Slice
 

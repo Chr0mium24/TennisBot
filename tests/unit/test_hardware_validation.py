@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from camera_calib_lab.io.json_io import write_json
-from camera_calib_lab.diagnostics.hardware_validation import validate_hardware_artifacts
+from camera_calib_lab.diagnostics.hardware_validation import probe_hardware_environment, validate_hardware_artifacts
 
 
 def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None:
@@ -51,3 +51,21 @@ def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:
 
     assert result["accepted"] is False
     assert any(check["name"] == "capture is not dry-run" and not check["accepted"] for check in result["checks"])
+
+
+def test_hardware_probe_reports_non_invasive_readiness(tmp_path: Path) -> None:
+    video0 = tmp_path / "video0"
+    video0.touch()
+
+    result = probe_hardware_environment(video_paths=[video0], env={"DISPLAY": ":0"})
+
+    assert result["accepted"] is True
+    assert result["video_devices"] == [str(video0)]
+    assert "does not open the camera" in result["notes"][0]
+
+
+def test_hardware_probe_rejects_missing_display_and_video() -> None:
+    result = probe_hardware_environment(video_paths=[], env={})
+
+    assert result["accepted"] is False
+    assert result["issue_count"] == 2

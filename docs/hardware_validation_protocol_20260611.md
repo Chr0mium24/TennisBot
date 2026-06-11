@@ -15,6 +15,15 @@ The automated suite proves the contract architecture, synthetic experiments, dry
 - Ordinary monitor/display for phase target validation.
 - Stable lighting and enough working distance to capture tilted and edge-of-frame views.
 
+Before capture, run the non-invasive environment probe:
+
+```bash
+uv run camera-calib-lab hardware probe \
+  --output runs/experiments/hardware_probe.json
+```
+
+The probe checks video device nodes and display environment only. It does not open the camera or read frames.
+
 ## Passive Mono Validation
 
 ```bash
