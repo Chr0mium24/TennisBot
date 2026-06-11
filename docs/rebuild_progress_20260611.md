@@ -291,6 +291,9 @@ Results:
 - Expanded the architecture-boundary guard so mono/stereo method and solver plugins must live under topology directories, registered solver IDs must start with their topology, and registered method IDs/solver links must match their topology instead of relying on filename conventions.
 - `uv run pytest tests/unit/test_architecture_boundaries.py tests/unit/test_registries.py tests/integration/test_cli_plugins.py tests/integration/test_calibrate_compare_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the mono/stereo topology guard.
 - `uv run pytest -q` passed after the mono/stereo topology guard; the full Python suite is now 94 tests.
+- Expanded the architecture-boundary guard for the documented image data flow: methods must resolve to compatible target/detector/solver plugins, method plugin files must stay declarative instead of importing pipeline steps, and solver implementation files must not import image/capture/detection layers.
+- `uv run pytest tests/unit/test_architecture_boundaries.py tests/unit/test_registries.py tests/integration/test_cli_plugins.py tests/integration/test_charuco_target_and_detection.py tests/integration/test_checkerboard_target_and_detection.py tests/integration/test_circle_grid_target_and_detection.py tests/integration/test_phase_target_and_detection.py tests/integration/test_calibrate_compare_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the image data-flow guard.
+- `uv run pytest -q` passed after the image data-flow guard; the full Python suite is now 97 tests.
 
 ## Next Implementation Slice
 

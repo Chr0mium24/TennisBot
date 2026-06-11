@@ -144,3 +144,85 @@ def test_registered_method_and_solver_topologies_match_their_ids() -> None:
         assert method.topology in {"mono", "stereo"}
         assert f".{method.topology}." in method.id
         assert method.solver_id.startswith(f"{method.topology}.")
+
+
+def test_methods_are_declarative_target_detector_solver_compositions() -> None:
+    from camera_calib_lab.registries.detectors import detector_registry
+    from camera_calib_lab.registries.loader import load_builtin_plugins
+    from camera_calib_lab.registries.methods import method_registry
+    from camera_calib_lab.registries.solvers import solver_registry
+    from camera_calib_lab.registries.targets import target_registry
+
+    load_builtin_plugins()
+
+    for method in method_registry.values():
+        target = target_registry.get(method.target_id)
+        detector = detector_registry.get(method.detector_id)
+        solver = solver_registry.get(method.solver_id)
+
+        assert target.target_type in detector.target_types, (
+            f"{method.id} pairs target {target.id} ({target.target_type}) with "
+            f"incompatible detector {detector.id} ({detector.target_types})"
+        )
+        assert solver.topology == method.topology, (
+            f"{method.id} has topology {method.topology} but uses solver "
+            f"{solver.id} with topology {solver.topology}"
+        )
+
+
+def test_method_plugins_stay_declarative_and_do_not_import_pipeline_steps() -> None:
+    allowed_modules = {
+        "__future__",
+        "camera_calib_lab.methods.base",
+        "camera_calib_lab.registries.methods",
+    }
+    disallowed_prefixes = (
+        "camera_calib_lab.capture",
+        "camera_calib_lab.detection",
+        "camera_calib_lab.diagnostics",
+        "camera_calib_lab.experiments",
+        "camera_calib_lab.io",
+        "camera_calib_lab.pipelines",
+        "camera_calib_lab.reports",
+        "camera_calib_lab.simulation",
+        "camera_calib_lab.solvers",
+        "camera_calib_lab.targets",
+    )
+
+    for root in (METHODS_ROOT / "mono", METHODS_ROOT / "stereo"):
+        for path in sorted(root.glob("*.py")):
+            if path.name == "__init__.py":
+                continue
+            for module in _imports(path):
+                assert module in allowed_modules, (
+                    f"{path.relative_to(REPO_ROOT)} imports {module}; method plugins should "
+                    "declare target/detector/solver ids rather than execute pipeline steps"
+                )
+                assert not module.startswith(disallowed_prefixes), (
+                    f"{path.relative_to(REPO_ROOT)} bypasses method composition with {module}"
+                )
+
+
+def test_solver_implementations_do_not_depend_on_image_capture_or_detection_layers() -> None:
+    disallowed_prefixes = (
+        "camera_calib_lab.app",
+        "camera_calib_lab.capture",
+        "camera_calib_lab.detection",
+        "camera_calib_lab.experiments",
+        "camera_calib_lab.io.image_io",
+        "camera_calib_lab.methods",
+        "camera_calib_lab.pipelines",
+        "camera_calib_lab.reports",
+        "camera_calib_lab.simulation",
+        "camera_calib_lab.targets",
+    )
+
+    for root in (SOLVERS_ROOT / "mono", SOLVERS_ROOT / "stereo"):
+        for path in sorted(root.glob("*.py")):
+            if path.name == "__init__.py":
+                continue
+            for module in _imports(path):
+                assert not module.startswith(disallowed_prefixes), (
+                    f"{path.relative_to(REPO_ROOT)} imports {module}; solvers should consume "
+                    "ObservationSet contracts instead of image/capture/detection layers"
+                )
