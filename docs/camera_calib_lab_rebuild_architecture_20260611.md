@@ -897,6 +897,7 @@ uv run camera-calib-lab compare mono --config experiments/definitions/mono_metho
 uv run camera-calib-lab compare stereo --config experiments/definitions/stereo_method_compare.yaml
 uv run camera-calib-lab experiment run --config experiments/definitions/synthetic_mono_smoke.yaml
 uv run camera-calib-lab package export --run runs/experiments/local_stereo_method_compare
+uv run camera-calib-lab inspect review --artifact runs/experiments/local_stereo_method_compare/result.json
 ```
 
 Convenience flags are fine, but every important command should be reproducible from a saved config.

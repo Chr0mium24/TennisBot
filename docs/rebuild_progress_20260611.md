@@ -263,6 +263,8 @@ Results:
 - Expanded simulation CLI integration coverage to 5 tests; `uv run pytest tests/integration/test_simulate_cli.py -q` passed after the simulation command completion work.
 - Implemented the top-level `detect run` CLI surface promised by the architecture tree; it reuses the same detector execution path as `capture detect`, can resolve a detector from `--method`, and writes standard `ObservationSet` JSON.
 - Added regression coverage for `detect run` and top-level help visibility; the full Python suite is now 85 tests.
+- Implemented `inspect review`, a CLI surface for the existing review app wrapper that prints the static TypeScript/Bun review UI manifest, artifact URL, and Bun serve command.
+- Added integration coverage for top-level `inspect` visibility and `inspect review` manifest output; the full Python suite is now 87 tests.
 
 ## Next Implementation Slice
 

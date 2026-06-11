@@ -7,6 +7,7 @@ from typing import Any, Sequence
 
 from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
+from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.audit import audit_capture_session
 from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_passive_capture
 from camera_calib_lab.contracts.camera import CameraSpec
@@ -166,6 +167,15 @@ def build_parser() -> argparse.ArgumentParser:
     simulate_predict.add_argument("--session", required=True)
     simulate_predict.add_argument("--output", required=True)
     simulate_predict.set_defaults(handler=simulate_predict_run)
+
+    inspect = subparsers.add_parser("inspect", help="Inspect local artifacts and review UI entry points.")
+    inspect_subparsers = inspect.add_subparsers(dest="inspect_command", required=True)
+    inspect_review = inspect_subparsers.add_parser("review", help="Print the static review UI manifest for an artifact.")
+    inspect_review.add_argument("--artifact", default="")
+    inspect_review.add_argument("--repo-root", default=".")
+    inspect_review.add_argument("--host", default="127.0.0.1")
+    inspect_review.add_argument("--port", type=int, default=4173)
+    inspect_review.set_defaults(handler=inspect_review_run)
 
     hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
     hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
@@ -412,6 +422,18 @@ def simulate_predict_run(args: argparse.Namespace) -> int:
     manifest = run_session_prediction(Path(args.session), Path(args.output))
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
+
+
+def inspect_review_run(args: argparse.Namespace) -> int:
+    artifact_path = Path(args.artifact) if args.artifact else None
+    manifest = review_app_manifest(
+        Path(args.repo_root),
+        artifact_path=artifact_path,
+        host=str(args.host),
+        port=int(args.port),
+    )
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0 if manifest.get("status") in {"ready", "partial"} else 1
 
 
 def capture_passive(args: argparse.Namespace) -> int:
