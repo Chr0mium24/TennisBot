@@ -319,6 +319,9 @@ Results:
 - Synced `docs/completion_audit_20260611.md` with the legacy-isolation guard, CLI surface contract, experiment config validation, and current validation counts.
 - `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the completion-audit sync; the full Python suite remains 136 tests and the frontend suite remains 3 Bun tests.
 - Synced `README.md` with the current 136-test Python suite, Bun test/build commands, CLI/config validation, runtime package mono/stereo contract, architecture-boundary guards, and the remaining real hardware completion blocker.
+- Added an experiment definition contract test for every `experiments/definitions/*.yaml`; each definition must pass config validation, use an experiment id matching its filename, write to `runs/experiments/<id>`, reference registered method ids, reference registered metric ids, and keep dataset topology aligned with method topology.
+- `uv run pytest tests/unit/test_experiment_config.py tests/integration/test_experiment_definition_contract.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_simulate_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the experiment definition contract work.
+- `uv run pytest -q` passed after the experiment definition contract work; the full Python suite is now 146 tests.
 
 ## Next Implementation Slice
 
