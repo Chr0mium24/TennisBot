@@ -1,8 +1,19 @@
 from __future__ import annotations
 
+from pathlib import Path
+from typing import Any
+
 from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
-from camera_calib_lab.experiments.config import ExperimentConfig
+from camera_calib_lab.experiments.config import ExperimentConfig, experiment_config_from_mapping
+from camera_calib_lab.experiments.report import experiment_summary_markdown
+from camera_calib_lab.io.json_io import write_json
+from camera_calib_lab.io.yaml_io import read_yaml, write_yaml
+from camera_calib_lab.registries.loader import load_builtin_plugins
+from camera_calib_lab.registries.methods import method_registry
+from camera_calib_lab.registries.solvers import solver_registry
+from camera_calib_lab.registries.targets import target_registry
+from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations
 
 
 def dry_run_experiment(config: ExperimentConfig, run_id: str) -> ExperimentResult:
@@ -15,3 +26,104 @@ def dry_run_experiment(config: ExperimentConfig, run_id: str) -> ExperimentResul
         metrics={},
         caveats=("experiment runner skeleton is not implemented yet",),
     )
+
+
+def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> ExperimentResult:
+    raw_config = read_yaml(config_path)
+    config = experiment_config_from_mapping(raw_config)
+    run_dir = output_dir or Path(str(config.outputs.get("run_dir") or f"runs/experiments/{config.experiment_id}"))
+    run_dir.mkdir(parents=True, exist_ok=True)
+
+    if config.dataset.get("source") == "synthetic" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_mono_experiment(config, run_dir)
+    else:
+        result = dry_run_experiment(config, run_id=run_dir.name)
+        manifest = {
+            "status": "blocked",
+            "reason": "only synthetic mono experiments are implemented in this slice",
+        }
+
+    write_yaml(run_dir / "config.yaml", raw_config)
+    write_json(run_dir / "manifest.json", manifest)
+    write_json(run_dir / "result.json", result.to_json_dict())
+    (run_dir / "summary.md").write_text(experiment_summary_markdown(result), encoding="utf-8")
+    return result
+
+
+def run_synthetic_mono_experiment(config: ExperimentConfig, run_dir: Path) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    seed = int(config.dataset.get("seed", 20260611))
+    image_size = tuple(config.dataset.get("image_size", (640, 480)))
+    method_rows = []
+    failures = []
+    ground_truth_by_method: dict[str, Any] = {}
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "method is not mono"})
+            continue
+        target = target_registry.get(method.target_id)
+        observations, ground_truth = synthetic_mono_observations(
+            observation_id=f"{config.experiment_id}:{method_id}",
+            target_type=target.target_type,
+            image_size=(int(image_size[0]), int(image_size[1])),
+            seed=seed,
+        )
+        solver = solver_registry.get(method.solver_id)
+        calibration = solver.solve(observations)
+        write_json(artifact_dir / f"{method_id.replace('.', '_')}_observations.json", observations.to_json_dict())
+        write_json(artifact_dir / f"{method_id.replace('.', '_')}_calibration.json", calibration.to_json_dict())
+        ground_truth_by_method[method_id] = ground_truth
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": str(calibration.status),
+                "metrics": calibration.metrics,
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows)
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=("synthetic observations bypass image rendering and detector plugins",),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "ground_truth": ground_truth_by_method,
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def rank_method_rows(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    ranked = sorted(
+        rows,
+        key=lambda row: float(row.get("metrics", {}).get("validation_rms_px") or float("inf")),
+    )
+    return [
+        {
+            "rank": index + 1,
+            "method": str(row["method"]),
+            "score": float(row.get("metrics", {}).get("validation_rms_px") or float("inf")),
+            "primary_metric": "validation_rms_px",
+        }
+        for index, row in enumerate(ranked)
+    ]

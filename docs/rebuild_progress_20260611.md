@@ -12,10 +12,37 @@ Date: 2026-06-11
 - Added internal registries for targets, detectors, solvers, methods, metrics, and simulators.
 - Added initial built-in plugin ids for checkerboard, ChArUco, circle grid, and phase-screen workflows.
 - Added default capture configs and first experiment definition files.
+- Implemented the first real closed loop: synthetic mono observations -> OpenCV mono intrinsics solver -> standard experiment artifacts.
 
 ## Current State
 
 The project now has the architectural skeleton needed to port real algorithms without preserving the old workflow-script architecture.
+
+## Verification Results
+
+Commands run on 2026-06-11:
+
+```bash
+uv sync
+uv run pytest
+uv run python -m py_compile $(rg --files -g '*.py' src tests)
+uv run camera-calib-lab plugins list
+uv run camera-calib-lab experiment run \
+  --config experiments/definitions/synthetic_mono_smoke.yaml \
+  --output runs/experiments/synthetic_mono_smoke
+```
+
+Results:
+
+- `uv sync` completed successfully and generated the root `uv.lock`.
+- `uv run pytest` passed: 8 tests.
+- `py_compile` passed for all Python files under `src/` and `tests/`.
+- `camera-calib-lab plugins list` reported built-in target, detector, solver, method, metric, and simulator ids.
+- `synthetic_mono_smoke` wrote `config.yaml`, `manifest.json`, `result.json`, `summary.md`, and method artifacts.
+- `synthetic_mono_smoke` status: `ready`.
+- Primary metric: `validation_rms_px`.
+- Current recommendation: `checkerboard.mono.opencv`.
+- Current smoke RMS: `0.06601786012433561 px` for both checkerboard and ChArUco synthetic observation paths.
 
 ## Next Implementation Slice
 
@@ -23,3 +50,11 @@ The project now has the architectural skeleton needed to port real algorithms wi
 2. Implement `mono.opencv_intrinsics` against `ObservationSet`.
 3. Generate a synthetic mono fixture and make `synthetic_mono_smoke` write `config.yaml`, `manifest.json`, `result.json`, and `summary.md`.
 4. Port phase target asset generation and phase decode behind the `phase.multifrequency_decode` detector id.
+
+Updated next slice:
+
+1. Port ChArUco target image generation and OpenCV detection into `targets/charuco.py` and `detection/charuco.py`.
+2. Add rendered synthetic passive images so detector plugins are exercised instead of bypassed.
+3. Implement stereo synthetic observations and `stereo.opencv_extrinsics`.
+4. Make `synthetic_stereo_smoke` produce the same standard artifact contract.
+5. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
