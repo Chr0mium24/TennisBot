@@ -1,0 +1,32 @@
+[project]
+name = "board-camera-console"
+version = "0.1.0"
+description = "Board-side camera preview, recording, files, and service console."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "opencv-python>=4.13.0.92",
+    "pydantic>=2.0.0",
+    "python-multipart>=0.0.29",
+    "uvicorn>=0.34.0",
+]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+py-modules = []
+
+[tool.setuptools.packages.find]
+where = [".", "src"]
+include = ["board*", "boardweb*"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]

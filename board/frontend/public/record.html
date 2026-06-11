@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Board Record</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>录制模式</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">IDLE</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a href="/">总览</a>
+    <a class="active" href="/record">录制模式</a>
+    <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
+  </nav>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-record" id="btnRecord">Start Record</button>
+      <button class="btn-primary" id="btnPreview">Live Preview</button>
+      <button class="btn-light" id="btnSnap">Snapshot</button>
+      <label class="toggle-label" title="Start live preview automatically after recording starts">
+        <input id="autoPreviewToggle" type="checkbox">
+        Auto Preview
+      </label>
+    </div>
+  </div>
+
+  <div class="cameras">
+    <div class="cam-panel panel">
+      <div class="panel-title"><h2>Camera 1</h2><span>Preview</span></div>
+      <div class="cam-view"><img id="cam1img" alt="Camera 1" src=""></div>
+    </div>
+    <div class="cam-panel panel">
+      <div class="panel-title"><h2>Camera 2</h2><span>Preview</span></div>
+      <div class="cam-view"><img id="cam2img" alt="Camera 2" src=""></div>
+    </div>
+  </div>
+
+  <div class="recordings panel">
+    <div class="rec-head">
+      <h2>Recordings</h2>
+      <div class="batch-controls">
+        <button class="btn-light" id="btnSelectAll">Select All</button>
+        <button class="btn-primary" id="btnDownload" disabled>Download</button>
+        <button class="btn-danger" id="btnDelete" disabled>Delete</button>
+      </div>
+    </div>
+    <div id="recList" class="empty">Loading...</div>
+  </div>
+</div>
+
+<div class="modal hidden" id="formatModal">
+  <div class="dialog">
+    <h3>Choose Download Format</h3>
+    <p id="formatSummary">Select the format to package into a ZIP file.</p>
+    <div class="format-grid">
+      <button class="format-btn" data-download-format="mp4">
+        <strong>MP4</strong>
+        <span>Original camera files, ready for playback.</span>
+      </button>
+    </div>
+    <div class="dialog-footer">
+      <button class="btn-light" id="btnCloseFormatModal">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal hidden" id="previewModal">
+  <div class="dialog preview-dialog">
+    <h3 id="recordingPreviewTitle">Recording Preview</h3>
+    <p>Playback preview is available when the system is idle.</p>
+    <div class="video-grid" id="recordingVideos"></div>
+    <div class="dialog-footer">
+      <button class="btn-light" id="btnCloseRecordingPreview">Close</button>
+    </div>
+  </div>
+</div>
+
+<script type="module" src="/static/record.js"></script>
+</body>
+</html>

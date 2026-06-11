@@ -1,0 +1,20 @@
+[Unit]
+Description=TennisBot board management web service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/userdata/board_web
+Environment=PATH=/userdata/python/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+Environment=LD_LIBRARY_PATH=/userdata/python/lib
+Environment=TENNISBOT_APP_ROOT=/userdata/board_web
+Environment=TENNISBOT_RECORDING_DIR=/userdata/recordings
+Environment=TENNISBOT_SNAPSHOT_DIR=/tmp/board_web_snapshots
+ExecStartPre=/bin/mkdir -p /userdata/recordings /tmp/board_web_snapshots
+ExecStart=/userdata/python/bin/python3 /userdata/board_web/run_server.py
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
