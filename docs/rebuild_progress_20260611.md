@@ -288,6 +288,9 @@ Results:
 - Added AST architecture-boundary regression tests that keep `cli.py` as a thin command registry adapter, require command modules to route domain work through `pipelines/`, and verify every command module is registered by `commands.configure_commands`.
 - `uv run pytest tests/unit/test_architecture_boundaries.py -q` passed after adding the architecture boundary guard: 3 tests.
 - `uv run pytest tests/unit/test_architecture_boundaries.py tests/integration/test_cli_plugins.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, and `uv run pytest -q` passed after the architecture-boundary guard; the full Python suite is now 92 tests.
+- Expanded the architecture-boundary guard so mono/stereo method and solver plugins must live under topology directories, registered solver IDs must start with their topology, and registered method IDs/solver links must match their topology instead of relying on filename conventions.
+- `uv run pytest tests/unit/test_architecture_boundaries.py tests/unit/test_registries.py tests/integration/test_cli_plugins.py tests/integration/test_calibrate_compare_cli.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the mono/stereo topology guard.
+- `uv run pytest -q` passed after the mono/stereo topology guard; the full Python suite is now 94 tests.
 
 ## Next Implementation Slice
 
