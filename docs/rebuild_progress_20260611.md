@@ -313,6 +313,9 @@ Results:
 - Added a CLI surface contract test for the documented top-level command groups, key subcommands, and config/artifact path flags, so parser refactors cannot silently remove planned user-facing entry points.
 - `uv run pytest tests/integration/test_cli_surface_contract.py tests/integration/test_cli_plugins.py tests/integration/test_capture_passive_cli.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the CLI surface contract.
 - `uv run pytest -q` passed after the CLI surface contract; the full Python suite is now 127 tests.
+- Added experiment config validation for required `id`/`title`, non-empty method ids, and mapping-shaped `dataset`/`metrics`/`outputs` fields so config-driven CLI paths fail with clear `ValueError`s instead of implicit key/type errors.
+- `uv run pytest tests/unit/test_experiment_config.py tests/integration/test_cli_surface_contract.py tests/integration/test_experiment_artifact_contract.py tests/integration/test_calibrate_compare_cli.py tests/integration/test_simulate_cli.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the experiment config validation work.
+- `uv run pytest -q` passed after the experiment config validation work; the full Python suite is now 136 tests.
 
 ## Next Implementation Slice
 
