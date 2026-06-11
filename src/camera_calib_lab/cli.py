@@ -143,6 +143,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--phase", default="captures/local/hardware_phase_session")
     hardware_status.add_argument("--phase-comparison", default="runs/experiments/hardware_phase_gate_compare")
     hardware_status.add_argument("--validation-output", default="runs/experiments/hardware_validation.json")
+    hardware_status.add_argument("--evidence-output", default="runs/experiments/hardware_evidence.md")
     hardware_status.add_argument("--min-accepted-views", type=int, default=10)
     hardware_status.add_argument("--min-phase-views", type=int, default=3)
     hardware_status.add_argument("--output", default="")
@@ -546,6 +547,7 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         phase_dir=Path(args.phase),
         phase_comparison_dir=Path(args.phase_comparison),
         validation_output=Path(args.validation_output),
+        evidence_output=Path(args.evidence_output),
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
     )

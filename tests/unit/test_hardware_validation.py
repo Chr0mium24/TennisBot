@@ -345,6 +345,7 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
         phase_dir=tmp_path / "phase",
         phase_comparison_dir=tmp_path / "phase_comparison",
         validation_output=tmp_path / "hardware_validation.json",
+        evidence_output=tmp_path / "hardware_evidence.md",
         video_paths=[video0],
         env={"DISPLAY": ":0"},
     )
@@ -357,8 +358,13 @@ def test_hardware_status_reports_next_commands_when_artifacts_missing(tmp_path: 
     assert any("hardware probe" in command for command in result["next_commands"])
     assert any("capture phase-gui" in command for command in result["next_commands"])
     assert any("phase.mono.reprojection.strict,phase.mono.reprojection.relaxed" in command for command in result["next_commands"])
-    assert "--capture-audit" in result["next_commands"][-1]
-    assert "--markdown-output" in result["next_commands"][-1]
+    assert str(tmp_path / "hardware_validation.json") in result["missing_paths"]
+    assert str(tmp_path / "hardware_validation.md") in result["missing_paths"]
+    assert str(tmp_path / "hardware_evidence.md") in result["missing_paths"]
+    assert "--capture-audit" in result["next_commands"][-2]
+    assert "--markdown-output" in result["next_commands"][-2]
+    assert "hardware evidence" in result["next_commands"][-1]
+    assert "--validation" in result["next_commands"][-1]
 
 
 def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -> None:
@@ -371,6 +377,7 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
         phase_dir=tmp_path / "phase",
         phase_comparison_dir=tmp_path / "phase_comparison",
         validation_output=tmp_path / "hardware_validation.json",
+        evidence_output=tmp_path / "hardware_evidence.md",
         video_paths=[],
         env={},
     )
@@ -380,6 +387,7 @@ def test_hardware_status_markdown_summarizes_missing_artifacts(tmp_path: Path) -
     assert "# Hardware Validation Status" in markdown
     assert "`" + str(tmp_path / "phase" / "capture_manifest.json") + "`" in markdown
     assert "capture phase-gui" in markdown
+    assert "hardware evidence" in markdown
     assert "display environment exists" in markdown
 
 

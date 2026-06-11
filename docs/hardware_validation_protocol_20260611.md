@@ -32,6 +32,8 @@ uv run camera-calib-lab hardware status \
   --markdown-output runs/experiments/hardware_status.md
 ```
 
+The status report remains `partial` until the final validation JSON, validation Markdown, and evidence Markdown have all been saved.
+
 ## Passive Mono Validation
 
 ```bash

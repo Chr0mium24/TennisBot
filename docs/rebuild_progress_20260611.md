@@ -203,6 +203,7 @@ Results:
 - `uv run pytest -q` passed after saved probe report validation work: 57 tests.
 - Added `hardware evidence` to turn a saved `hardware_validation.json` into a completion-audit Markdown evidence file. The command writes evidence for both pass and fail cases, but returns success only when `accepted=true`.
 - Replaced the remaining stereo rectification placeholder module with the actual `rectification_y_residuals` helper used by the OpenCV stereo extrinsics solver.
+- Tightened `hardware status` so completion remains `partial` until `hardware_validation.json`, `hardware_validation.md`, and `hardware_evidence.md` are saved, and the generated next commands include the final `hardware evidence` step.
 
 ## Next Implementation Slice
 

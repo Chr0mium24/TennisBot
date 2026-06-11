@@ -104,6 +104,7 @@ def hardware_status_report(
     phase_dir: Path = Path("captures/local/hardware_phase_session"),
     phase_comparison_dir: Path = Path("runs/experiments/hardware_phase_gate_compare"),
     validation_output: Path = Path("runs/experiments/hardware_validation.json"),
+    evidence_output: Path = Path("runs/experiments/hardware_evidence.md"),
     min_accepted_views: int = 10,
     min_phase_views: int = 3,
     video_paths: list[Path] | None = None,
@@ -121,7 +122,6 @@ def hardware_status_report(
         min_accepted_views=min_accepted_views,
         min_phase_views=min_phase_views,
     )
-    accepted = bool(probe["accepted"] and validation["accepted"])
     missing = missing_hardware_paths(
         probe_report_path,
         capture_dir,
@@ -130,7 +130,11 @@ def hardware_status_report(
         comparison_dir,
         phase_dir,
         phase_comparison_dir,
+        validation_output,
+        evidence_output,
     )
+    final_reports_saved = not missing_final_report_paths(validation_output, evidence_output)
+    accepted = bool(probe["accepted"] and validation["accepted"] and final_reports_saved)
     next_commands = hardware_next_commands(
         probe_report_path=probe_report_path,
         capture_dir=capture_dir,
@@ -140,6 +144,7 @@ def hardware_status_report(
         phase_dir=phase_dir,
         phase_comparison_dir=phase_comparison_dir,
         validation_output=validation_output,
+        evidence_output=evidence_output,
     )
     return {
         "schema_version": 1,
@@ -151,7 +156,7 @@ def hardware_status_report(
         "next_commands": next_commands if not accepted else [],
         "notes": [
             "status is non-invasive: it does not open the camera or read frames",
-            "accepted=true requires real, non-dry-run passive capture plus ready passive and phase comparison outputs",
+            "accepted=true requires real, non-dry-run passive capture plus ready passive/phase comparison outputs and saved final validation evidence",
         ],
     }
 
@@ -164,6 +169,8 @@ def missing_hardware_paths(
     comparison_dir: Path,
     phase_dir: Path,
     phase_comparison_dir: Path,
+    validation_output: Path,
+    evidence_output: Path,
 ) -> list[Path]:
     required = [
         probe_report_path,
@@ -187,8 +194,15 @@ def missing_hardware_paths(
         phase_comparison_dir / "prediction.json",
         phase_comparison_dir / "artifacts" / "ranking.csv",
         phase_comparison_dir / "artifacts" / "ranking.svg",
+        validation_output,
+        validation_output.with_suffix(".md"),
+        evidence_output,
     ]
     return [path for path in required if not path.exists()]
+
+
+def missing_final_report_paths(validation_output: Path, evidence_output: Path) -> list[Path]:
+    return [path for path in [validation_output, validation_output.with_suffix(".md"), evidence_output] if not path.exists()]
 
 
 def hardware_next_commands(
@@ -200,6 +214,7 @@ def hardware_next_commands(
     phase_dir: Path,
     phase_comparison_dir: Path,
     validation_output: Path,
+    evidence_output: Path,
 ) -> list[str]:
     commands = []
     validation_markdown_output = validation_output.with_suffix(".md")
@@ -214,6 +229,7 @@ def hardware_next_commands(
             f"uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output {phase_dir} --views 3 --device 0",
             f"uv run camera-calib-lab compare mono --session {phase_dir} --methods phase.mono.reprojection.strict,phase.mono.reprojection.relaxed --output {phase_comparison_dir}",
             f"uv run camera-calib-lab hardware validate --probe-report {probe_report_path} --capture {capture_dir} --capture-audit {capture_audit_path} --calibration {calibration_dir} --comparison {comparison_dir} --phase {phase_dir} --phase-comparison {phase_comparison_dir} --output {validation_output} --markdown-output {validation_markdown_output}",
+            f"uv run camera-calib-lab hardware evidence --validation {validation_output} --output {evidence_output}",
         ]
     )
     return commands

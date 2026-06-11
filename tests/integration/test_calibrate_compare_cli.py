@@ -180,6 +180,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     probe_path = tmp_path / "hardware_probe.json"
     report_path = tmp_path / "hardware_status.json"
     markdown_path = tmp_path / "hardware_status.md"
+    validation_path = tmp_path / "hardware_validation.json"
+    evidence_path = tmp_path / "hardware_evidence.md"
 
     exit_code = main(
         [
@@ -199,6 +201,10 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
             str(tmp_path / "phase"),
             "--phase-comparison",
             str(tmp_path / "phase_comparison"),
+            "--validation-output",
+            str(validation_path),
+            "--evidence-output",
+            str(evidence_path),
             "--output",
             str(report_path),
             "--markdown-output",
@@ -212,12 +218,17 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert report["status"] in {"ready", "partial"}
     assert report["next_commands"]
     assert report["missing_paths"][0] == str(probe_path)
+    assert str(validation_path) in report["missing_paths"]
+    assert str(validation_path.with_suffix(".md")) in report["missing_paths"]
+    assert str(evidence_path) in report["missing_paths"]
     assert "hardware probe" in report["next_commands"][0]
     assert any("capture phase-gui" in command for command in report["next_commands"])
     assert any("--phase-comparison" in command for command in report["next_commands"])
-    assert "--capture-audit" in report["next_commands"][-1]
-    assert "--probe-report" in report["next_commands"][-1]
-    assert "--markdown-output" in report["next_commands"][-1]
+    assert "--capture-audit" in report["next_commands"][-2]
+    assert "--probe-report" in report["next_commands"][-2]
+    assert "--markdown-output" in report["next_commands"][-2]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown
-    assert "hardware validate" in report["next_commands"][-1]
+    assert "hardware validate" in report["next_commands"][-2]
+    assert "hardware evidence" in report["next_commands"][-1]
+    assert str(evidence_path) in report["next_commands"][-1]
