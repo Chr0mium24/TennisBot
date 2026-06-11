@@ -14,6 +14,8 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
+from camera_calib_lab.packaging.export import export_runtime_package
+from camera_calib_lab.packaging.verify import verify_runtime_package
 from camera_calib_lab.targets.checkerboard import write_checkerboard_image
 from camera_calib_lab.targets.charuco import write_charuco_board_image
 
@@ -50,6 +52,17 @@ def build_parser() -> argparse.ArgumentParser:
     run_experiment.add_argument("--config", required=True)
     run_experiment.add_argument("--output", default="")
     run_experiment.set_defaults(handler=experiment_run)
+
+    package = subparsers.add_parser("package", help="Export and verify runtime calibration packages.")
+    package_subparsers = package.add_subparsers(dest="package_command", required=True)
+    export_package = package_subparsers.add_parser("export", help="Export a runtime package from an experiment run.")
+    export_package.add_argument("--run", required=True)
+    export_package.add_argument("--output", required=True)
+    export_package.set_defaults(handler=package_export)
+    verify_package = package_subparsers.add_parser("verify", help="Verify a runtime package directory.")
+    verify_package.add_argument("--package-dir", required=True)
+    verify_package.add_argument("--output", default="")
+    verify_package.set_defaults(handler=package_verify)
 
     return parser
 
@@ -98,3 +111,16 @@ def experiment_run(args: argparse.Namespace) -> int:
     result = run_experiment_config(Path(args.config), output)
     print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
     return 0 if str(result.status) in {"ready", "partial"} else 1
+
+
+def package_export(args: argparse.Namespace) -> int:
+    package = export_runtime_package(Path(args.run), Path(args.output))
+    print(json.dumps(package.to_json_dict(), indent=2, sort_keys=True))
+    return 0 if str(package.status) == "ready" else 1
+
+
+def package_verify(args: argparse.Namespace) -> int:
+    output = Path(args.output) if args.output else None
+    result = verify_runtime_package(Path(args.package_dir), output)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result.get("accepted") else 1

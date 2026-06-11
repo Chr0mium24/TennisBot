@@ -59,6 +59,10 @@ Results:
 - Rendered passive smoke detection success rate: `1.0` for checkerboard and ChArUco.
 - Rendered passive smoke validation RMS: `2.4457252715925075 px` for checkerboard and `2.4751411412193693 px` for ChArUco.
 - `uv run pytest` passed after rendered passive smoke work: 14 tests.
+- Runtime package export now reads an experiment recommendation and writes `package.json`, `calibration.json`, `stereo.json` or `mono.json`, `verification.json`, and `summary.md`.
+- `camera-calib-lab package export --run runs/experiments/synthetic_stereo_smoke --output calibration_packages/synthetic_stereo_smoke` completed with status `ready`.
+- `camera-calib-lab package verify --package-dir calibration_packages/synthetic_stereo_smoke` accepted the exported package.
+- `uv run pytest` passed after runtime package export work: 15 tests.
 
 ## Next Implementation Slice
 
@@ -86,7 +90,7 @@ Updated next slice:
 Updated next slice:
 
 1. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
-2. Add runtime package export from the synthetic stereo result.
-3. Replace stereo proxy metrics with explicit epipolar and rectification residual computations.
-4. Add detector-backed stereo passive smoke using paired rendered views.
+2. Replace stereo proxy metrics with explicit epipolar and rectification residual computations.
+3. Add detector-backed stereo passive smoke using paired rendered views.
+4. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
 5. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
