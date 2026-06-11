@@ -40,7 +40,7 @@ def test_top_level_cli_lists_the_documented_command_surface(capsys: pytest.Captu
     ("command", "subcommands"),
     (
         ("target", ("generate", "inspect")),
-        ("capture", ("passive", "passive-gui", "phase-gui", "audit", "detect")),
+        ("capture", ("passive", "passive-gui", "phase-gui", "audit", "audit-phase", "detect")),
         ("detect", ("run",)),
         ("calibrate", ("run",)),
         ("compare", ("mono", "stereo")),

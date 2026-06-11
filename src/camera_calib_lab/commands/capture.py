@@ -6,6 +6,7 @@ from pathlib import Path
 
 from camera_calib_lab.pipelines.capture_pipeline import (
     audit_capture_session_path,
+    audit_phase_photometric_session_path,
     run_passive_capture_from_config,
     run_passive_capture_gui_from_config,
     run_phase_capture_gui_from_config,
@@ -44,6 +45,10 @@ def configure_capture(subparsers: argparse._SubParsersAction[argparse.ArgumentPa
     audit_capture.add_argument("--session", required=True)
     audit_capture.add_argument("--output", default="")
     audit_capture.set_defaults(handler=capture_audit)
+    audit_phase_capture = capture_subparsers.add_parser("audit-phase", help="Audit phase capture photometric quality.")
+    audit_phase_capture.add_argument("--session", required=True)
+    audit_phase_capture.add_argument("--output", default="")
+    audit_phase_capture.set_defaults(handler=capture_audit_phase)
     detect_capture = capture_subparsers.add_parser("detect", help="Run the configured detector on a captured session.")
     detect_capture.add_argument("--session", required=True)
     detect_capture.add_argument("--detector", default="")
@@ -89,6 +94,15 @@ def capture_phase_gui(args: argparse.Namespace) -> int:
 
 def capture_audit(args: argparse.Namespace) -> int:
     result = audit_capture_session_path(
+        session_path=Path(args.session),
+        output_path=Path(args.output) if args.output else None,
+    )
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result.get("status") == "ready" else 1
+
+
+def capture_audit_phase(args: argparse.Namespace) -> int:
+    result = audit_phase_photometric_session_path(
         session_path=Path(args.session),
         output_path=Path(args.output) if args.output else None,
     )

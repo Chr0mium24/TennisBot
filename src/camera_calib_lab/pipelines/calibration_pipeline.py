@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from camera_calib_lab.capture.phase_quality import audit_phase_photometric_session, should_auto_phase_photometric_audit
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.registries.detectors import detector_registry
@@ -29,19 +30,28 @@ def run_calibration_session(
         raise ValueError(f"{resolved_method_id} expects target {method.target_id}, but session uses {session.target.target_id}")
     detector = detector_registry.get(method.detector_id)
     solver = solver_registry.get(method.solver_id)
-    observations = detector.detect(session)
-    calibration = solver.solve(observations)
     output = output_dir or Path("runs/calibrations") / f"{session.session_id}_{safe_id(resolved_method_id)}"
     output.mkdir(parents=True, exist_ok=True)
+    phase_audit = None
+    phase_audit_path = None
+    if should_auto_phase_photometric_audit(session):
+        phase_audit = audit_phase_photometric_session(session)
+        phase_audit_path = output / "phase_photometric_audit.json"
+        write_json(phase_audit_path, phase_audit)
+    observations = detector.detect(session)
+    calibration = solver.solve(observations)
     observations_path = output / "observations.json"
     calibration_path = output / "calibration.json"
     manifest_path = output / "manifest.json"
     summary_path = output / "summary.md"
     write_json(observations_path, observations.to_json_dict())
     write_json(calibration_path, calibration.to_json_dict())
+    status = str(calibration.status)
+    if status == "ready" and phase_audit is not None and phase_audit.get("status") != "ready":
+        status = "partial"
     manifest = {
         "schema_version": 1,
-        "status": str(calibration.status),
+        "status": status,
         "session": str(session_path),
         "method": resolved_method_id,
         "target": session.target.to_json_dict(),
@@ -54,6 +64,13 @@ def run_calibration_session(
         },
         "metrics": calibration.metrics,
     }
+    if phase_audit is not None:
+        manifest["artifacts"]["phase_photometric_audit"] = str(phase_audit_path)
+        manifest["phase_photometric_audit"] = {
+            "status": phase_audit.get("status"),
+            "summary": phase_audit.get("summary", {}),
+            "failed_gates": [gate for gate in phase_audit.get("gates", []) if not gate.get("accepted")],
+        }
     write_json(manifest_path, manifest)
     summary_path.write_text(calibration_summary_markdown(manifest), encoding="utf-8")
     return manifest
@@ -94,5 +111,19 @@ def calibration_summary_markdown(manifest: dict[str, object]) -> str:
     ]
     if isinstance(metrics, dict):
         lines.extend(f"- {key}: {value}" for key, value in sorted(metrics.items()))
+    phase_audit = manifest.get("phase_photometric_audit")
+    if isinstance(phase_audit, dict):
+        lines.extend(
+            [
+                "",
+                "## Phase Photometric Audit",
+                "",
+                f"- status: {phase_audit.get('status')}",
+            ]
+        )
+        failed_gates = phase_audit.get("failed_gates", [])
+        if isinstance(failed_gates, list) and failed_gates:
+            lines.append("- failed gates:")
+            lines.extend(f"  - {gate.get('name')}: value={gate.get('value')}, threshold={gate.get('threshold')}" for gate in failed_gates)
     lines.append("")
     return "\n".join(lines)

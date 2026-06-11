@@ -7,6 +7,7 @@ from typing import Any
 from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.capture.audit import audit_capture_session
+from camera_calib_lab.capture.phase_quality import audit_phase_photometric_session
 from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_passive_capture
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.io.json_io import write_json
@@ -90,6 +91,14 @@ def run_phase_capture_gui_from_config(
 def audit_capture_session_path(session_path: Path, output_path: Path | None = None) -> dict[str, Any]:
     session = read_capture_session(session_path)
     result = audit_capture_session(session)
+    if output_path is not None:
+        write_json(output_path, result)
+    return result
+
+
+def audit_phase_photometric_session_path(session_path: Path, output_path: Path | None = None) -> dict[str, Any]:
+    session = read_capture_session(session_path)
+    result = audit_phase_photometric_session(session)
     if output_path is not None:
         write_json(output_path, result)
     return result
