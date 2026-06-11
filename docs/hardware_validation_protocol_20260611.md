@@ -42,7 +42,7 @@ The status report remains `partial` until the final validation JSON, validation 
 Its generated `hardware finalize` command reuses the status JSON/Markdown, hardware-audit, and completion-audit output paths so the final reports stay in one evidence bundle.
 `hardware finalize` writes the completion-audit gate JSON/Markdown itself, verifies the completion audit document can be safely updated, and accepted runs update this rebuild audit to an audit-ready state through the same gate.
 The generated final `hardware audit` command remains available as an explicit rerun of the same gate.
-`hardware complete` is a read-only final bundle check: it verifies the accepted status-bound evidence, the accepted hardware completion-audit JSON/Markdown, and the updated completion audit document before the active rebuild goal is marked complete.
+`hardware complete` is an artifact-only final bundle verifier: it does not reopen cameras or regenerate captures, but it verifies the accepted status-bound evidence, the accepted hardware completion-audit JSON/Markdown, the updated completion audit document, and its own saved bundle JSON/Markdown before the active rebuild goal is marked complete.
 If `hardware status` is run with custom accepted-view thresholds, the generated `hardware finalize` command preserves those thresholds.
 The status JSON and Markdown record the exact input paths, audit output paths, completion-bundle output paths, completion-audit paths, and thresholds used for the final gate.
 
@@ -155,7 +155,7 @@ uv run camera-calib-lab hardware finalize \
   --completion-audit-output docs/completion_audit_20260611.md
 ```
 
-Then run the read-only completion bundle verifier:
+Then run the artifact-only completion bundle verifier, which writes and verifies the final bundle JSON/Markdown:
 
 ```bash
 uv run camera-calib-lab hardware complete \
