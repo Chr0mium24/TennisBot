@@ -109,15 +109,17 @@ CameraCalibLab/
 
       commands/
         __init__.py
-        target.py
-        capture.py
-        detect.py
         calibrate.py
-        simulate.py
-        experiment.py
+        capture.py
         compare.py
-        package.py
+        detect.py
+        experiment.py
+        hardware.py
         inspect.py
+        package.py
+        plugins.py
+        simulate.py
+        target.py
 
       contracts/
         __init__.py
@@ -241,13 +243,17 @@ CameraCalibLab/
 
       pipelines/
         __init__.py
-        target_pipeline.py
-        capture_pipeline.py
-        detection_pipeline.py
         calibration_pipeline.py
+        capture_pipeline.py
         comparison_pipeline.py
+        detection_pipeline.py
+        experiment_pipeline.py
+        hardware_pipeline.py
+        inspect_pipeline.py
         simulation_pipeline.py
         package_pipeline.py
+        plugin_pipeline.py
+        target_pipeline.py
 
       experiments/
         __init__.py
