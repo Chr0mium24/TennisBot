@@ -34,4 +34,12 @@ bun run build
 - runtime package export with JSON and OpenCV YAML;
 - TypeScript/Bun artifact review UI.
 
-See [the rebuild architecture](docs/camera_calib_lab_rebuild_architecture_20260611.md) for the implementation plan.
+## Documentation
+
+- [Rebuild architecture](docs/camera_calib_lab_rebuild_architecture_20260611.md): target architecture, plugin boundaries, and image data flow.
+- [Experiment architecture](docs/experiment_architecture.md): experiment contracts and artifact layout.
+- [Simulation architecture](docs/simulation_architecture.md): synthetic camera/display validation design.
+- [Method comparison protocol](docs/method_comparison_protocol.md): fair method comparison rules and required migration comparisons.
+- [Hardware validation protocol](docs/hardware_validation_protocol_20260611.md): real USB-camera evidence and final completion gate.
+- [Completion audit](docs/completion_audit_20260611.md): current rebuild status and remaining blocker.
+- [Rebuild progress](docs/rebuild_progress_20260611.md): implementation log and latest verification results.

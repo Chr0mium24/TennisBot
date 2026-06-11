@@ -99,7 +99,7 @@ runs/experiments/<comparison_id>/
   result.json
   summary.md
   artifacts/
-    rankings.csv
+    ranking.csv
     residuals.csv
     failed_views.csv
     overlays/

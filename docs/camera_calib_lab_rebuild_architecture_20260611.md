@@ -79,13 +79,13 @@ CameraCalibLab/
     default_stereo_capture.yaml
 
   docs/
-    architecture.md
-    capture_workflow.md
-    calibration_methods.md
+    camera_calib_lab_rebuild_architecture_20260611.md
     experiment_architecture.md
     simulation_architecture.md
     method_comparison_protocol.md
-    package_format.md
+    hardware_validation_protocol_20260611.md
+    completion_audit_20260611.md
+    rebuild_progress_20260611.md
 
   experiments/
     definitions/
