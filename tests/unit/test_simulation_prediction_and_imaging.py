@@ -9,6 +9,7 @@ from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.simulation.imaging_chain import ImagingChainConfig, apply_imaging_chain, write_degraded_image
 from camera_calib_lab.simulation.prediction import prediction_report_from_result
+from camera_calib_lab.simulation.synthetic_session import SyntheticSessionSimulator
 
 
 def test_imaging_chain_degrades_uint8_image(tmp_path: Path) -> None:
@@ -71,3 +72,19 @@ def test_prediction_report_scores_experiment_methods() -> None:
     assert report["best_method"] == "checkerboard.mono.opencv"
     assert report["overall_readiness_score"] > 0.8
     assert report["overall_failure_probability"] < 0.2
+
+
+def test_synthetic_session_simulator_returns_observations() -> None:
+    payload = SyntheticSessionSimulator().simulate(
+        {
+            "topology": "mono",
+            "target_type": "checkerboard",
+            "image_size": (320, 240),
+            "view_count": 4,
+        }
+    )
+
+    assert payload["status"] == "ready"
+    assert payload["observations"]["topology"] == "mono"
+    assert len(payload["observations"]["views"]) == 4
+    assert payload["ground_truth"]["image_size"] == [320, 240]

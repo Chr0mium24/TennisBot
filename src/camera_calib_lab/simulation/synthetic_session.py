@@ -16,10 +16,38 @@ class SyntheticSessionSimulator:
     name: str = "Synthetic calibration session"
 
     def simulate(self, config: dict[str, Any]) -> dict[str, Any]:
+        topology = str(config.get("topology", "mono"))
+        target_type = str(config.get("target_type", "checkerboard"))
+        image_size = tuple(config.get("image_size", (640, 480)))
+        seed = int(config.get("seed", 20260611))
+        noise_px = float(config.get("noise_px", 0.05))
+        observation_id = str(config.get("observation_id", f"synthetic.session:{topology}"))
+        if topology == "mono":
+            observations, ground_truth = synthetic_mono_observations(
+                observation_id=observation_id,
+                target_type=target_type,
+                image_size=(int(image_size[0]), int(image_size[1])),
+                view_count=int(config.get("view_count", 8)),
+                seed=seed,
+                noise_px=noise_px,
+            )
+        elif topology == "stereo":
+            observations, ground_truth = synthetic_stereo_observations(
+                observation_id=observation_id,
+                target_type=target_type,
+                image_size=(int(image_size[0]), int(image_size[1])),
+                pair_count=int(config.get("pair_count", 8)),
+                seed=seed,
+                noise_px=noise_px,
+                baseline_m=float(config.get("baseline_m", 0.08)),
+            )
+        else:
+            raise ValueError(f"unsupported synthetic topology: {topology}")
         return {
-            "status": "blocked",
-            "reason": "synthetic session generation is registered but not implemented yet",
+            "status": "ready",
             "config": config,
+            "observations": observations.to_json_dict(),
+            "ground_truth": ground_truth,
         }
 
 

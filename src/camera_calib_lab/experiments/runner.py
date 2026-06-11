@@ -37,7 +37,7 @@ def dry_run_experiment(config: ExperimentConfig, run_id: str) -> ExperimentResul
         dataset=config.dataset,
         methods=config.methods,
         metrics={},
-        caveats=("experiment runner skeleton is not implemented yet",),
+        caveats=("dataset source/topology is outside the current runner support matrix",),
     )
 
 
@@ -61,7 +61,7 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
             "status": "blocked",
-            "reason": "only synthetic mono experiments are implemented in this slice",
+            "reason": "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, synthetic_phase mono",
         }
 
     write_yaml(run_dir / "config.yaml", raw_config)

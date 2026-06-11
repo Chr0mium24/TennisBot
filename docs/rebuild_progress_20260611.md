@@ -7,7 +7,7 @@ Date: 2026-06-11
 - Initialized this directory as a git repository.
 - Committed the cleaned seed baseline.
 - Added root `uv` Python project metadata.
-- Added the first `src/camera_calib_lab/` package skeleton.
+- Added the first `src/camera_calib_lab/` package structure.
 - Added typed contracts for cameras, targets, sessions, observations, calibration results, experiment results, and runtime packages.
 - Added internal registries for targets, detectors, solvers, methods, metrics, and simulators.
 - Added initial built-in plugin ids for checkerboard, ChArUco, circle grid, and phase-screen workflows.
@@ -16,7 +16,7 @@ Date: 2026-06-11
 
 ## Current State
 
-The project now has the architectural skeleton needed to port real algorithms without preserving the old workflow-script architecture.
+The project now has the architectural structure needed to port real algorithms without preserving the old workflow-script architecture.
 
 ## Verification Results
 
@@ -140,7 +140,11 @@ Results:
 - Simulation prediction support now produces readiness/failure-probability reports from experiment metrics and writes `prediction.json` for experiment runs.
 - Current `synthetic_mono_smoke` prediction: `best_method=checkerboard.mono.opencv`, `overall_readiness_score=0.9876141174376506`, `overall_failure_probability=0.012385882562349404`.
 - `uv run pytest tests/unit/test_simulation_prediction_and_imaging.py tests/integration/test_synthetic_mono_experiment.py -q` passed after simulation prediction/imaging work: 4 tests.
+- Python app wrappers now expose the Bun review UI manifest/serve command and a phase-capture app workflow that writes standard phase assets.
+- Refinement modules now provide OpenCV mono intrinsic refinement with an intrinsic guess and robust residual-ball outlier masking.
+- The registered `synthetic.session` simulator now returns ready mono/stereo synthetic observations and ground truth instead of a placeholder blocked payload.
+- `uv run pytest tests/unit/test_app_and_refinement.py tests/unit/test_simulation_prediction_and_imaging.py -q` passed after GUI/refinement/simulator work: 8 tests.
 
 ## Next Implementation Slice
 
-1. Replace the remaining GUI/refinement placeholders, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.
+1. Run a completion audit against the architecture documents and close any remaining unsupported slices that the audit identifies.
