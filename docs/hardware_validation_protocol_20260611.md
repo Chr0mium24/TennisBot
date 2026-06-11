@@ -89,4 +89,20 @@ The rebuild can be considered hardware-validated only after the command outputs 
 - `runs/calibrations/hardware_*`
 - `runs/experiments/hardware_*`
 
+Then run:
+
+```bash
+uv run camera-calib-lab hardware validate \
+  --capture captures/local/hardware_checkerboard_mono \
+  --calibration runs/calibrations/hardware_checkerboard_mono \
+  --comparison runs/experiments/hardware_mono_method_compare \
+  --output runs/experiments/hardware_validation.json
+```
+
+Acceptance evidence:
+
+- `hardware_validation.json` has `accepted=true`.
+- The capture checks prove `dry_run=false` and `source=real`.
+- The comparison checks prove rankings, review, and prediction artifacts exist.
+
 The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.

@@ -161,7 +161,10 @@ Results:
 - `uv run pytest tests/integration/test_calibrate_compare_cli.py -q` passed after session-backed compare work: 3 tests.
 - `camera-calib-lab compare mono --session captures/local/checkerboard_compare_smoke --output runs/experiments/checkerboard_compare_smoke` completed with status `ready` and recommendation `checkerboard.mono.opencv`.
 - Updated hardware validation protocol to use `compare mono --session captures/local/hardware_checkerboard_mono`.
+- Added `hardware validate` CLI to verify saved real-camera protocol outputs and reject dry-run/synthetic capture evidence.
+- `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q` passed after hardware validation work: 6 tests.
+- `camera-calib-lab hardware validate --capture captures/local/checkerboard_compare_smoke --calibration runs/calibrations/checkerboard_calibrate_smoke --comparison runs/experiments/checkerboard_compare_smoke --min-accepted-views 4 --output runs/experiments/checkerboard_compare_smoke/hardware_validation.json` correctly returned nonzero with `accepted=false` because the capture was dry-run/synthetic.
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware and add the saved real-data comparison results to the completion audit.
+1. Execute the hardware validation protocol on real USB camera/display hardware and update the completion audit only after `hardware validate` returns `accepted=true`.

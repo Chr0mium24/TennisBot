@@ -109,3 +109,42 @@ def test_compare_mono_can_consume_captured_session(tmp_path: Path) -> None:
     assert manifest["prediction"] == "prediction.json"
     assert (compare_dir / "artifacts" / "checkerboard_mono_opencv_calibration.json").exists()
     assert (compare_dir / "review.html").exists()
+
+
+def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> None:
+    session_dir = tmp_path / "checkerboard_session"
+    report_path = tmp_path / "hardware_validation.json"
+    assert (
+        main(
+            [
+                "capture",
+                "passive",
+                "--config",
+                "configs/default_checkerboard_capture.yaml",
+                "--output",
+                str(session_dir),
+                "--views",
+                "2",
+                "--dry-run",
+            ]
+        )
+        == 0
+    )
+
+    exit_code = main(
+        [
+            "hardware",
+            "validate",
+            "--capture",
+            str(session_dir),
+            "--min-accepted-views",
+            "2",
+            "--output",
+            str(report_path),
+        ]
+    )
+
+    assert exit_code == 1
+    report = json.loads(report_path.read_text(encoding="utf-8"))
+    assert report["accepted"] is False
+    assert any(check["name"] == "capture is not dry-run" and not check["accepted"] for check in report["checks"])

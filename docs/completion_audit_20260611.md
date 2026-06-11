@@ -22,7 +22,7 @@ The remaining blockers for calling the rebuild complete are:
   - methods: passive mono/stereo, circle-grid mono, and phase mono/stereo method IDs
   - simulator: `synthetic.session`
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed.
-- `uv run pytest -q` passed: 38 tests.
+- `uv run pytest -q` passed: 41 tests.
 - `cd frontend/review && bun test && bun run build` passed: 3 Bun tests and browser bundle build.
 - Placeholder keyword scan across source, docs, README, and the review frontend produced no matches after the GUI/refinement cleanup.
 
@@ -48,7 +48,7 @@ The remaining blockers for calling the rebuild complete are:
 | Local capture audit/detect handoff | `capture passive`, `capture audit`, `capture detect`, integration test | Achieved for dry-run/local layout |
 | First-class calibrate/compare CLI surfaces | `calibrate run`, `compare mono`, `compare stereo`, session-backed `compare mono --session`, integration tests and smoke commands | Achieved |
 | Local OpenCV/Qt-style capture GUI | `PassiveCaptureApp` has an OpenCV preview/capture loop; `PhaseCaptureApp` has fullscreen phase display plus synchronized frame-sequence capture; tests use injected frame/key/window adapters | Achieved for MVP workflow |
-| Real USB camera method comparisons | No hardware-backed real dataset evidence in this repo | Incomplete |
+| Real USB camera method comparisons | `hardware validate` can verify saved protocol outputs and rejects dry-run evidence; no accepted real USB-camera artifact set is saved yet | Incomplete |
 
 ## Image Data Flow Verification
 
@@ -80,5 +80,5 @@ Do not mark the active rebuild goal complete yet.
 
 The next implementation work should focus on:
 
-1. Execute `docs/hardware_validation_protocol_20260611.md` on a real USB camera/display setup and save the resulting metrics.
-2. Add a real-data comparison config that consumes the saved local capture session and writes `runs/experiments/hardware_*` results.
+1. Execute `docs/hardware_validation_protocol_20260611.md` on a real USB camera/display setup.
+2. Run `camera-calib-lab hardware validate` and update this audit only after `accepted=true`.

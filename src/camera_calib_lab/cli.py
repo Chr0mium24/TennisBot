@@ -11,6 +11,7 @@ from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.contracts.target import TargetSpec
+from camera_calib_lab.diagnostics.hardware_validation import validate_hardware_artifacts
 from camera_calib_lab.experiments.report import experiment_summary_markdown
 from camera_calib_lab.experiments.runner import (
     rank_method_rows,
@@ -104,6 +105,17 @@ def build_parser() -> argparse.ArgumentParser:
     compare_stereo.add_argument("--config", required=True)
     compare_stereo.add_argument("--output", default="")
     compare_stereo.set_defaults(handler=compare_stereo_run)
+
+    hardware = subparsers.add_parser("hardware", help="Validate real hardware calibration artifacts.")
+    hardware_subparsers = hardware.add_subparsers(dest="hardware_command", required=True)
+    hardware_validate = hardware_subparsers.add_parser("validate", help="Validate saved real-camera protocol outputs.")
+    hardware_validate.add_argument("--capture", required=True)
+    hardware_validate.add_argument("--calibration", default="")
+    hardware_validate.add_argument("--comparison", default="")
+    hardware_validate.add_argument("--phase", default="")
+    hardware_validate.add_argument("--min-accepted-views", type=int, default=10)
+    hardware_validate.add_argument("--output", default="")
+    hardware_validate.set_defaults(handler=hardware_validate_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -402,6 +414,20 @@ def compare_mono_session_run(args: argparse.Namespace) -> int:
     )
     print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
     return 0 if str(result.status) in {"ready", "partial"} else 1
+
+
+def hardware_validate_run(args: argparse.Namespace) -> int:
+    result = validate_hardware_artifacts(
+        capture_dir=Path(args.capture),
+        calibration_dir=Path(args.calibration) if args.calibration else None,
+        comparison_dir=Path(args.comparison) if args.comparison else None,
+        phase_dir=Path(args.phase) if args.phase else None,
+        min_accepted_views=int(args.min_accepted_views),
+    )
+    if args.output:
+        write_json(Path(args.output), result)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result["accepted"] else 1
 
 
 def requested_method_ids(raw: str) -> list[str]:
