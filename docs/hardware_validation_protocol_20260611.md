@@ -105,6 +105,7 @@ Acceptance evidence:
 - `capture_manifest.json` status is `ready`.
 - `session.json` contains `frame_role=phase_sequence`.
 - Each accepted view contains the full phase frame count.
+- At least 3 captured phase sequence views are saved.
 - `phase.multifrequency_decode` can produce an `ObservationSet` with accepted views.
 - `hardware_phase_gate_compare/result.json` contains rankings for strict and relaxed phase methods.
 - `hardware_phase_gate_compare/review.html` and `prediction.json` exist.
@@ -139,6 +140,6 @@ Acceptance evidence:
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
 - The calibration checks prove `calibration.json`, `manifest.json`, and `summary.md` exist and belong to the passive capture session.
 - The comparison checks prove rankings, review, prediction, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist and belong to the expected capture session.
-- The phase checks prove synchronized sequence capture and strict/relaxed phase comparison artifacts exist.
+- The phase checks prove real synchronized sequence capture, enough complete phase views, and strict/relaxed phase comparison artifacts exist.
 
 The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.

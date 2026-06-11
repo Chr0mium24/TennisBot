@@ -142,6 +142,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_status.add_argument("--phase-comparison", default="runs/experiments/hardware_phase_gate_compare")
     hardware_status.add_argument("--validation-output", default="runs/experiments/hardware_validation.json")
     hardware_status.add_argument("--min-accepted-views", type=int, default=10)
+    hardware_status.add_argument("--min-phase-views", type=int, default=3)
     hardware_status.add_argument("--output", default="")
     hardware_status.add_argument("--markdown-output", default="")
     hardware_status.set_defaults(handler=hardware_status_run)
@@ -153,6 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_validate.add_argument("--phase", default="")
     hardware_validate.add_argument("--phase-comparison", default="")
     hardware_validate.add_argument("--min-accepted-views", type=int, default=10)
+    hardware_validate.add_argument("--min-phase-views", type=int, default=3)
     hardware_validate.add_argument("--output", default="")
     hardware_validate.add_argument("--markdown-output", default="")
     hardware_validate.set_defaults(handler=hardware_validate_run)
@@ -508,6 +510,7 @@ def hardware_validate_run(args: argparse.Namespace) -> int:
         phase_dir=Path(args.phase) if args.phase else None,
         phase_comparison_dir=Path(args.phase_comparison) if args.phase_comparison else None,
         min_accepted_views=int(args.min_accepted_views),
+        min_phase_views=int(args.min_phase_views),
     )
     if args.output:
         write_json(Path(args.output), result)
@@ -535,6 +538,7 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         phase_comparison_dir=Path(args.phase_comparison),
         validation_output=Path(args.validation_output),
         min_accepted_views=int(args.min_accepted_views),
+        min_phase_views=int(args.min_phase_views),
     )
     if args.output:
         write_json(Path(args.output), result)

@@ -195,6 +195,8 @@ Results:
 - `uv run pytest -q` passed after hardware session-binding validation work: 53 tests.
 - Hardware validation now rejects capture audit reports whose `session_id` does not match the passive capture `session.json`.
 - `uv run pytest -q` passed after capture-audit session binding work: 54 tests.
+- Hardware validation now checks phase capture source, phase capture root, minimum phase sequence view count, and complete frame count per phase sequence.
+- `uv run pytest -q` passed after phase capture gate strengthening work: 55 tests.
 
 ## Next Implementation Slice
 

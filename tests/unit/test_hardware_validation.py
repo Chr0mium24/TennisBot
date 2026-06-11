@@ -63,17 +63,22 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     (comparison_dir / "artifacts").mkdir()
     (comparison_dir / "artifacts" / "ranking.csv").write_text("rank,method\n1,checkerboard.mono.opencv\n", encoding="utf-8")
     (comparison_dir / "artifacts" / "ranking.svg").write_text("<svg></svg>\n", encoding="utf-8")
-    write_json(phase_dir / "capture_manifest.json", {"status": "ready"})
+    write_json(
+        phase_dir / "capture_manifest.json",
+        {"status": "ready", "session_root": str(phase_dir), "frame_set_count": 3, "phase_frame_count": 2},
+    )
     write_json(
         phase_dir / "session.json",
         {
+            "session_id": "hardware_phase_session",
             "source": "real",
             "frames": [
                 {
-                    "view_id": "phase_view000",
+                    "view_id": f"phase_view{index:03d}",
                     "frame_role": "phase_sequence",
-                    "frame_paths": ["frames/view000/frame000.png", "frames/view000/frame001.png"],
+                    "frame_paths": [f"frames/view{index:03d}/frame000.png", f"frames/view{index:03d}/frame001.png"],
                 }
+                for index in range(3)
             ],
         },
     )
@@ -104,6 +109,8 @@ def test_hardware_validation_accepts_real_like_artifacts(tmp_path: Path) -> None
     assert result["accepted"] is True
     assert result["issue_count"] == 0
     assert any(check["name"] == "phase comparison has rankings" for check in result["checks"])
+    assert any(check["name"] == "phase source is real" and check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "phase capture records enough views" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "capture audit status is ready" for check in result["checks"])
     assert any(check["name"] == "capture audit session matches capture" and check["accepted"] for check in result["checks"])
     assert any(check["name"] == "calibration session matches capture" and check["accepted"] for check in result["checks"])
@@ -169,6 +176,36 @@ def test_hardware_validation_rejects_mismatched_capture_audit(tmp_path: Path) ->
 
     assert result["accepted"] is False
     assert any(check["name"] == "capture audit session matches capture" and not check["accepted"] for check in result["checks"])
+
+
+def test_hardware_validation_rejects_incomplete_phase_capture(tmp_path: Path) -> None:
+    capture_dir = tmp_path / "capture"
+    phase_dir = tmp_path / "phase"
+    capture_dir.mkdir()
+    phase_dir.mkdir()
+    write_json(capture_dir / "manifest.json", {"status": "ready", "dry_run": False, "frame_count": 2})
+    write_json(capture_dir / "session.json", {"session_id": "capture", "source": "real", "frames": [{"view_id": "view000"}, {"view_id": "view001"}]})
+    write_json(phase_dir / "capture_manifest.json", {"status": "ready", "session_root": str(phase_dir), "frame_set_count": 1, "phase_frame_count": 3})
+    write_json(
+        phase_dir / "session.json",
+        {
+            "session_id": "phase",
+            "source": "real",
+            "frames": [
+                {
+                    "view_id": "phase_view000",
+                    "frame_role": "phase_sequence",
+                    "frame_paths": ["frames/view000/frame000.png", "frames/view000/frame001.png"],
+                }
+            ],
+        },
+    )
+
+    result = validate_hardware_artifacts(capture_dir, phase_dir=phase_dir, min_accepted_views=2, min_phase_views=3)
+
+    assert result["accepted"] is False
+    assert any(check["name"] == "phase capture records enough views" and not check["accepted"] for check in result["checks"])
+    assert any(check["name"] == "phase sequences have complete frame count" and not check["accepted"] for check in result["checks"])
 
 
 def test_hardware_validation_rejects_dry_run_capture(tmp_path: Path) -> None:

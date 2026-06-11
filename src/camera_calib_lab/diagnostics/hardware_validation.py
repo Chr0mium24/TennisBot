@@ -12,6 +12,7 @@ def validate_hardware_artifacts(
     comparison_dir: Path | None = None,
     phase_dir: Path | None = None,
     min_accepted_views: int = 10,
+    min_phase_views: int = 3,
     phase_comparison_dir: Path | None = None,
     capture_audit_path: Path | None = None,
 ) -> dict[str, Any]:
@@ -31,7 +32,7 @@ def validate_hardware_artifacts(
     if comparison_dir is not None:
         checks.extend(validate_comparison_dir(comparison_dir, expected_session=capture_dir))
     if phase_dir is not None:
-        checks.extend(validate_phase_dir(phase_dir))
+        checks.extend(validate_phase_dir(phase_dir, min_phase_views=min_phase_views))
     if phase_comparison_dir is not None:
         checks.extend(prefixed_checks("phase ", validate_comparison_dir(phase_comparison_dir, expected_session=phase_dir)))
     accepted = all(check["accepted"] for check in checks)
@@ -88,6 +89,7 @@ def hardware_status_report(
     phase_comparison_dir: Path = Path("runs/experiments/hardware_phase_gate_compare"),
     validation_output: Path = Path("runs/experiments/hardware_validation.json"),
     min_accepted_views: int = 10,
+    min_phase_views: int = 3,
     video_paths: list[Path] | None = None,
     env: dict[str, str] | None = None,
 ) -> dict[str, Any]:
@@ -100,6 +102,7 @@ def hardware_status_report(
         phase_dir=phase_dir,
         phase_comparison_dir=phase_comparison_dir,
         min_accepted_views=min_accepted_views,
+        min_phase_views=min_phase_views,
     )
     accepted = bool(probe["accepted"] and validation["accepted"])
     missing = missing_hardware_paths(
@@ -381,22 +384,37 @@ def validate_capture_audit(
     return checks
 
 
-def validate_phase_dir(phase_dir: Path) -> list[dict[str, Any]]:
+def validate_phase_dir(phase_dir: Path, min_phase_views: int) -> list[dict[str, Any]]:
     capture_manifest_path = phase_dir / "capture_manifest.json"
     session_path = phase_dir / "session.json"
     capture_manifest = read_json(capture_manifest_path)
     session = read_json(session_path)
+    expected_phase_frames = int(capture_manifest.get("phase_frame_count", 0) or 0)
     frames = session.get("frames", []) if isinstance(session.get("frames", []), list) else []
     full_sequences = [
         frame
         for frame in frames
         if frame.get("frame_role") == "phase_sequence" and len(frame.get("frame_paths", [])) > 1
     ]
+    complete_sequences = [
+        frame
+        for frame in full_sequences
+        if expected_phase_frames <= 0 or len(frame.get("frame_paths", [])) == expected_phase_frames
+    ]
     return [
         check("phase capture manifest exists", capture_manifest_path.exists(), str(capture_manifest_path)),
         check("phase session exists", session_path.exists(), str(session_path)),
         check("phase capture status is ready", capture_manifest.get("status") == "ready", capture_manifest.get("status")),
+        check("phase source is real", session.get("source") == "real", session.get("source")),
+        check("phase capture root matches session", path_matches(capture_manifest.get("session_root"), phase_dir), capture_manifest.get("session_root")),
+        check("phase capture records enough views", int(capture_manifest.get("frame_set_count", 0) or 0) >= min_phase_views, capture_manifest.get("frame_set_count")),
         check("phase session has sequence frames", bool(full_sequences), len(full_sequences)),
+        check("phase session has enough sequence views", len(full_sequences) >= min_phase_views, len(full_sequences)),
+        check(
+            "phase sequences have complete frame count",
+            bool(full_sequences) and len(complete_sequences) == len(full_sequences),
+            {"complete": len(complete_sequences), "sequences": len(full_sequences), "expected_phase_frames": expected_phase_frames},
+        ),
     ]
 
 
