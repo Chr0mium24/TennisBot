@@ -263,6 +263,8 @@ def test_hardware_status_writes_next_step_report(tmp_path: Path) -> None:
     assert "--probe-report" in report["next_commands"][-1]
     assert "--validation-output" in report["next_commands"][-1]
     assert "--evidence-output" in report["next_commands"][-1]
+    assert f"--status-output {report_path}" in report["next_commands"][-1]
+    assert f"--status-markdown-output {markdown_path}" in report["next_commands"][-1]
     assert "# Hardware Validation Status" in markdown
     assert "capture phase-gui" in markdown
     assert "hardware finalize" in report["next_commands"][-1]

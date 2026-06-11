@@ -105,6 +105,8 @@ def hardware_status_report(
     phase_comparison_dir: Path = Path("runs/experiments/hardware_phase_gate_compare"),
     validation_output: Path = Path("runs/experiments/hardware_validation.json"),
     evidence_output: Path = Path("runs/experiments/hardware_evidence.md"),
+    status_output: Path = Path("runs/experiments/hardware_status.json"),
+    status_markdown_output: Path = Path("runs/experiments/hardware_status.md"),
     min_accepted_views: int = 10,
     min_phase_views: int = 3,
     video_paths: list[Path] | None = None,
@@ -146,6 +148,8 @@ def hardware_status_report(
         phase_comparison_dir=phase_comparison_dir,
         validation_output=validation_output,
         evidence_output=evidence_output,
+        status_output=status_output,
+        status_markdown_output=status_markdown_output,
     )
     return {
         "schema_version": 1,
@@ -251,10 +255,10 @@ def hardware_next_commands(
     phase_comparison_dir: Path,
     validation_output: Path,
     evidence_output: Path,
+    status_output: Path,
+    status_markdown_output: Path,
 ) -> list[str]:
     commands = []
-    status_output = validation_output.with_name("hardware_status.json")
-    status_markdown_output = status_output.with_suffix(".md")
     commands.append(f"uv run camera-calib-lab hardware probe --output {probe_report_path}")
     commands.extend(
         [

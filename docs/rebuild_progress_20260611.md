@@ -206,6 +206,7 @@ Results:
 - Tightened `hardware status` so completion remains `partial` until `hardware_validation.json`, `hardware_validation.md`, and `hardware_evidence.md` are saved, and the generated next commands include the final `hardware finalize` step.
 - Tightened final-report validation again so `hardware status` rejects stale validation JSON, validation Markdown, or evidence Markdown that does not match the current artifacts.
 - Added `hardware finalize` to write validation JSON/Markdown, evidence Markdown, and final status JSON/Markdown in one command; it returns success only when the final status accepts the current evidence.
+- Aligned `hardware status` next commands so the recommended `hardware finalize` step reuses the caller's status JSON/Markdown output paths.
 
 ## Next Implementation Slice
 

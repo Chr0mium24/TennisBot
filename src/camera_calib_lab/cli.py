@@ -553,6 +553,8 @@ def hardware_probe_run(args: argparse.Namespace) -> int:
 
 
 def hardware_status_run(args: argparse.Namespace) -> int:
+    status_output = Path(args.output) if args.output else Path("runs/experiments/hardware_status.json")
+    status_markdown_output = Path(args.markdown_output) if args.markdown_output else status_output.with_suffix(".md")
     result = hardware_status_report(
         probe_report_path=Path(args.probe_report),
         capture_dir=Path(args.capture),
@@ -563,6 +565,8 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         phase_comparison_dir=Path(args.phase_comparison),
         validation_output=Path(args.validation_output),
         evidence_output=Path(args.evidence_output),
+        status_output=status_output,
+        status_markdown_output=status_markdown_output,
         min_accepted_views=int(args.min_accepted_views),
         min_phase_views=int(args.min_phase_views),
     )
