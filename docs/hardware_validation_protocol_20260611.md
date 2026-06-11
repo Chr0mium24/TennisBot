@@ -133,10 +133,19 @@ uv run camera-calib-lab hardware validate \
   --markdown-output runs/experiments/hardware_validation.md
 ```
 
+Then generate the completion-audit evidence summary from the accepted validation JSON:
+
+```bash
+uv run camera-calib-lab hardware evidence \
+  --validation runs/experiments/hardware_validation.json \
+  --output runs/experiments/hardware_evidence.md
+```
+
 Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
+- `hardware_evidence.md` has `accepted=true`, no failed checks, and an accepted-check evidence list suitable for the completion audit.
 - The probe checks prove saved hardware readiness evidence exists, with video devices and display environment recorded.
 - The capture checks prove `dry_run=false` and `source=real`.
 - The capture audit checks prove captured frames are present, readable, and belong to the passive capture session.
@@ -144,4 +153,4 @@ Acceptance evidence:
 - The comparison checks prove rankings, review, prediction, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist and belong to the expected capture session.
 - The phase checks prove real synchronized sequence capture, enough complete phase views, and strict/relaxed phase comparison artifacts and rankings exist.
 
-The completion audit should then be updated with the exact command outputs, statuses, accepted view counts, and key metrics.
+The completion audit should then be updated from `hardware_evidence.md` with the exact command outputs, statuses, accepted view counts, and key metrics.

@@ -155,6 +155,14 @@ def test_hardware_validate_rejects_dry_run_protocol_outputs(tmp_path: Path) -> N
     assert "# Hardware Validation Result" in markdown
     assert "capture is not dry-run" in markdown
 
+    evidence_path = tmp_path / "hardware_evidence.md"
+    evidence_exit_code = main(["hardware", "evidence", "--validation", str(report_path), "--output", str(evidence_path)])
+    evidence = evidence_path.read_text(encoding="utf-8")
+    assert evidence_exit_code == 1
+    assert "# Hardware Validation Evidence" in evidence
+    assert "do not mark the real USB-camera gate complete" in evidence
+    assert "capture is not dry-run" in evidence
+
 
 def test_hardware_probe_writes_environment_report(tmp_path: Path) -> None:
     report_path = tmp_path / "hardware_probe.json"

@@ -14,6 +14,7 @@ from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
+    hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
@@ -160,6 +161,10 @@ def build_parser() -> argparse.ArgumentParser:
     hardware_validate.add_argument("--output", default="")
     hardware_validate.add_argument("--markdown-output", default="")
     hardware_validate.set_defaults(handler=hardware_validate_run)
+    hardware_evidence = hardware_subparsers.add_parser("evidence", help="Summarize saved hardware validation evidence.")
+    hardware_evidence.add_argument("--validation", required=True)
+    hardware_evidence.add_argument("--output", default="")
+    hardware_evidence.set_defaults(handler=hardware_evidence_run)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -550,6 +555,18 @@ def hardware_status_run(args: argparse.Namespace) -> int:
         write_text(Path(args.markdown_output), hardware_status_markdown(result))
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
+
+
+def hardware_evidence_run(args: argparse.Namespace) -> int:
+    validation_path = Path(args.validation)
+    result = json.loads(validation_path.read_text(encoding="utf-8"))
+    if not isinstance(result, dict):
+        raise ValueError(f"{validation_path} must contain a JSON object")
+    markdown = hardware_evidence_markdown(result, validation_path=validation_path)
+    if args.output:
+        write_text(Path(args.output), markdown)
+    print(markdown)
+    return 0 if result.get("accepted") is True else 1
 
 
 def requested_method_ids(raw: str) -> list[str]:

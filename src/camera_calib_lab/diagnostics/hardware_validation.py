@@ -285,6 +285,44 @@ def hardware_validation_markdown(result: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def hardware_evidence_markdown(result: dict[str, Any], validation_path: Path | None = None) -> str:
+    accepted = result.get("accepted") is True
+    lines = [
+        "# Hardware Validation Evidence",
+        "",
+        f"- status: {result.get('status', 'unknown')}",
+        f"- accepted: {str(accepted).lower()}",
+        f"- issue_count: {result.get('issue_count', 'unknown')}",
+    ]
+    if validation_path is not None:
+        lines.append(f"- validation: `{validation_path}`")
+    lines.extend(["", "## Completion Audit Update", ""])
+    if accepted:
+        lines.append(
+            "- Hardware validation is accepted; the completion audit can cite this evidence for the real USB-camera gate."
+        )
+    else:
+        lines.append("- Hardware validation is not accepted; do not mark the real USB-camera gate complete.")
+    lines.extend(["", "## Inputs", ""])
+    input_keys = [
+        "probe_report_path",
+        "capture_dir",
+        "capture_audit_path",
+        "calibration_dir",
+        "comparison_dir",
+        "phase_dir",
+        "phase_comparison_dir",
+    ]
+    input_lines = [f"- {key}: `{result[key]}`" for key in input_keys if result.get(key)]
+    lines.extend(input_lines or ["- none"])
+    lines.extend(["", "## Failed Checks", ""])
+    lines.extend(checks_markdown(result.get("checks", [])))
+    lines.extend(["", "## Accepted Check Evidence", ""])
+    lines.extend(accepted_check_evidence_markdown(result.get("checks", [])))
+    lines.append("")
+    return "\n".join(lines)
+
+
 def checks_markdown(checks: Any) -> list[str]:
     if not isinstance(checks, list) or not checks:
         return ["- none"]
@@ -308,6 +346,18 @@ def check_evidence_markdown(checks: Any) -> list[str]:
         status = "pass" if item.get("accepted") else "fail"
         evidence = json.dumps(item.get("evidence"), sort_keys=True)
         lines.append(f"- {status} - {item.get('name', 'unknown check')}: `{evidence}`")
+    return lines or ["- none"]
+
+
+def accepted_check_evidence_markdown(checks: Any) -> list[str]:
+    if not isinstance(checks, list) or not checks:
+        return ["- none"]
+    lines = []
+    for item in checks:
+        if not isinstance(item, dict) or not item.get("accepted"):
+            continue
+        evidence = json.dumps(item.get("evidence"), sort_keys=True)
+        lines.append(f"- {item.get('name', 'unknown check')}: `{evidence}`")
     return lines or ["- none"]
 
 

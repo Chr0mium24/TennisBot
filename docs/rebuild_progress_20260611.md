@@ -201,7 +201,9 @@ Results:
 - `uv run pytest -q` passed after phase comparison required-method validation work: 56 tests.
 - Hardware validation now accepts `--probe-report` and verifies saved non-invasive hardware readiness evidence as part of the final gate.
 - `uv run pytest -q` passed after saved probe report validation work: 57 tests.
+- Added `hardware evidence` to turn a saved `hardware_validation.json` into a completion-audit Markdown evidence file. The command writes evidence for both pass and fail cases, but returns success only when `accepted=true`.
+- Replaced the remaining stereo rectification placeholder module with the actual `rectification_y_residuals` helper used by the OpenCV stereo extrinsics solver.
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware and update the completion audit only after `hardware validate` returns `accepted=true`.
+1. Execute the hardware validation protocol on real USB camera/display hardware, run `hardware evidence`, and update the completion audit only after `hardware_validation.json` and `hardware_evidence.md` both show `accepted=true`.

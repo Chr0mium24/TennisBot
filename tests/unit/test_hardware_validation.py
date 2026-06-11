@@ -4,6 +4,7 @@ from pathlib import Path
 
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.diagnostics.hardware_validation import (
+    hardware_evidence_markdown,
     hardware_status_markdown,
     hardware_status_report,
     hardware_validation_markdown,
@@ -410,3 +411,26 @@ def test_hardware_validation_markdown_keeps_accepted_evidence(tmp_path: Path) ->
     assert "## Check Evidence" in markdown
     assert "pass - capture is not dry-run: `false`" in markdown
     assert "pass - capture source is real: `\"real\"`" in markdown
+
+
+def test_hardware_evidence_markdown_summarizes_completion_gate(tmp_path: Path) -> None:
+    result = {
+        "accepted": True,
+        "status": "ready",
+        "issue_count": 0,
+        "probe_report_path": "runs/experiments/hardware_probe.json",
+        "capture_dir": "captures/local/hardware_checkerboard_mono",
+        "checks": [
+            {"name": "probe accepted hardware environment", "accepted": True, "evidence": True},
+            {"name": "capture is not dry-run", "accepted": True, "evidence": False},
+            {"name": "phase comparison ranks method phase.mono.reprojection.relaxed", "accepted": True, "evidence": ["phase.mono.reprojection.relaxed"]},
+        ],
+    }
+
+    markdown = hardware_evidence_markdown(result, validation_path=tmp_path / "hardware_validation.json")
+
+    assert "# Hardware Validation Evidence" in markdown
+    assert "- accepted: true" in markdown
+    assert "completion audit can cite this evidence" in markdown
+    assert "probe accepted hardware environment" in markdown
+    assert "phase comparison ranks method phase.mono.reprojection.relaxed" in markdown
