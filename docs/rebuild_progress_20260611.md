@@ -225,6 +225,7 @@ Results:
 - Added a final completion-audit output write/readback check so unwritable audit destinations produce rejected gate JSON/Markdown instead of escaping as CLI errors.
 - Added `hardware complete` as a read-only final bundle verifier that requires accepted status-bound evidence, accepted hardware completion-audit JSON/Markdown, and an updated completion audit document before reporting the rebuild hardware gate complete.
 - Updated `hardware status` next commands to append `hardware complete` after the final audit command and to preserve custom completion-bundle output paths through the status -> finalize -> complete handoff.
+- Tightened `hardware complete` so requested final bundle JSON/Markdown outputs are written, read back, and recorded as required checks.
 - `uv run pytest -q` passed after final completion bundle verifier work: 72 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after final completion bundle verifier work.
 

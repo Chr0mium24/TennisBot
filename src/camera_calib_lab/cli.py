@@ -750,12 +750,117 @@ def hardware_complete_run(args: argparse.Namespace) -> int:
         hardware_audit_markdown_path=Path(args.hardware_audit_markdown),
         completion_audit_path=Path(args.completion_audit),
     )
-    if args.output:
-        write_json(Path(args.output), result)
-    if args.markdown_output:
-        write_text(Path(args.markdown_output), hardware_completion_bundle_markdown(result))
+    result = write_hardware_completion_bundle_outputs(
+        result,
+        output_path=Path(args.output) if args.output else None,
+        markdown_output_path=Path(args.markdown_output) if args.markdown_output else None,
+    )
     print(json.dumps(result, indent=2, sort_keys=True))
     return 0 if result["accepted"] else 1
+
+
+def write_hardware_completion_bundle_outputs(
+    result: dict[str, Any],
+    output_path: Path | None,
+    markdown_output_path: Path | None,
+) -> dict[str, Any]:
+    output_checks: list[dict[str, Any]] = []
+    json_evidence: dict[str, Any] | None = None
+    markdown_evidence: dict[str, Any] | None = None
+    candidate = hardware_completion_bundle_output_result(
+        result,
+        output_path=output_path,
+        json_check=None,
+        markdown_output_path=markdown_output_path,
+        markdown_check=None,
+    )
+    if output_path is not None:
+        json_evidence = {"output": str(output_path)}
+        try:
+            write_json(output_path, candidate)
+            json_evidence["readback_matches"] = json.loads(output_path.read_text(encoding="utf-8")) == candidate
+        except (OSError, json.JSONDecodeError) as exc:
+            json_evidence["readback_matches"] = False
+            json_evidence["error"] = f"{output_path}: {exc}"
+    if markdown_output_path is not None:
+        markdown_evidence = {"output": str(markdown_output_path)}
+        try:
+            content = hardware_completion_bundle_markdown(candidate)
+            write_text(markdown_output_path, content)
+            markdown_evidence["readback_matches"] = markdown_output_path.read_text(encoding="utf-8") == content
+        except OSError as exc:
+            markdown_evidence["readback_matches"] = False
+            markdown_evidence["error"] = f"{markdown_output_path}: {exc}"
+    if json_evidence is not None:
+        output_checks.append(
+            {
+                "name": "completion bundle json output written",
+                "accepted": json_evidence.get("readback_matches") is True,
+                "evidence": json_evidence,
+            }
+        )
+    if markdown_evidence is not None:
+        output_checks.append(
+            {
+                "name": "completion bundle markdown output written",
+                "accepted": markdown_evidence.get("readback_matches") is True,
+                "evidence": markdown_evidence,
+            }
+        )
+    final = hardware_completion_bundle_output_result(
+        result,
+        output_path=output_path,
+        json_check=output_checks[0] if json_evidence is not None else None,
+        markdown_output_path=markdown_output_path,
+        markdown_check=output_checks[-1] if markdown_evidence is not None else None,
+    )
+    if output_path is not None and final != candidate:
+        try:
+            write_json(output_path, final)
+        except OSError:
+            pass
+    if markdown_output_path is not None and final != candidate:
+        try:
+            write_text(markdown_output_path, hardware_completion_bundle_markdown(final))
+        except OSError:
+            pass
+    return final
+
+
+def hardware_completion_bundle_output_result(
+    result: dict[str, Any],
+    output_path: Path | None,
+    json_check: dict[str, Any] | None,
+    markdown_output_path: Path | None,
+    markdown_check: dict[str, Any] | None,
+) -> dict[str, Any]:
+    updated = {**result, "checks": list(result.get("checks", []))}
+    if output_path is not None:
+        updated["completion_bundle_output"] = str(output_path)
+        updated["checks"].append(
+            json_check
+            if json_check is not None
+            else {
+                "name": "completion bundle json output written",
+                "accepted": True,
+                "evidence": {"output": str(output_path), "readback_matches": True},
+            }
+        )
+    if markdown_output_path is not None:
+        updated["completion_bundle_markdown_output"] = str(markdown_output_path)
+        updated["checks"].append(
+            markdown_check
+            if markdown_check is not None
+            else {
+                "name": "completion bundle markdown output written",
+                "accepted": True,
+                "evidence": {"output": str(markdown_output_path), "readback_matches": True},
+            }
+        )
+    updated["issue_count"] = sum(1 for item in updated["checks"] if not item.get("accepted"))
+    updated["accepted"] = updated["issue_count"] == 0
+    updated["status"] = "ready" if updated["accepted"] else "partial"
+    return updated
 
 
 def write_completion_audit_output(path: Path, content: str, result: dict[str, Any]) -> dict[str, Any]:

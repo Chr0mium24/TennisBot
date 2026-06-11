@@ -519,8 +519,41 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert completion_report["accepted"] is True
     assert all(check["accepted"] for check in completion_report["checks"])
     assert completion_report["completion_audit_path"] == str(completion_audit_output_path)
+    assert completion_report["completion_bundle_output"] == str(completion_report_path)
+    assert completion_report["completion_bundle_markdown_output"] == str(completion_report_markdown_path)
+    assert any(check["name"] == "completion bundle json output written" and check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion bundle markdown output written" and check["accepted"] for check in completion_report["checks"])
     assert "# Hardware Completion Bundle" in completion_report_markdown
     assert "- accepted: true" in completion_report_markdown
+    assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown
+
+    blocked_parent = tmp_path / "not_a_completion_directory"
+    blocked_parent.write_text("not a directory", encoding="utf-8")
+    rejected_completion_markdown_path = tmp_path / "rejected_hardware_completion_bundle.md"
+    rejected_completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_output_path),
+            "--output",
+            str(blocked_parent / "hardware_completion_bundle.json"),
+            "--markdown-output",
+            str(rejected_completion_markdown_path),
+        ]
+    )
+    rejected_completion_markdown = rejected_completion_markdown_path.read_text(encoding="utf-8")
+    assert rejected_completion_exit_code == 1
+    assert "completion bundle json output written" in rejected_completion_markdown
+    assert "not_a_completion_directory" in rejected_completion_markdown
 
 
 def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:

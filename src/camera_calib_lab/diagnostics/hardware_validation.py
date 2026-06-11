@@ -701,6 +701,8 @@ def hardware_completion_bundle_markdown(result: dict[str, Any]) -> str:
         f"- hardware_audit_path: `{result.get('hardware_audit_path', '')}`",
         f"- hardware_audit_markdown_path: `{result.get('hardware_audit_markdown_path', '')}`",
         f"- completion_audit_path: `{result.get('completion_audit_path', '')}`",
+        f"- completion_bundle_output: `{result.get('completion_bundle_output', '')}`",
+        f"- completion_bundle_markdown_output: `{result.get('completion_bundle_markdown_output', '')}`",
         "",
         "## Failed Checks",
         "",
