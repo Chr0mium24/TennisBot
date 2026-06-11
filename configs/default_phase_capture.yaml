@@ -1,0 +1,13 @@
+schema_version: 1
+capture:
+  topology: mono
+  target: phase.screen
+  detector: phase.multifrequency_decode
+  method: phase.mono.reprojection.strict
+  camera:
+    camera_id: cam1
+    width_px: 3840
+    height_px: 2160
+    fps: 30
+outputs:
+  root: captures/local/phase_session

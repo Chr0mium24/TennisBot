@@ -1,0 +1,17 @@
+id: mono_method_compare
+title: Mono Method Comparison
+hypothesis: Passive and active targets can be ranked with one metric contract.
+dataset:
+  source: real_or_synthetic
+  topology: mono
+methods:
+  - checkerboard.mono.opencv
+  - charuco.mono.opencv
+  - phase.mono.reprojection.strict
+metrics:
+  primary: validation_rms_px
+  secondary:
+    - detection_success_rate
+    - pose_coverage_score
+outputs:
+  run_dir: runs/experiments/mono_method_compare

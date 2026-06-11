@@ -1,0 +1,17 @@
+id: synthetic_stereo_smoke
+title: Synthetic Stereo Calibration Smoke
+hypothesis: The generic stereo calibration pipeline can run from synthetic paired observations.
+dataset:
+  source: synthetic
+  topology: stereo
+  seed: 20260611
+methods:
+  - charuco.stereo.opencv
+  - phase.stereo.reprojection.strict
+metrics:
+  primary: rectification_y_p95_px
+  secondary:
+    - stereo_rms_px
+    - epipolar_rms_px
+outputs:
+  run_dir: runs/experiments/synthetic_stereo_smoke

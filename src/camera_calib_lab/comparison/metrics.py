@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+from camera_calib_lab.registries.metrics import register_metric
+
+
+@dataclass(frozen=True)
+class PayloadMetric:
+    id: str
+    name: str
+    key: str
+
+    def compute(self, payload: dict[str, Any]) -> float | int | None:
+        value = payload.get(self.key)
+        if value is None:
+            return None
+        if isinstance(value, (float, int)):
+            return value
+        return None
+
+
+for metric_id in (
+    "detection_success_rate",
+    "calibration_rms_px",
+    "validation_rms_px",
+    "pose_coverage_score",
+    "decode_center_rms_px",
+    "decode_p95_px",
+    "stereo_rms_px",
+    "epipolar_rms_px",
+    "rectification_y_p95_px",
+):
+    register_metric(PayloadMetric(id=metric_id, name=metric_id.replace("_", " "), key=metric_id))

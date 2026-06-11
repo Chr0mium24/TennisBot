@@ -1,0 +1,15 @@
+schema_version: 1
+capture:
+  topology: stereo
+  left_camera:
+    camera_id: left
+    width_px: 3840
+    height_px: 2160
+    fps: 30
+  right_camera:
+    camera_id: right
+    width_px: 3840
+    height_px: 2160
+    fps: 30
+outputs:
+  root: captures/local/stereo_session

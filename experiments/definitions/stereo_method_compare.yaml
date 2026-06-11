@@ -1,0 +1,17 @@
+id: stereo_method_compare
+title: Stereo Method Comparison
+hypothesis: Stereo methods can be ranked by validation and rectification metrics.
+dataset:
+  source: real_or_synthetic
+  topology: stereo
+methods:
+  - checkerboard.stereo.opencv
+  - charuco.stereo.opencv
+  - phase.stereo.reprojection.strict
+metrics:
+  primary: rectification_y_p95_px
+  secondary:
+    - stereo_rms_px
+    - epipolar_rms_px
+outputs:
+  run_dir: runs/experiments/stereo_method_compare

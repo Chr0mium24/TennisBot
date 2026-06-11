@@ -1,0 +1,19 @@
+id: phase_pattern_sweep
+title: Phase Pattern Robustness Sweep
+hypothesis: Multi-frequency phase patterns reduce decode failures under blur.
+dataset:
+  source: synthetic
+  topology: mono
+  seed: 20260611
+methods:
+  - phase.mono.reprojection.strict
+factors:
+  blur_sigma_px: [0.0, 0.8, 1.6, 2.4]
+  exposure_scale: [0.7, 1.0, 1.3]
+metrics:
+  primary: decode_center_rms_px
+  secondary:
+    - decode_p95_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/phase_pattern_sweep

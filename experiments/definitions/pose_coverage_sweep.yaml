@@ -1,0 +1,18 @@
+id: pose_coverage_sweep
+title: Pose Coverage Sweep
+hypothesis: Pose diversity improves validation stability.
+dataset:
+  source: synthetic
+  topology: mono
+  seed: 20260611
+methods:
+  - charuco.mono.opencv
+  - phase.mono.reprojection.strict
+factors:
+  view_count: [4, 8, 12, 16]
+metrics:
+  primary: pose_coverage_score
+  secondary:
+    - validation_rms_px
+outputs:
+  run_dir: runs/experiments/pose_coverage_sweep
