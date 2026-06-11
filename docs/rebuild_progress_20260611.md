@@ -267,6 +267,8 @@ Results:
 - Added integration coverage for top-level `inspect` visibility and `inspect review` manifest output; the full Python suite is now 87 tests.
 - Implemented `target inspect`, which reports registered target defaults and reads generated passive target sidecars or phase target manifests so target generation has a matching inspection surface.
 - Added integration coverage for inspecting checkerboard image metadata and phase target asset manifests; the full Python suite is now 89 tests.
+- Moved target generation/inspection orchestration from the CLI into `pipelines/target_pipeline.py`, so `target generate` and `target inspect` now use the target pipeline layer promised by the architecture.
+- Moved captured-session detection orchestration from the CLI into `pipelines/detection_pipeline.py`, so both `capture detect` and top-level `detect run` share the detection pipeline instead of duplicating registry/session logic in `cli.py`.
 
 ## Next Implementation Slice
 

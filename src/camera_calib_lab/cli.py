@@ -13,7 +13,6 @@ from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
-from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.diagnostics.hardware_validation import (
     completion_audit_markdown,
     completion_audit_update_result,
@@ -37,11 +36,13 @@ from camera_calib_lab.experiments.runner import (
 )
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
+from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.simulation_pipeline import (
     run_session_prediction,
     run_simulation_experiment,
     run_simulation_session,
 )
+from camera_calib_lab.pipelines.target_pipeline import generate_target_artifact, inspect_target
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
 from camera_calib_lab.registries.targets import target_registry
@@ -51,10 +52,6 @@ from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
 from camera_calib_lab.packaging.export import export_runtime_package
 from camera_calib_lab.packaging.verify import verify_runtime_package
-from camera_calib_lab.targets.checkerboard import write_checkerboard_image
-from camera_calib_lab.targets.charuco import write_charuco_board_image
-from camera_calib_lab.targets.circle_grid import write_circle_grid_image
-from camera_calib_lab.targets.phase.assets import write_phase_assets
 from camera_calib_lab.io.yaml_io import read_yaml, write_yaml
 
 
@@ -352,99 +349,27 @@ def plugins_list(_args: argparse.Namespace) -> int:
 
 
 def target_generate(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    target = target_registry.get(args.target)
-    spec = target.default_spec()
-    target_spec = TargetSpec(
-        target_id=spec.target_id,
-        target_type=spec.target_type,
-        parameters=spec.parameters,
-        physical_units=spec.physical_units,
+    metadata = generate_target_artifact(
+        target_id=str(args.target),
+        output_path=Path(args.output),
+        width=int(args.width),
+        height=int(args.height),
+        margin_px=int(args.margin_px),
+        square_px=int(args.square_px),
+        spacing_px=int(args.spacing_px),
+        screen_ppi=float(args.screen_ppi),
     )
-    if spec.target_type == "charuco":
-        metadata = write_charuco_board_image(
-            target_spec,
-            Path(args.output),
-            image_size=(int(args.width), int(args.height)),
-            margin_px=int(args.margin_px),
-        )
-    elif spec.target_type == "checkerboard":
-        metadata = write_checkerboard_image(
-            target_spec,
-            Path(args.output),
-            square_px=int(args.square_px),
-            margin_px=int(args.margin_px),
-        )
-    elif spec.target_type == "circle_grid":
-        metadata = write_circle_grid_image(
-            target_spec,
-            Path(args.output),
-            spacing_px=int(args.spacing_px),
-            margin_px=int(args.margin_px),
-        )
-    elif spec.target_type == "phase_screen":
-        metadata = write_phase_assets(
-            target_spec,
-            Path(args.output),
-            image_size=(int(args.width), int(args.height)),
-            screen_ppi=float(args.screen_ppi),
-        )
-    else:
-        raise ValueError(
-            "target generate currently supports charuco.board, checkerboard.board, circle_grid.board, and phase.screen"
-        )
     print(json.dumps(metadata, indent=2, sort_keys=True))
     return 0
 
 
 def target_inspect(args: argparse.Namespace) -> int:
-    if not args.target and not args.path:
-        raise ValueError("target inspect requires --target, --path, or both")
-    load_builtin_plugins()
-    payload: dict[str, Any] = {"status": "ready"}
-    if args.target:
-        target = target_registry.get(args.target)
-        payload["registered_target"] = {
-            "id": target.id,
-            "name": target.name,
-            "target_type": target.target_type,
-            "default_spec": target.default_spec().to_json_dict(),
-        }
-    if args.path:
-        payload["artifact"] = inspect_target_artifact(Path(args.path))
+    payload = inspect_target(
+        target_id=str(args.target or ""),
+        artifact_path=Path(args.path) if args.path else None,
+    )
     print(json.dumps(payload, indent=2, sort_keys=True))
     return 0
-
-
-def inspect_target_artifact(path: Path) -> dict[str, Any]:
-    metadata_path = target_metadata_path(path)
-    payload = json.loads(metadata_path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict):
-        raise ValueError(f"{metadata_path} must contain a JSON object")
-    target = payload.get("target", {})
-    return {
-        "path": str(path),
-        "metadata_path": str(metadata_path),
-        "kind": "phase_assets" if path.is_dir() else "target_image",
-        "status": str(payload.get("status", "ready")),
-        "target_id": target.get("target_id") if isinstance(target, dict) else None,
-        "target_type": target.get("target_type") if isinstance(target, dict) else None,
-        "image_size_px": payload.get("image_size_px"),
-        "frame_count": len(payload.get("frames", [])) if isinstance(payload.get("frames", []), list) else 0,
-        "metadata": payload,
-    }
-
-
-def target_metadata_path(path: Path) -> Path:
-    if path.is_dir():
-        candidate = path / "manifest.json"
-    elif path.suffix == ".json":
-        candidate = path
-    else:
-        candidate = path.with_suffix(path.suffix + ".json")
-    if not candidate.exists():
-        raise FileNotFoundError(f"target metadata not found: {candidate}")
-    return candidate
 
 
 def experiment_run(args: argparse.Namespace) -> int:
@@ -599,42 +524,6 @@ def detect_run(args: argparse.Namespace) -> int:
     )
     print(json.dumps(payload, indent=2, sort_keys=True))
     return 0 if payload["status"] in {"ready", "partial"} else 1
-
-
-def run_detection_on_session(
-    session_path: Path,
-    output_path: Path | None,
-    detector_id: str = "",
-    method_id: str = "",
-) -> dict[str, Any]:
-    load_builtin_plugins()
-    session = read_capture_session(session_path)
-    resolved_method_id = method_id
-    if method_id:
-        method = method_registry.get(method_id)
-        if method.topology != session.topology:
-            raise ValueError(f"{method_id} requires {method.topology} observations, but session is {session.topology}")
-        if method.target_id != session.target.target_id:
-            raise ValueError(f"{method_id} expects target {method.target_id}, but session uses {session.target.target_id}")
-        if detector_id and detector_id != method.detector_id:
-            raise ValueError(f"{method_id} uses detector {method.detector_id}, not {detector_id}")
-        detector_id = method.detector_id
-    detector_id = detector_id or detector_id_for_target(session.target.target_type)
-    detector = detector_registry.get(detector_id)
-    observations = detector.detect(session)
-    output = output_path or session_path / "observations.json"
-    write_json(output, observations.to_json_dict())
-    payload = {
-        "status": "ready" if observations.accepted_views() else "partial",
-        "detector": detector_id,
-        "method": resolved_method_id or None,
-        "session": str(session_path),
-        "output": str(output),
-        "view_count": len(observations.views),
-        "accepted_view_count": len(observations.accepted_views()),
-        "image_size": list(observations.image_size),
-    }
-    return payload
 
 
 def calibrate_run(args: argparse.Namespace) -> int:
@@ -1125,18 +1014,6 @@ def compatible_method_ids(target_id: str, topology: str) -> list[str]:
         for method_id in method_registry.ids()
         if method_registry.get(method_id).topology == topology and method_registry.get(method_id).target_id == target_id
     ]
-
-
-def detector_id_for_target(target_type: str) -> str:
-    defaults = {
-        "checkerboard": "checkerboard.opencv",
-        "charuco": "charuco.opencv",
-        "circle_grid": "circle_grid.opencv",
-        "phase_screen": "phase.multifrequency_decode",
-    }
-    if target_type not in defaults:
-        raise ValueError(f"no default detector for target type: {target_type}")
-    return defaults[target_type]
 
 
 def default_method_id_for_session(target_type: str, topology: str) -> str:
