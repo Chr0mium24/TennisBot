@@ -271,6 +271,7 @@ Results:
 - Moved captured-session detection orchestration from the CLI into `pipelines/detection_pipeline.py`, so both `capture detect` and top-level `detect run` share the detection pipeline instead of duplicating registry/session logic in `cli.py`.
 - Moved `calibrate run` orchestration from the CLI into `pipelines/calibration_pipeline.py`, including default method resolution, detector/solver execution, calibration artifact writing, manifest writing, and summary Markdown generation.
 - Moved `package export` and `package verify` orchestration into `pipelines/package_pipeline.py`, leaving the CLI as a thin argument/output adapter for runtime package export and verification.
+- Moved capture config parsing and passive capture orchestration into `pipelines/capture_pipeline.py`; `capture passive`, `capture passive-gui`, and `capture phase-gui` now share the same parsed capture request parts instead of duplicating config/session setup inside the CLI.
 
 ## Next Implementation Slice
 

@@ -9,8 +9,6 @@ from camera_calib_lab.app.passive_capture_app import PassiveCaptureApp
 from camera_calib_lab.app.phase_capture_app import PhaseCaptureApp
 from camera_calib_lab.app.review_app import review_app_manifest
 from camera_calib_lab.capture.audit import audit_capture_session
-from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_passive_capture
-from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.experiment import ExperimentResult
 from camera_calib_lab.contracts.status import ArtifactStatus
 from camera_calib_lab.diagnostics.hardware_validation import (
@@ -37,6 +35,7 @@ from camera_calib_lab.experiments.runner import (
 from camera_calib_lab.io.json_io import write_json
 from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
+from camera_calib_lab.pipelines.capture_pipeline import capture_request_parts_from_config, run_passive_capture_from_config
 from camera_calib_lab.pipelines.detection_pipeline import run_detection_on_session
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.simulation_pipeline import (
@@ -52,7 +51,7 @@ from camera_calib_lab.registries.detectors import detector_registry
 from camera_calib_lab.registries.solvers import solver_registry
 from camera_calib_lab.registries.metrics import metric_registry
 from camera_calib_lab.registries.simulators import simulator_registry
-from camera_calib_lab.io.yaml_io import read_yaml, write_yaml
+from camera_calib_lab.io.yaml_io import write_yaml
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -416,83 +415,53 @@ def inspect_review_run(args: argparse.Namespace) -> int:
 
 
 def capture_passive(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    target, camera, output, view_count, device, _capture_config = capture_request_parts(args)
-    manifest = run_passive_capture(
-        PassiveCaptureRequest(
-            session_root=output,
-            target=target.default_spec(),
-            camera=camera,
-            view_count=view_count,
-            device=device,
-            dry_run=bool(args.dry_run),
-        )
+    manifest = run_passive_capture_from_config(
+        config_path=Path(args.config),
+        output_path=Path(args.output) if args.output else None,
+        view_count=int(args.views),
+        device=args.device,
+        dry_run=bool(args.dry_run),
     )
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
 
 
 def capture_passive_gui(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    target, camera, output, view_count, device, capture_config = capture_request_parts(args)
-    request = PassiveCaptureRequest(
-        session_root=output,
-        target=target.default_spec(),
-        camera=camera,
-        view_count=view_count,
-        device=device,
-        dry_run=bool(args.dry_run),
+    parts = capture_request_parts_from_config(
+        config_path=Path(args.config),
+        output_path=Path(args.output) if args.output else None,
+        view_count=int(args.views),
+        device=args.device,
     )
     manifest = PassiveCaptureApp(
-        request=request,
-        detector_id=str(capture_config.get("detector", "")),
+        request=parts.passive_request(dry_run=bool(args.dry_run)),
+        detector_id=str(parts.capture_config.get("detector", "")),
     ).run()
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
 
 
 def capture_phase_gui(args: argparse.Namespace) -> int:
-    load_builtin_plugins()
-    target, camera, output, view_count, device, capture_config = capture_request_parts(args)
-    if target.target_type != "phase_screen":
-        raise ValueError(f"phase-gui requires a phase target, got {target.target_type}")
+    parts = capture_request_parts_from_config(
+        config_path=Path(args.config),
+        output_path=Path(args.output) if args.output else None,
+        view_count=int(args.views),
+        device=args.device,
+    )
+    if parts.target.target_type != "phase_screen":
+        raise ValueError(f"phase-gui requires a phase target, got {parts.target.target_type}")
     app = PhaseCaptureApp(
-        target=target.default_spec(),
-        output_dir=output,
-        image_size=(camera.width_px, camera.height_px),
-        screen_ppi=float(capture_config.get("screen_ppi", 0.0)),
-        camera=None if args.assets_only else camera,
-        device=device,
-        view_count=view_count,
+        target=parts.target.default_spec(),
+        output_dir=parts.output,
+        image_size=(parts.camera.width_px, parts.camera.height_px),
+        screen_ppi=float(parts.capture_config.get("screen_ppi", 0.0)),
+        camera=None if args.assets_only else parts.camera,
+        device=parts.device,
+        view_count=parts.view_count,
     )
     manifest = app.run()
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
-
-
-def capture_request_parts(args: argparse.Namespace) -> tuple[Any, CameraSpec, Path, int, str | int, dict[str, Any]]:
-    raw_config = read_yaml(Path(args.config))
-    capture_config = raw_config.get("capture", {})
-    outputs = raw_config.get("outputs", {})
-    if not isinstance(capture_config, dict) or not isinstance(outputs, dict):
-        raise ValueError("capture config must contain mapping keys: capture and outputs")
-    target_id = str(capture_config.get("target", "checkerboard.board"))
-    target = target_registry.get(target_id)
-    camera_config = capture_config.get("camera", {})
-    if not isinstance(camera_config, dict):
-        raise ValueError("capture.camera must be a mapping")
-    width = int(camera_config.get("width_px", 1280))
-    height = int(camera_config.get("height_px", 720))
-    camera = CameraSpec(
-        camera_id=str(camera_config.get("camera_id", "cam1")),
-        width_px=width,
-        height_px=height,
-        fps=float(camera_config.get("fps", 30.0)),
-    )
-    output = Path(args.output) if args.output else Path(str(outputs.get("root", "captures/local/passive_session")))
-    view_count = int(args.views or capture_config.get("view_count", 1))
-    device = args.device if args.device else camera_config.get("device", 0)
-    return target, camera, output, view_count, device, capture_config
 
 
 def capture_audit(args: argparse.Namespace) -> int:
