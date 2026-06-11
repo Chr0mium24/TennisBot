@@ -620,6 +620,41 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert wrong_completion_exit_code == 1
     assert any(check["name"] == "completion audit cites current evidence path" and not check["accepted"] for check in wrong_completion_report["checks"])
 
+    premature_completion_audit_path = tmp_path / "premature_updated_completion_audit.md"
+    premature_completion_audit_path.write_text(
+        rerun_updated_completion_audit.replace("| Audit Ready |", "| Achieved |"),
+        encoding="utf-8",
+    )
+    premature_completion_report_path = tmp_path / "premature_hardware_completion_bundle.json"
+    premature_completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(audit_markdown_path),
+            "--completion-audit",
+            str(premature_completion_audit_path),
+            "--output",
+            str(premature_completion_report_path),
+        ]
+    )
+    premature_completion_report = json.loads(premature_completion_report_path.read_text(encoding="utf-8"))
+    assert premature_completion_exit_code == 1
+    assert any(
+        check["name"] == "completion audit marks real USB row audit-ready" and not check["accepted"]
+        for check in premature_completion_report["checks"]
+    )
+    assert any(
+        check["name"] == "completion audit does not pre-mark real USB row achieved" and not check["accepted"]
+        for check in premature_completion_report["checks"]
+    )
+
 
 def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:
     paths = write_real_like_hardware_artifacts(tmp_path)

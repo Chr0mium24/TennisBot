@@ -661,6 +661,11 @@ def validate_hardware_completion_bundle(
             len(real_usb_rows) == 1 and "| Audit Ready |" in real_usb_rows[0],
             real_usb_rows[0] if real_usb_rows else "",
         ),
+        check(
+            "completion audit does not pre-mark real USB row achieved",
+            len(real_usb_rows) == 1 and "| Achieved |" not in real_usb_rows[0],
+            real_usb_rows[0] if real_usb_rows else "",
+        ),
         check("completion audit cites current status path", f"`{status_path}`" in completion_audit, str(status_path)),
         check("completion audit cites current evidence path", f"`{evidence_path}`" in completion_audit, str(evidence_path)),
         check(

@@ -238,6 +238,8 @@ Results:
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after the audit-ready evidence marker change.
 - Tightened `hardware audit` completion-audit updates so the Real USB-camera row becomes `Audit Ready` instead of `Achieved`; the final `hardware complete` bundle is now the only gate that can prove the hardware evidence chain complete.
 - `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after the audit-ready completion-audit update change.
+- Tightened `hardware complete` so it rejects a completion audit whose Real USB-camera row was manually or prematurely marked `Achieved`; the row must still be `Audit Ready` when the final bundle verifier runs.
+- `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after the premature-`Achieved` completion-audit rejection change.
 
 ## Next Implementation Slice
 
