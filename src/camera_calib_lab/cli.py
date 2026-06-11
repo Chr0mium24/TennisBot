@@ -23,6 +23,7 @@ from camera_calib_lab.packaging.export import export_runtime_package
 from camera_calib_lab.packaging.verify import verify_runtime_package
 from camera_calib_lab.targets.checkerboard import write_checkerboard_image
 from camera_calib_lab.targets.charuco import write_charuco_board_image
+from camera_calib_lab.targets.circle_grid import write_circle_grid_image
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 from camera_calib_lab.io.yaml_io import read_yaml
 
@@ -51,6 +52,7 @@ def build_parser() -> argparse.ArgumentParser:
     generate_target.add_argument("--height", type=int, default=1100)
     generate_target.add_argument("--margin-px", type=int, default=40)
     generate_target.add_argument("--square-px", type=int, default=80)
+    generate_target.add_argument("--spacing-px", type=int, default=72)
     generate_target.add_argument("--screen-ppi", type=float, default=0.0)
     generate_target.set_defaults(handler=target_generate)
 
@@ -132,6 +134,13 @@ def target_generate(args: argparse.Namespace) -> int:
             square_px=int(args.square_px),
             margin_px=int(args.margin_px),
         )
+    elif spec.target_type == "circle_grid":
+        metadata = write_circle_grid_image(
+            target_spec,
+            Path(args.output),
+            spacing_px=int(args.spacing_px),
+            margin_px=int(args.margin_px),
+        )
     elif spec.target_type == "phase_screen":
         metadata = write_phase_assets(
             target_spec,
@@ -140,7 +149,9 @@ def target_generate(args: argparse.Namespace) -> int:
             screen_ppi=float(args.screen_ppi),
         )
     else:
-        raise ValueError("target generate currently supports charuco.board, checkerboard.board, and phase.screen")
+        raise ValueError(
+            "target generate currently supports charuco.board, checkerboard.board, circle_grid.board, and phase.screen"
+        )
     print(json.dumps(metadata, indent=2, sort_keys=True))
     return 0
 

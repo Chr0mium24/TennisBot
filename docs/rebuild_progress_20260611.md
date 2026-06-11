@@ -127,7 +127,12 @@ Results:
 - `cd frontend/review && bun test` passed after image preview work: 3 tests.
 - `cd frontend/review && bun run build` passed after image preview work.
 - `cd frontend/review && bun ./scripts/serve.ts` served `http://localhost:4173/frontend/review/dist/index.html` successfully during smoke verification.
+- `circle_grid.board` now generates printable black-on-white circle-grid PNG targets and sidecar metadata through the target plugin layer.
+- `circle_grid.opencv` now detects generated circle-grid frames with OpenCV `findCirclesGrid` and emits the standard `ObservationSet` contract.
+- `camera-calib-lab target generate --target circle_grid.board --output runs/targets/circle_grid.png --spacing-px 72 --margin-px 72` completed and wrote an `864x648` target image.
+- `uv run pytest tests/integration/test_circle_grid_target_and_detection.py -q` passed after circle-grid target/detector work: 2 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest -q` passed after circle-grid target/detector work: 22 tests.
 
 ## Next Implementation Slice
 
-1. Add a completion audit document mapping the rebuilt implementation to the architecture requirements.
+1. Replace the remaining report and simulation placeholder modules, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.
