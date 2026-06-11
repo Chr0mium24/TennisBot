@@ -185,4 +185,4 @@ Acceptance evidence:
 - The comparison checks prove rankings, review, prediction, `artifacts/ranking.csv`, and `artifacts/ranking.svg` exist and belong to the expected capture session.
 - The phase checks prove real synchronized sequence capture, enough complete phase views, and strict/relaxed phase comparison artifacts and rankings exist.
 
-The completion audit should then be updated from `hardware_evidence.md` with the exact command outputs, statuses, accepted view counts, and key metrics.
+The completion audit should only be updated by the gated `hardware audit --completion-audit ...` command, and final completion should only be claimed after `hardware complete` accepts the saved bundle with exact command outputs, statuses, accepted view counts, and key metrics available in the evidence artifacts.

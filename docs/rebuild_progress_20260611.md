@@ -231,6 +231,7 @@ Results:
 - Tightened `hardware complete` so the updated completion audit must cite the current hardware status and evidence paths.
 - Tightened generated completion-audit decisions so they state that goal completion depends on `hardware complete` accepting the final bundle.
 - Tightened `hardware complete` output checks so final saved JSON/Markdown are read back and compared against the final returned bundle result.
+- Aligned completion-audit and hardware protocol wording so status reporting, audit updating, and final completion bundle acceptance all describe the current `hardware finalize` -> `hardware audit` -> `hardware complete` gate chain.
 - `uv run pytest -q` passed after final completion bundle verifier work: 72 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after final completion bundle verifier work.
 
