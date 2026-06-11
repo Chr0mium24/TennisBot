@@ -104,9 +104,13 @@ Results:
 - `camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output captures/local/checkerboard_session --views 2 --dry-run` completed with status `ready`, wrote `manifest.json`, `session.json`, `summary.md`, and two passive frame files.
 - `uv run pytest tests/integration/test_capture_passive_cli.py` passed after capture CLI work: 1 test.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after capture CLI work: 20 tests.
+- Captured passive sessions can now be audited and handed to detector plugins through `camera-calib-lab capture audit` and `camera-calib-lab capture detect`.
+- The checkerboard dry-run capture now writes camera-sized target frames, so session camera metadata and audited image sizes stay consistent.
+- `camera-calib-lab capture audit --session captures/local/checkerboard_session --output captures/local/checkerboard_session/audit.json` completed with status `ready`, `missing_frame_count=0`, and `unreadable_frame_count=0`.
+- `camera-calib-lab capture detect --session captures/local/checkerboard_session --output captures/local/checkerboard_session/observations.json` completed with status `ready`, `view_count=2`, and `accepted_view_count=2`.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after capture audit/detect handoff work: 20 tests.
 
 ## Next Implementation Slice
 
-1. Add passive capture audit/detect handoff so captured session folders can flow into detector plugins.
-2. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
-3. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
+1. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
+2. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.

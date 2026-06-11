@@ -12,6 +12,8 @@ from camera_calib_lab.contracts.session import CaptureSession, FrameSet
 from camera_calib_lab.contracts.status import utc_now_iso
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.io.json_io import write_json
+from camera_calib_lab.targets.charuco import generate_charuco_image
+from camera_calib_lab.targets.checkerboard import generate_checkerboard_image
 
 PASSIVE_IMAGE_NAME = "image.png"
 
@@ -84,6 +86,8 @@ def run_passive_capture(request: PassiveCaptureRequest) -> dict[str, Any]:
 
 
 def dry_run_frame(request: PassiveCaptureRequest, index: int) -> np.ndarray:
+    if request.target.target_type in {"checkerboard", "charuco"}:
+        return dry_run_target_frame(request)
     image = np.full((request.camera.height_px, request.camera.width_px, 3), 235, dtype=np.uint8)
     inset = 40 + 4 * (index % 5)
     cv2.rectangle(
@@ -104,6 +108,25 @@ def dry_run_frame(request: PassiveCaptureRequest, index: int) -> np.ndarray:
         lineType=cv2.LINE_AA,
     )
     return image
+
+
+def dry_run_target_frame(request: PassiveCaptureRequest) -> np.ndarray:
+    margin = max(24, min(request.camera.width_px, request.camera.height_px) // 18)
+    if request.target.target_type == "checkerboard":
+        square_px = max(24, min((request.camera.width_px - 2 * margin) // 10, (request.camera.height_px - 2 * margin) // 7))
+        gray = generate_checkerboard_image(request.target, square_px=square_px, margin_px=margin)
+        canvas = np.full((request.camera.height_px, request.camera.width_px), 255, dtype=np.uint8)
+        y0 = max(0, (request.camera.height_px - gray.shape[0]) // 2)
+        x0 = max(0, (request.camera.width_px - gray.shape[1]) // 2)
+        canvas[y0 : y0 + gray.shape[0], x0 : x0 + gray.shape[1]] = gray
+        gray = canvas
+    else:
+        gray = generate_charuco_image(
+            request.target,
+            image_size=(request.camera.width_px, request.camera.height_px),
+            margin_px=margin,
+        )
+    return cv2.cvtColor(gray, cv2.COLOR_GRAY2BGR)
 
 
 def opencv_frame(request: PassiveCaptureRequest, _index: int) -> np.ndarray:

@@ -5,10 +5,13 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.capture.audit import audit_capture_session
 from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_passive_capture
 from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.experiments.runner import run_experiment_config
+from camera_calib_lab.io.json_io import write_json
+from camera_calib_lab.io.session_io import read_capture_session
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
 from camera_calib_lab.registries.targets import target_registry
@@ -60,6 +63,15 @@ def build_parser() -> argparse.ArgumentParser:
     passive_capture.add_argument("--device", default="")
     passive_capture.add_argument("--dry-run", action="store_true")
     passive_capture.set_defaults(handler=capture_passive)
+    audit_capture = capture_subparsers.add_parser("audit", help="Audit a captured session folder.")
+    audit_capture.add_argument("--session", required=True)
+    audit_capture.add_argument("--output", default="")
+    audit_capture.set_defaults(handler=capture_audit)
+    detect_capture = capture_subparsers.add_parser("detect", help="Run the configured detector on a captured session.")
+    detect_capture.add_argument("--session", required=True)
+    detect_capture.add_argument("--detector", default="")
+    detect_capture.add_argument("--output", default="")
+    detect_capture.set_defaults(handler=capture_detect)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -175,6 +187,47 @@ def capture_passive(args: argparse.Namespace) -> int:
     )
     print(json.dumps(manifest, indent=2, sort_keys=True))
     return 0 if manifest.get("status") == "ready" else 1
+
+
+def capture_audit(args: argparse.Namespace) -> int:
+    session = read_capture_session(Path(args.session))
+    result = audit_capture_session(session)
+    if args.output:
+        write_json(Path(args.output), result)
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0 if result.get("status") == "ready" else 1
+
+
+def capture_detect(args: argparse.Namespace) -> int:
+    load_builtin_plugins()
+    session = read_capture_session(Path(args.session))
+    detector_id = args.detector or detector_id_for_target(session.target.target_type)
+    detector = detector_registry.get(detector_id)
+    observations = detector.detect(session)
+    output = Path(args.output) if args.output else Path(args.session) / "observations.json"
+    write_json(output, observations.to_json_dict())
+    payload = {
+        "status": "ready" if observations.accepted_views() else "partial",
+        "detector": detector_id,
+        "session": str(args.session),
+        "output": str(output),
+        "view_count": len(observations.views),
+        "accepted_view_count": len(observations.accepted_views()),
+        "image_size": list(observations.image_size),
+    }
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0 if payload["status"] in {"ready", "partial"} else 1
+
+
+def detector_id_for_target(target_type: str) -> str:
+    defaults = {
+        "checkerboard": "checkerboard.opencv",
+        "charuco": "charuco.opencv",
+        "phase_screen": "phase.multifrequency_decode",
+    }
+    if target_type not in defaults:
+        raise ValueError(f"no default detector for target type: {target_type}")
+    return defaults[target_type]
 
 
 def package_export(args: argparse.Namespace) -> int:
