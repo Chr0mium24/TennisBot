@@ -136,7 +136,11 @@ Results:
 - Experiment runs now write `review.html`, `artifacts/ranking.csv`, and `artifacts/ranking.svg`, and expose generated files through both `result.json` artifacts and `manifest.json` reports.
 - `uv run pytest tests/unit/test_reports.py tests/integration/test_synthetic_mono_experiment.py -q` passed after report module work: 4 tests.
 - `camera-calib-lab experiment run --config experiments/definitions/synthetic_mono_smoke.yaml --output runs/experiments/synthetic_mono_smoke` returned populated calibration, observation, ranking, and HTML review artifact entries.
+- Simulation imaging-chain support now applies configurable Gaussian blur, motion blur, exposure, gamma, sensor noise, JPEG compression, and screen-refraction distortion to rendered images.
+- Simulation prediction support now produces readiness/failure-probability reports from experiment metrics and writes `prediction.json` for experiment runs.
+- Current `synthetic_mono_smoke` prediction: `best_method=checkerboard.mono.opencv`, `overall_readiness_score=0.9876141174376506`, `overall_failure_probability=0.012385882562349404`.
+- `uv run pytest tests/unit/test_simulation_prediction_and_imaging.py tests/integration/test_synthetic_mono_experiment.py -q` passed after simulation prediction/imaging work: 4 tests.
 
 ## Next Implementation Slice
 
-1. Replace the remaining simulation placeholder modules, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.
+1. Replace the remaining GUI/refinement placeholders, then add a completion audit document mapping the rebuilt implementation to the architecture requirements.

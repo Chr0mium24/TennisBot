@@ -24,6 +24,7 @@ from camera_calib_lab.reports.html_review import write_experiment_review_html
 from camera_calib_lab.reports.plots import write_ranking_artifacts
 from camera_calib_lab.simulation.render_passive import render_camera_model_passive_stereo_views, render_camera_model_passive_views
 from camera_calib_lab.simulation.render_phase import write_warped_phase_assets
+from camera_calib_lab.simulation.prediction import prediction_report_from_result
 from camera_calib_lab.simulation.synthetic_session import synthetic_mono_observations, synthetic_stereo_observations
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 
@@ -66,14 +67,19 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
     write_yaml(run_dir / "config.yaml", raw_config)
     report_artifacts = write_experiment_report_artifacts(result, run_dir)
     result = result_with_artifacts(result, run_dir, report_artifacts)
+    prediction_artifact = write_prediction_report(result, run_dir)
+    result = result_with_artifacts(result, run_dir, [*report_artifacts, prediction_artifact])
     report_artifacts = write_experiment_report_artifacts(result, run_dir)
-    result = result_with_artifacts(result, run_dir, report_artifacts)
+    prediction_artifact = write_prediction_report(result, run_dir)
+    result = result_with_artifacts(result, run_dir, [*report_artifacts, prediction_artifact])
     write_json(run_dir / "result.json", result.to_json_dict())
     (run_dir / "summary.md").write_text(experiment_summary_markdown(result), encoding="utf-8")
     artifact_dir = run_dir / "artifacts"
     if artifact_dir.exists():
         manifest["artifacts"] = sorted(path.name for path in artifact_dir.iterdir())
     manifest["reports"] = report_artifacts
+    manifest["prediction"] = "prediction.json"
+    manifest["root_artifacts"] = ["prediction.json", "review.html"]
     write_json(run_dir / "manifest.json", manifest)
     return result
 
@@ -97,6 +103,16 @@ def write_experiment_report_artifacts(result: ExperimentResult, run_dir: Path) -
         )
     )
     return artifacts
+
+
+def write_prediction_report(result: ExperimentResult, run_dir: Path) -> dict[str, Any]:
+    output_path = run_dir / "prediction.json"
+    write_json(output_path, prediction_report_from_result(result))
+    return {
+        "kind": "prediction_report",
+        "path": str(output_path),
+        "description": "Readiness and risk prediction based on experiment metrics",
+    }
 
 
 def result_with_artifacts(
