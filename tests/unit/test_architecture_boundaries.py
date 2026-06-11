@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import ast
+import tomllib
 from pathlib import Path
 
 
@@ -10,6 +11,10 @@ APP_ROOT = SRC_ROOT / "app"
 COMMANDS_ROOT = SRC_ROOT / "commands"
 METHODS_ROOT = SRC_ROOT / "methods"
 SOLVERS_ROOT = SRC_ROOT / "solvers"
+
+
+def _source_files() -> list[Path]:
+    return sorted(SRC_ROOT.rglob("*.py"))
 
 
 def _imports(path: Path) -> list[str]:
@@ -262,3 +267,30 @@ def test_gui_layer_stays_a_capture_and_review_surface() -> None:
                 f"{path.relative_to(REPO_ROOT)} imports {module}; GUI modules should write "
                 "capture/review artifacts and leave calibration to CLI or experiment pipelines"
             )
+
+
+def test_runtime_source_does_not_import_legacy_reference_code() -> None:
+    disallowed_prefixes = (
+        "legacy",
+        "project_context",
+        "tennisbotcv",
+        "board_frontend_public",
+        "board_frontend_src",
+        "board_static",
+    )
+
+    for path in _source_files():
+        for module in _imports(path):
+            assert not module.startswith(disallowed_prefixes), (
+                f"{path.relative_to(REPO_ROOT)} imports {module}; legacy code should remain "
+                "algorithm reference material, not a runtime dependency"
+            )
+
+
+def test_python_package_discovery_is_limited_to_new_src_tree() -> None:
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+
+    assert pyproject["project"]["name"] == "camera-calib-lab"
+    assert pyproject["tool"]["setuptools"]["package-dir"] == {"": "src"}
+    assert pyproject["tool"]["setuptools"]["packages"]["find"]["where"] == ["src"]
+    assert pyproject["tool"]["pytest"]["ini_options"]["pythonpath"] == ["src"]

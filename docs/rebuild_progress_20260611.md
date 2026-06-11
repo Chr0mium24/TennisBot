@@ -307,6 +307,9 @@ Results:
 - `uv run pytest -q` passed after the runtime package contract work; the full Python suite is now 104 tests.
 - Synced `docs/completion_audit_20260611.md` with the current architecture-boundary guards, experiment artifact contract, runtime package contract, updated report/package summaries, and current validation counts.
 - `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the completion-audit sync; the full Python suite remains 104 tests and the frontend suite remains 3 Bun tests.
+- Expanded the architecture-boundary guard so runtime source files must not import `legacy/`, `project_context/`, `tennisbotcv`, or old board frontend modules, and `pyproject.toml` package discovery must remain limited to the new `src` tree.
+- `uv run pytest tests/unit/test_architecture_boundaries.py tests/integration/test_cli_plugins.py tests/integration/test_runtime_package_export.py -q` and `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after the legacy-isolation guard.
+- `uv run pytest -q` passed after the legacy-isolation guard; the full Python suite is now 106 tests.
 
 ## Next Implementation Slice
 
