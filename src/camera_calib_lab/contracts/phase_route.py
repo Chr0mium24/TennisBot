@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Literal
+
+from camera_calib_lab.contracts.status import ArtifactStatus, json_ready, utc_now_iso
+
+
+Point2 = tuple[float, float]
+Point3 = tuple[float, float, float]
+
+
+@dataclass(frozen=True)
+class PhaseControlPointObservation:
+    control_point_id: int
+    object_point_m: Point3
+    truth_image_point_px: Point2
+    coarse_image_point_px: Point2
+    estimated_image_point_px: Point2 | None
+    roi_truth_center_px: Point2
+    roi_initial_center_px: Point2
+    roi_estimated_center_px: Point2 | None
+    roi_error_px: float | None
+    selected_candidate: str | None = None
+    photometric_residual_rms: float | None = None
+    accepted: bool = True
+    rejection_reason: str | None = None
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseObservationView:
+    view_id: str
+    camera_id: str
+    frame_paths: tuple[Path, ...]
+    points: tuple[PhaseControlPointObservation, ...]
+    metrics: dict[str, Any] = field(default_factory=dict)
+    accepted: bool = True
+    rejection_reason: str | None = None
+
+    def accepted_points(self) -> tuple[PhaseControlPointObservation, ...]:
+        return tuple(point for point in self.points if point.accepted and point.estimated_image_point_px is not None)
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseObservation:
+    observation_id: str
+    method_id: str
+    target_type: str
+    topology: Literal["mono", "stereo"]
+    image_size: tuple[int, int]
+    views: tuple[PhaseObservationView, ...]
+    metadata: dict[str, Any] = field(default_factory=dict)
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def accepted_views(self) -> tuple[PhaseObservationView, ...]:
+        return tuple(view for view in self.views if view.accepted and view.accepted_points())
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseRouteResult:
+    route_id: str
+    method_id: str
+    status: ArtifactStatus
+    accepted: bool
+    dataset: dict[str, Any]
+    metrics: dict[str, Any]
+    validation: dict[str, Any] = field(default_factory=dict)
+    gates: tuple[dict[str, Any], ...] = ()
+    failures: tuple[dict[str, Any], ...] = ()
+    artifacts: tuple[dict[str, Any], ...] = ()
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)

@@ -25,6 +25,7 @@ for metric_id in (
     "detection_success_rate",
     "calibration_rms_px",
     "validation_rms_px",
+    "held_out_validation_rms_px",
     "pose_coverage_score",
     "decode_center_rms_px",
     "decode_p95_px",

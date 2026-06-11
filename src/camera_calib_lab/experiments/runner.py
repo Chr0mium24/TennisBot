@@ -34,6 +34,12 @@ from camera_calib_lab.detection.phase.photometric import (
     estimate_photometric_candidate_center,
     render_fringe_xy_patch,
 )
+from camera_calib_lab.routes.phase_reprojection import (
+    PhaseReprojectionRouteConfig,
+    PhaseReprojectionSweepConfig,
+    run_phase_reprojection_route,
+    run_phase_reprojection_sweep,
+)
 from camera_calib_lab.targets.phase.assets import write_phase_assets
 
 
@@ -67,11 +73,19 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_synthetic_phase_decode_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_photometric" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_photometric_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_reprojection_route" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_reprojection_route_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_reprojection_sweep" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_reprojection_sweep_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
             "status": "blocked",
-            "reason": "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, synthetic_phase mono",
+            "reason": (
+                "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, "
+                "synthetic_phase mono, synthetic_phase_photometric mono, "
+                "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono"
+            ),
         }
 
     write_yaml(run_dir / "config.yaml", raw_config)
@@ -159,6 +173,12 @@ def artifact_kind(path: Path) -> str:
         return "render_ground_truth"
     if name.endswith("_phase_manifest.json"):
         return "phase_manifest"
+    if name.endswith("_phase_observation.json"):
+        return "phase_observation"
+    if name.endswith("_phase_route_result.json"):
+        return "phase_route_result"
+    if name == "phase_reprojection_validation_sweep.json":
+        return "phase_route_sweep"
     if name == "ranking.csv":
         return "ranking_csv"
     if name == "ranking.svg":
@@ -705,6 +725,180 @@ def phase_photometric_metrics(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "photometric_residual_rms": rms_float(residuals),
         "selected_candidate_counts": selected_counts,
     }
+
+
+def run_synthetic_phase_reprojection_route_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    route_config = phase_route_config_from_dataset(config.experiment_id, config.dataset)
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    method_rows = []
+    failures = []
+
+    for method_id in config.methods:
+        method = method_registry.get(method_id)
+        if method.topology != "mono":
+            failures.append({"method": method_id, "reason": "phase reprojection route is mono only"})
+            continue
+        if method.target_id != "phase.screen":
+            failures.append({"method": method_id, "reason": "phase reprojection route supports phase.screen only"})
+            continue
+        run = run_phase_reprojection_route(route_config, method_id)
+        safe_id = method_id.replace(".", "_")
+        write_json(artifact_dir / f"{safe_id}_phase_observation.json", run.phase_observation.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_observations.json", run.observations.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_calibration.json", run.calibration.to_json_dict())
+        write_json(artifact_dir / f"{safe_id}_phase_route_result.json", run.route_result.to_json_dict())
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": str(run.route_result.status),
+                "accepted": run.route_result.accepted,
+                "metrics": run.route_result.metrics,
+                "validation": run.route_result.validation,
+            }
+        )
+
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric=str(config.metrics.get("primary", "held_out_validation_rms_px")))
+    recommendation = rankings[0]["method"] if rankings else None
+    status = ArtifactStatus.READY if ready_rows and not failures else ArtifactStatus.PARTIAL
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=status,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={"method_rows": method_rows},
+        rankings=tuple(rankings),
+        failures=tuple(failures),
+        recommendation=recommendation,
+        caveats=(
+            "synthetic phase reprojection route validates the route artifact shape and multiview calibration loop; "
+            "it is not yet the full legacy full-board photometric route",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "route": "phase_reprojection",
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def run_synthetic_phase_reprojection_sweep_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    route_config = phase_route_config_from_dataset(config.experiment_id, config.dataset)
+    sweep_config = PhaseReprojectionSweepConfig(
+        route_id=config.experiment_id,
+        seed=int(config.dataset.get("seed", 20260612)),
+        repeats=int(config.dataset.get("repeats", 2)),
+        seed_step=int(config.dataset.get("seed_step", 1009)),
+        scenarios=tuple(str(item) for item in config.dataset.get("scenarios", ("elliptic_defocus", "mismatched_defocus"))),
+        route_config=route_config,
+        max_validation_rms_ratio=float(config.dataset.get("max_validation_rms_ratio", 0.95)),
+        max_calibration_rms_ratio=float(config.dataset.get("max_calibration_rms_ratio", 0.95)),
+    )
+    sweep = run_phase_reprojection_sweep(sweep_config, config.methods)
+    write_json(artifact_dir / "phase_reprojection_validation_sweep.json", sweep)
+    method_rows = []
+    for method_id, metrics in sweep["summary"].items():
+        method_rows.append(
+            {
+                "method": method_id,
+                "status": "ready" if metrics.get("accepted_runs", 0) > 0 else "partial",
+                "accepted": metrics.get("accepted_runs", 0) == metrics.get("runs", 0),
+                "metrics": metrics,
+            }
+        )
+    ready_rows = [row for row in method_rows if row["status"] == "ready"]
+    rankings = rank_method_rows(ready_rows, primary_metric=str(config.metrics.get("primary", "validation_rms_px")))
+    recommendation = rankings[0]["method"] if rankings else None
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=ArtifactStatus.READY if sweep["accepted"] else ArtifactStatus.PARTIAL,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={
+            "method_rows": method_rows,
+            "acceptance": sweep["acceptance"],
+        },
+        rankings=tuple(rankings),
+        failures=tuple(check for check in sweep["acceptance"]["checks"] if not check["accepted"]),
+        recommendation=recommendation,
+        caveats=(
+            "synthetic phase reprojection sweep is the first route-level acceptance artifact; "
+            "full-board photometric optimization is still a later route stage",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "route": "phase_reprojection",
+        "sweep": "phase_reprojection_validation_sweep.json",
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def phase_route_config_from_dataset(route_id: str, dataset: dict[str, Any]) -> PhaseReprojectionRouteConfig:
+    observed = candidate_model_from_mapping(
+        {
+            "name": "elliptic:3.5",
+            "defocus_radius_px": 3.5,
+            "defocus_ellipticity": 0.62,
+            "defocus_angle_deg": 28.0,
+            "gamma": 2.2,
+            "exposure": 0.9,
+            **dict(dataset.get("observed_imaging", {})),
+        }
+    )
+    candidates = tuple(
+        candidate_model_from_mapping(item)
+        for item in dataset.get(
+            "fit_imaging_candidates",
+            (
+                {"name": "simple:0"},
+                observed.__dict__,
+            ),
+        )
+    )
+    image_size = tuple(dataset.get("image_size", (960, 540)))
+    return PhaseReprojectionRouteConfig(
+        route_id=route_id,
+        seed=int(dataset.get("seed", 20260612)),
+        image_size=(int(image_size[0]), int(image_size[1])),
+        cols=int(dataset.get("cols", 6)),
+        rows=int(dataset.get("rows", 4)),
+        spacing_m=float(dataset.get("spacing_m", 0.052)),
+        view_count=int(dataset.get("view_count", 6)),
+        validation_views=int(dataset.get("validation_views", 1)),
+        cross_validation_folds=int(dataset.get("cross_validation_folds", 0)),
+        coarse_noise_px=float(dataset.get("coarse_noise_px", 0.08)),
+        initial_noise_px=float(dataset.get("initial_noise_px", 0.6)),
+        patch_size_px=int(dataset.get("patch_size_px", 72)),
+        pitch_px=float(dataset.get("pitch_px", 18.0)),
+        phase_steps=int(dataset.get("phase_steps", 4)),
+        center_jitter_px=float(dataset.get("center_jitter_px", 8.0)),
+        observed_imaging=observed,
+        fit_imaging_candidates=candidates,
+    )
 
 
 def rms_float(values: list[float]) -> float | None:
