@@ -72,6 +72,7 @@ Results:
 - Rendered passive stereo ChArUco metrics: `accepted_pairs=8`, `stereo_rms_px=2.9751005003820414`, `epipolar_rms_px=0.5864054852476189`, `rectification_y_p95_px=2.621224975585936`, `baseline_m=0.190600760343538`.
 - Current rendered passive stereo recommendation: `checkerboard.stereo.opencv`.
 - `uv run pytest` passed after rendered passive stereo smoke work: 16 tests.
+- Documentation was pruned to keep only current architecture, experiment/protocol, simulation, and rebuild progress documents.
 
 ## Next Implementation Slice
 
