@@ -265,6 +265,8 @@ Results:
 - Added regression coverage for `detect run` and top-level help visibility; the full Python suite is now 85 tests.
 - Implemented `inspect review`, a CLI surface for the existing review app wrapper that prints the static TypeScript/Bun review UI manifest, artifact URL, and Bun serve command.
 - Added integration coverage for top-level `inspect` visibility and `inspect review` manifest output; the full Python suite is now 87 tests.
+- Implemented `target inspect`, which reports registered target defaults and reads generated passive target sidecars or phase target manifests so target generation has a matching inspection surface.
+- Added integration coverage for inspecting checkerboard image metadata and phase target asset manifests; the full Python suite is now 89 tests.
 
 ## Next Implementation Slice
 

@@ -13,7 +13,7 @@ from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.targets import target_registry
 
 
-def test_cli_generates_phase_target_assets(tmp_path: Path) -> None:
+def test_cli_generates_phase_target_assets(tmp_path: Path, capsys) -> None:
     output_dir = tmp_path / "phase_assets"
 
     exit_code = main(
@@ -38,6 +38,26 @@ def test_cli_generates_phase_target_assets(tmp_path: Path) -> None:
     assert len(manifest["frames"]) == 16
     assert (output_dir / "display.html").exists()
     assert cv2.imread(str(output_dir / "frames" / "phase_00.png"), cv2.IMREAD_GRAYSCALE) is not None
+
+    capsys.readouterr()
+    assert main(["target", "inspect", "--path", str(output_dir)]) == 0
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected["artifact"]["kind"] == "phase_assets"
+    assert inspected["artifact"]["target_id"] == "phase.screen"
+    assert inspected["artifact"]["frame_count"] == 16
+
+
+def test_target_inspect_reads_phase_manifest_json(tmp_path: Path, capsys) -> None:
+    output_dir = tmp_path / "phase_assets"
+    assert main(["target", "generate", "--target", "phase.screen", "--output", str(output_dir), "--width", "320", "--height", "180"]) == 0
+    capsys.readouterr()
+
+    assert main(["target", "inspect", "--path", str(output_dir / "manifest.json")]) == 0
+
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected["artifact"]["metadata_path"].endswith("manifest.json")
+    assert inspected["artifact"]["image_size_px"] == [320, 180]
+    assert inspected["artifact"]["target_type"] == "phase_screen"
 
 
 def test_phase_detector_outputs_observation_set(tmp_path: Path) -> None:

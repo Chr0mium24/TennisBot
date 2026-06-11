@@ -28,7 +28,7 @@ bun run build
 ## Current Scope
 
 - local passive capture, audit, and detector handoff;
-- checkerboard, ChArUco, circle-grid, and phase-screen target generation;
+- checkerboard, ChArUco, circle-grid, and phase-screen target generation and inspection;
 - detector, solver, method, metric, and simulator registries;
 - synthetic, rendered passive, and phase decode experiment contracts;
 - first-class `simulate session`, `simulate phase-pattern`, `simulate pose-coverage`, and `simulate predict` CLI surfaces;
@@ -37,7 +37,7 @@ bun run build
 - TypeScript/Bun artifact review UI with `inspect review` manifest output;
 - artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
 
-Current automated verification passes `uv run pytest -q` with 87 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
+Current automated verification passes `uv run pytest -q` with 89 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 Generated captures, runs, and calibration packages live under ignored artifact roots (`captures/`, `runs/`, and `calibration_packages/`) so real hardware evidence can be produced locally without committing large output files.
 

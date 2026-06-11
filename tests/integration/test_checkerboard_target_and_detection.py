@@ -13,7 +13,7 @@ from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.targets import target_registry
 
 
-def test_cli_generates_checkerboard_target_image(tmp_path: Path) -> None:
+def test_cli_generates_checkerboard_target_image(tmp_path: Path, capsys) -> None:
     output = tmp_path / "checkerboard.png"
 
     exit_code = main(
@@ -37,6 +37,23 @@ def test_cli_generates_checkerboard_target_image(tmp_path: Path) -> None:
     metadata = json.loads(output.with_suffix(".png.json").read_text(encoding="utf-8"))
     assert metadata["target"]["target_type"] == "checkerboard"
     assert metadata["square_px"] == 60
+
+    capsys.readouterr()
+    assert main(["target", "inspect", "--target", "checkerboard.board", "--path", str(output)]) == 0
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected["registered_target"]["default_spec"]["target_id"] == "checkerboard.board"
+    assert inspected["artifact"]["kind"] == "target_image"
+    assert inspected["artifact"]["target_type"] == "checkerboard"
+    assert inspected["artifact"]["metadata_path"].endswith("checkerboard.png.json")
+
+
+def test_target_inspect_reports_registered_default(capsys) -> None:
+    assert main(["target", "inspect", "--target", "checkerboard.board"]) == 0
+
+    inspected = json.loads(capsys.readouterr().out)
+    assert inspected["status"] == "ready"
+    assert inspected["registered_target"]["id"] == "checkerboard.board"
+    assert inspected["registered_target"]["default_spec"]["parameters"]["cols"] == 9
 
 
 def test_checkerboard_detector_outputs_observation_set(tmp_path: Path) -> None:

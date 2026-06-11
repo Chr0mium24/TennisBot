@@ -85,6 +85,10 @@ def build_parser() -> argparse.ArgumentParser:
     generate_target.add_argument("--spacing-px", type=int, default=72)
     generate_target.add_argument("--screen-ppi", type=float, default=0.0)
     generate_target.set_defaults(handler=target_generate)
+    inspect_target = target_subparsers.add_parser("inspect", help="Inspect a registered target or generated target artifact.")
+    inspect_target.add_argument("--target", default="")
+    inspect_target.add_argument("--path", default="")
+    inspect_target.set_defaults(handler=target_inspect)
 
     capture = subparsers.add_parser("capture", help="Capture local calibration sessions.")
     capture_subparsers = capture.add_subparsers(dest="capture_command", required=True)
@@ -391,6 +395,56 @@ def target_generate(args: argparse.Namespace) -> int:
         )
     print(json.dumps(metadata, indent=2, sort_keys=True))
     return 0
+
+
+def target_inspect(args: argparse.Namespace) -> int:
+    if not args.target and not args.path:
+        raise ValueError("target inspect requires --target, --path, or both")
+    load_builtin_plugins()
+    payload: dict[str, Any] = {"status": "ready"}
+    if args.target:
+        target = target_registry.get(args.target)
+        payload["registered_target"] = {
+            "id": target.id,
+            "name": target.name,
+            "target_type": target.target_type,
+            "default_spec": target.default_spec().to_json_dict(),
+        }
+    if args.path:
+        payload["artifact"] = inspect_target_artifact(Path(args.path))
+    print(json.dumps(payload, indent=2, sort_keys=True))
+    return 0
+
+
+def inspect_target_artifact(path: Path) -> dict[str, Any]:
+    metadata_path = target_metadata_path(path)
+    payload = json.loads(metadata_path.read_text(encoding="utf-8"))
+    if not isinstance(payload, dict):
+        raise ValueError(f"{metadata_path} must contain a JSON object")
+    target = payload.get("target", {})
+    return {
+        "path": str(path),
+        "metadata_path": str(metadata_path),
+        "kind": "phase_assets" if path.is_dir() else "target_image",
+        "status": str(payload.get("status", "ready")),
+        "target_id": target.get("target_id") if isinstance(target, dict) else None,
+        "target_type": target.get("target_type") if isinstance(target, dict) else None,
+        "image_size_px": payload.get("image_size_px"),
+        "frame_count": len(payload.get("frames", [])) if isinstance(payload.get("frames", []), list) else 0,
+        "metadata": payload,
+    }
+
+
+def target_metadata_path(path: Path) -> Path:
+    if path.is_dir():
+        candidate = path / "manifest.json"
+    elif path.suffix == ".json":
+        candidate = path
+    else:
+        candidate = path.with_suffix(path.suffix + ".json")
+    if not candidate.exists():
+        raise FileNotFoundError(f"target metadata not found: {candidate}")
+    return candidate
 
 
 def experiment_run(args: argparse.Namespace) -> int:

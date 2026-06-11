@@ -889,6 +889,7 @@ The CLI should be stable and config-first:
 
 ```bash
 uv run camera-calib-lab target generate --target charuco.board --output runs/targets/charuco_board.png
+uv run camera-calib-lab target inspect --target charuco.board --path runs/targets/charuco_board.png
 uv run camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output captures/local/session001
 uv run camera-calib-lab capture phase-gui --config configs/default_phase_capture.yaml --output captures/local/phase001
 uv run camera-calib-lab detect run --session captures/local/session001 --method checkerboard.mono.opencv
