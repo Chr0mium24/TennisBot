@@ -123,3 +123,75 @@ This result supports the previous diagnosis:
 
 One view is enough for this diagnostic. It is not enough for final camera
 intrinsic calibration.
+
+## Rerun In Same Output Directory
+
+The session directory `captures/local/hardware_phase_session_1080p_view1` was
+re-recorded later with the same name.
+
+Current file timestamps:
+
+- `capture_manifest.json`: 2026-06-12 03:18:14 +0800
+- `phase_00.png`: 2026-06-12 03:17:58 +0800
+- `phase_15.png`: 2026-06-12 03:18:14 +0800
+
+The re-recorded manifest is still structurally valid:
+
+- Frame sets: 1
+- Captured image size: 1920 x 1080
+- Frames: 16
+- Status: ready
+
+Brightness changed substantially:
+
+- White clipping near 252-255 dropped from about 5%-7% to about 0.00%-0.22%.
+- Black clipping near 0-3 increased to about 14.85%-16.93%.
+
+Detection outputs:
+
+- Strict detector status: partial
+- Strict accepted views: 0
+- Relaxed detector status: ready
+- Relaxed accepted views: 1
+- Accepted points in relaxed output: 24 / 24
+- Strict rejection reason: `phase decode max error 48.908px exceeds gate 48.000px`
+
+Quality metrics for the re-recorded view:
+
+- Mean decode error: 31.4956 px
+- Max decode error: 48.9083 px
+- Mean phase reference error: 41.7053 source px
+- Max phase reference error: 62.7904 source px
+- Homography RMS: 28.2190 px
+- Homography mean: 24.2805 px
+- Homography max: 76.3925 px
+
+Phase error decomposition:
+
+- Source phase RMS: 43.8363 px
+- Source phase mean: 41.7053 px
+- Source phase max: 62.7904 px
+- X RMS: 28.5708 px
+- Y RMS: 33.2465 px
+
+The first row of point phase errors remains large:
+
+```text
+[
+  [26.05, -42.95],
+  [24.68, -37.31],
+  [7.13, -38.75],
+  [-5.54, -40.63],
+  [-17.31, -38.46],
+  [-17.96, -41.97]
+]
+```
+
+Updated conclusion:
+
+- Reducing white clipping alone did not fix the phase decode.
+- The new recording appears underexposed or black-clipped instead.
+- The single-view phase error is still tens of source pixels, so this still does
+  not represent a healthy phase capture.
+- The next capture attempt should aim for no white clipping and much less black
+  clipping, not simply lower exposure.
