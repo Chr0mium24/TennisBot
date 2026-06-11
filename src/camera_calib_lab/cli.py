@@ -5,8 +5,6 @@ import json
 from pathlib import Path
 from typing import Sequence
 
-from camera_calib_lab.app.review_app import review_app_manifest
-from camera_calib_lab.experiments.runner import run_experiment_config
 from camera_calib_lab.pipelines.calibration_pipeline import run_calibration_session
 from camera_calib_lab.pipelines.capture_pipeline import (
     audit_capture_session_path,
@@ -25,6 +23,8 @@ from camera_calib_lab.pipelines.hardware_pipeline import (
     run_hardware_status,
     run_hardware_validate,
 )
+from camera_calib_lab.pipelines.experiment_pipeline import run_configured_experiment
+from camera_calib_lab.pipelines.inspect_pipeline import review_ui_manifest
 from camera_calib_lab.pipelines.package_pipeline import export_package_from_run, verify_package_dir
 from camera_calib_lab.pipelines.plugin_pipeline import builtin_plugin_registry_manifest
 from camera_calib_lab.pipelines.simulation_pipeline import (
@@ -346,7 +346,7 @@ def target_inspect(args: argparse.Namespace) -> int:
 
 def experiment_run(args: argparse.Namespace) -> int:
     output = Path(args.output) if args.output else None
-    result = run_experiment_config(Path(args.config), output)
+    result = run_configured_experiment(Path(args.config), output)
     print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
     return 0 if str(result.status) in {"ready", "partial"} else 1
 
@@ -377,7 +377,7 @@ def simulate_predict_run(args: argparse.Namespace) -> int:
 
 def inspect_review_run(args: argparse.Namespace) -> int:
     artifact_path = Path(args.artifact) if args.artifact else None
-    manifest = review_app_manifest(
+    manifest = review_ui_manifest(
         Path(args.repo_root),
         artifact_path=artifact_path,
         host=str(args.host),

@@ -277,6 +277,7 @@ Results:
 - Moved hardware validation/probe/status/evidence/finalize/audit/complete orchestration into `pipelines/hardware_pipeline.py`; CLI hardware commands now adapt arguments and return codes while the pipeline owns final-gate data flow, evidence rendering, completion-audit updates, and completion-bundle readback checks.
 - Moved capture GUI and capture audit orchestration into `pipelines/capture_pipeline.py`; `capture passive`, `capture passive-gui`, `capture phase-gui`, and `capture audit` now share the capture pipeline boundary instead of constructing app/session/audit flows directly in the CLI.
 - Moved plugin registry inspection into `pipelines/plugin_pipeline.py`; `plugins list` now uses the plugin pipeline instead of importing every registry directly in the CLI.
+- Moved `experiment run` into `pipelines/experiment_pipeline.py` and `inspect review` into `pipelines/inspect_pipeline.py`; the CLI now routes command handlers through pipeline modules instead of importing runner/app internals directly.
 
 ## Next Implementation Slice
 
