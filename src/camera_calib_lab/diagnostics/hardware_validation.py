@@ -612,6 +612,7 @@ def validate_hardware_completion_bundle(
     status_bound_gate = validate_completion_audit_evidence(status_path, evidence_path)
     audit = read_json(hardware_audit_path)
     audit_markdown = read_text(hardware_audit_markdown_path)
+    expected_audit_markdown = completion_audit_markdown(audit)
     completion_audit = read_text(completion_audit_path)
     audit_checks = audit.get("checks", []) if isinstance(audit.get("checks", []), list) else []
     real_usb_rows = [
@@ -648,6 +649,7 @@ def validate_hardware_completion_bundle(
             check_names(audit_checks),
         ),
         check("hardware completion audit markdown is accepted", "- accepted: true" in audit_markdown, str(hardware_audit_markdown_path)),
+        check("hardware completion audit markdown matches json", audit_markdown == expected_audit_markdown, str(hardware_audit_markdown_path)),
         check("completion audit document exists", completion_audit_path.exists(), str(completion_audit_path)),
         check(
             "completion audit has one real USB row",

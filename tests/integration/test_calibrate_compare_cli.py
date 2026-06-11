@@ -555,6 +555,31 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "completion bundle json output written" in rejected_completion_markdown
     assert "not_a_completion_directory" in rejected_completion_markdown
 
+    stale_audit_markdown_path = tmp_path / "stale_hardware_completion_audit.md"
+    stale_audit_markdown_path.write_text("# Hardware Completion Audit Gate\n\n- accepted: true\n", encoding="utf-8")
+    stale_completion_report_path = tmp_path / "stale_hardware_completion_bundle.json"
+    stale_completion_exit_code = main(
+        [
+            "hardware",
+            "complete",
+            "--status",
+            str(status_path),
+            "--evidence",
+            str(evidence_path),
+            "--hardware-audit",
+            str(audit_path),
+            "--hardware-audit-markdown",
+            str(stale_audit_markdown_path),
+            "--completion-audit",
+            str(completion_audit_output_path),
+            "--output",
+            str(stale_completion_report_path),
+        ]
+    )
+    stale_completion_report = json.loads(stale_completion_report_path.read_text(encoding="utf-8"))
+    assert stale_completion_exit_code == 1
+    assert any(check["name"] == "hardware completion audit markdown matches json" and not check["accepted"] for check in stale_completion_report["checks"])
+
 
 def test_hardware_finalize_rejects_malformed_completion_audit_source(tmp_path: Path) -> None:
     paths = write_real_like_hardware_artifacts(tmp_path)
