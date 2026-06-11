@@ -1,0 +1,38 @@
+[project]
+name = "tennis-ball-detector-lab"
+version = "0.1.0"
+description = "Standalone YOLO tennis ball annotation, training, evaluation, and detector package export workspace."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.115.0",
+    "numpy>=2.0.0",
+    "opencv-python>=4.13.0.92",
+    "pydantic>=2.0.0",
+    "pyyaml>=6.0.2",
+    "python-multipart>=0.0.29",
+    "ultralytics>=8.4.46",
+    "uvicorn>=0.34.0",
+]
+
+[project.scripts]
+tbl = "tennis_ball_detector_lab.cli:main"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+package-dir = {"" = "src"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = [".", "src"]
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0.3",
+]
