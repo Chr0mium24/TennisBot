@@ -546,7 +546,7 @@ def hardware_evidence_markdown(
             [
                 "| Requirement | Evidence | Status |",
                 "|---|---|---|",
-                "| Real USB camera method comparisons | `hardware finalize` accepted the saved real passive/phase artifacts, validation JSON/Markdown, status-bound evidence Markdown, and final status reports; `hardware audit` accepted this evidence for completion-audit update; see this evidence file, `hardware_status.md`, and `hardware_completion_audit.md` for full pass/fail check evidence | Achieved |",
+                "| Real USB camera method comparisons | `hardware finalize` accepted the saved real passive/phase artifacts, validation JSON/Markdown, status-bound evidence Markdown, and final status reports; this evidence is ready for `hardware audit`, and final completion still requires `hardware complete` to accept the completion bundle | Audit Ready |",
             ]
         )
     else:
@@ -588,7 +588,7 @@ def validate_completion_audit_evidence(status_path: Path, evidence_path: Path) -
         check("hardware status is accepted", status.get("accepted") is True, status.get("accepted")),
         check("hardware status final checks are accepted", final_checks_accepted, len(final_checks)),
         check("hardware evidence is status-bound", "final_status_accepted: true" in evidence, str(evidence_path)),
-        check("hardware evidence has achieved audit snippet", "| Achieved |" in evidence, str(evidence_path)),
+        check("hardware evidence has audit-ready snippet", "| Audit Ready |" in evidence, str(evidence_path)),
     ]
     accepted = all(item["accepted"] for item in checks)
     return {

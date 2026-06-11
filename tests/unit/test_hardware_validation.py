@@ -730,7 +730,8 @@ def test_hardware_evidence_markdown_summarizes_status_bound_completion_gate(tmp_
     assert "status-bound evidence" in markdown
     assert "## Completion Audit Snippet" in markdown
     assert "| Real USB camera method comparisons |" in markdown
-    assert "| Achieved |" in markdown
+    assert "| Audit Ready |" in markdown
+    assert "hardware complete" in markdown
     assert "probe accepted hardware environment" in markdown
     assert "phase comparison ranks method phase.mono.reprojection.relaxed" in markdown
 

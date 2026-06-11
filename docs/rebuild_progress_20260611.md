@@ -214,10 +214,10 @@ Results:
 - Updated `hardware finalize` to run a two-pass final status check: accepted runs automatically rewrite status-bound evidence and verify it again, while failed runs keep unbound evidence.
 - Fixed `hardware status` next commands to preserve custom `--min-accepted-views` and `--min-phase-views` thresholds when recommending `hardware finalize`.
 - Added explicit `inputs` and `thresholds` metadata to `hardware_status.json` and surfaced both in `hardware_status.md` for final audit traceability.
-- Added `hardware audit` to verify final status/evidence files are accepted and contain a status-bound achieved audit snippet before updating the completion audit.
+- Added `hardware audit` to verify final status/evidence files are accepted and contain a status-bound audit-ready snippet before updating the completion audit.
 - Added a gated completion-audit updater to `hardware audit`; accepted status-bound hardware evidence can rewrite the Real USB-camera audit row to Achieved, while rejected evidence refuses to write an updated audit.
 - Updated `hardware status` next commands to include the final `hardware audit --completion-audit ...` step and to record audit output/completion-audit paths in status inputs.
-- Tightened `hardware_evidence.md` generation so accepted validation without an accepted final status binding still keeps the completion-audit row Incomplete; only status-bound accepted evidence can emit Achieved.
+- Tightened `hardware_evidence.md` generation so accepted validation without an accepted final status binding still keeps the completion-audit row Incomplete; only status-bound accepted evidence can emit an audit-ready snippet.
 - Added matching audit-output and completion-audit path options to `hardware finalize`, and updated generated status commands so custom final audit paths survive the status -> finalize -> audit handoff.
 - Updated `hardware finalize` to write `hardware_completion_audit.json`/`.md` directly and update the completion audit only when that final gate accepts the status-bound evidence.
 - Added completion-audit update validation to the final hardware gate, so malformed or missing audit documents produce rejected gate JSON/Markdown instead of crashing or silently skipping the final update.
@@ -234,6 +234,8 @@ Results:
 - Aligned completion-audit and hardware protocol wording so status reporting, audit updating, and final completion bundle acceptance all describe the current `hardware finalize` -> `hardware audit` -> `hardware complete` gate chain.
 - `uv run pytest -q` passed after final completion bundle verifier work: 72 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after final completion bundle verifier work.
+- Renamed the status-bound `hardware_evidence.md` completion-audit snippet from `Achieved` to `Audit Ready`, so intermediate evidence no longer implies final completion before `hardware complete` accepts the final bundle.
+- `uv run pytest tests/unit/test_hardware_validation.py tests/integration/test_calibrate_compare_cli.py -q`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed after the audit-ready evidence marker change.
 
 ## Next Implementation Slice
 

@@ -459,7 +459,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert f"- completion_audit_output: `{completion_audit_output_path}`" in audit_markdown
     assert "- completion_audit_updated: true" in audit_markdown
     assert "final_status_accepted: true" in evidence
-    assert "| Achieved |" in evidence
+    assert "| Audit Ready |" in evidence
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
     assert "`hardware complete` must accept the final bundle" in updated_completion_audit
 
