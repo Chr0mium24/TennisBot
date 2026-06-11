@@ -14,14 +14,15 @@ Legacy code under `legacy/` is retained as an algorithm reference only. New impl
 
 ```bash
 uv sync
-uv run pytest
+uv run pytest -q
 uv run camera-calib-lab plugins list
 ```
 
-Build the review UI:
+Test and build the review UI:
 
 ```bash
 cd frontend/review
+bun test
 bun run build
 ```
 
@@ -33,11 +34,14 @@ bun run build
 - synthetic, rendered passive, and phase decode experiment contracts;
 - first-class `simulate session`, `simulate phase-pattern`, `simulate pose-coverage`, and `simulate predict` CLI surfaces;
 - first-class `calibrate run`, `compare mono`, and `compare stereo` CLI surfaces;
+- config validation and CLI surface contract tests for the documented command groups;
 - runtime package export with JSON and OpenCV YAML;
+- runtime package contract coverage for mono and stereo exports;
 - TypeScript/Bun artifact review UI with `inspect review` manifest output;
+- architecture-boundary guards for command adapters, pipelines, mono/stereo plugin topology, method data flow, GUI scope, and legacy isolation;
 - artifact-only hardware validation gates through `hardware finalize`, `hardware audit`, and `hardware complete`.
 
-Current automated verification passes `uv run pytest -q` with 89 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
+Current automated verification passes `uv run pytest -q` with 136 tests plus the Bun review UI tests/build. The remaining completion blocker is an accepted real USB-camera/display hardware bundle produced by the hardware validation protocol.
 
 Generated captures, runs, and calibration packages live under ignored artifact roots (`captures/`, `runs/`, and `calibration_packages/`) so real hardware evidence can be produced locally without committing large output files.
 

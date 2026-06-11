@@ -318,6 +318,7 @@ Results:
 - `uv run pytest -q` passed after the experiment config validation work; the full Python suite is now 136 tests.
 - Synced `docs/completion_audit_20260611.md` with the legacy-isolation guard, CLI surface contract, experiment config validation, and current validation counts.
 - `uv run camera-calib-lab plugins list`, `uv run python -m py_compile $(rg --files -g '*.py' src tests)`, `uv run pytest -q`, `cd frontend/review && bun test`, and `cd frontend/review && bun run build` passed for the completion-audit sync; the full Python suite remains 136 tests and the frontend suite remains 3 Bun tests.
+- Synced `README.md` with the current 136-test Python suite, Bun test/build commands, CLI/config validation, runtime package mono/stereo contract, architecture-boundary guards, and the remaining real hardware completion blocker.
 
 ## Next Implementation Slice
 
