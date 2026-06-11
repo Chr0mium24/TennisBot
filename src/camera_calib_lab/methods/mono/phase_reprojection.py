@@ -46,10 +46,10 @@ register_method(
 register_method(
     CalibrationMethod(
         id="phase.mono.photometric_candidate_reprojection",
-        name="Phase mono reprojection with defocus-aware photometric candidate refinement",
+        name="Phase mono reprojection with source-space ROI photometric refinement",
         topology="mono",
         target_id="phase.screen",
-        detector_id="phase.multifrequency_decode",
+        detector_id="phase.multifrequency_decode.photometric_refined",
         solver_id="mono.opencv_intrinsics",
         metric_ids=(
             "detection_success_rate",

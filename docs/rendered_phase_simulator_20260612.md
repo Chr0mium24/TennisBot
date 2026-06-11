@@ -46,25 +46,40 @@ uv run camera-calib-lab experiment run \
 Result:
 
 - Status: `ready`
-- Method: `phase.mono.reprojection.strict`
+- Methods: `phase.mono.reprojection.strict`, `phase.mono.photometric_candidate_reprojection`
 - Accepted views: `6 / 6`
 - Detection success rate: `1.0`
-- Decode center RMS: `0.368313 px`
-- Calibration / validation RMS: `0.358707 px`
-- Max per-view RMS: `0.403188 px`
-- Focal relative error against simulator truth: `0.007940`
+- Strict decode center RMS: `0.368313 px`
+- Strict calibration / validation RMS: `0.358707 px`
+- Source-space ROI photometric decode center RMS: `0.282862 px`
+- Source-space ROI photometric calibration / validation RMS: `0.318635 px`
+- Source-space ROI photometric max per-view RMS: `0.371286 px`
+- Source-space ROI photometric focal relative error against simulator truth: `0.008096`
 
 ## Architecture Conclusion
 
-The real route is now easier to compare with the high-precision synthetic route, but it is still not the same algorithmic path.
+The real/rendered route now includes a source-space ROI refinement detector, but it is still not the same algorithmic path as the high-precision synthetic route.
 
-Current real/rendered route:
+Current strict real/rendered route:
 
 ```text
 phase frames
 -> phase photometric audit gate for hardware sessions
 -> multifrequency full-image decode
 -> phase control-point observations
+-> mono.opencv_intrinsics
+-> calibration result
+```
+
+Current ROI-refined real/rendered route:
+
+```text
+phase frames
+-> phase photometric audit gate for hardware sessions
+-> multifrequency full-image decode as coarse seed
+-> rectify high-frequency phase frames back to source/screen coordinates
+-> per-control-point source-space ROI phase refinement
+-> per-point geometry safety gate with coarse fallback
 -> mono.opencv_intrinsics
 -> calibration result
 ```
@@ -79,15 +94,17 @@ synthetic local ROI patches
 -> solver validation
 ```
 
-Changing the real route to use the `.001 RMS` photometric refinement is the better direction, but it should be done as a detector refinement stage, not by replacing the whole capture/session architecture. The clean target route is:
+The source-space ROI stage is now connected to the real detector path and improves the rendered camera-session baseline from `0.358707 px` to `0.318635 px`. It does not yet reproduce the `.001 px` synthetic photometric route because the synthetic route optimizes a local candidate model that is not identical to a global full-screen phase target.
+
+The next clean target route is:
 
 ```text
 phase frames
 -> audit gate
 -> coarse full-image phase decode as seed
--> per-control-point ROI photometric refinement
+-> per-control-point ROI photometric/camera model refinement
 -> per-point residual gate
 -> mono.opencv_intrinsics
 ```
 
-This simulator provides the missing test harness for that migration because it can now render camera-level phase sessions and expose the current full-image decode error before and after the ROI refinement is connected.
+This simulator provides the test harness for that migration because it can now render camera-level phase sessions and expose the current full-image decode error before and after the ROI refinement is connected.

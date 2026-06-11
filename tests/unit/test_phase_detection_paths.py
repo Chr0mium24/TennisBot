@@ -12,6 +12,8 @@ from camera_calib_lab.detection.phase.decode import (
     phase_geometry_for_decode,
     read_phase_frames,
 )
+from camera_calib_lab.registries.loader import load_builtin_plugins
+from camera_calib_lab.registries.methods import method_registry
 
 
 def test_phase_frame_reader_uses_existing_repo_relative_capture_paths(
@@ -76,3 +78,11 @@ def test_synthetic_phase_homography_keeps_configured_acceptance_gate() -> None:
     )
 
     assert threshold == 1.0
+
+
+def test_photometric_phase_method_uses_refinement_detector() -> None:
+    load_builtin_plugins()
+
+    method = method_registry.get("phase.mono.photometric_candidate_reprojection")
+
+    assert method.detector_id == "phase.multifrequency_decode.photometric_refined"

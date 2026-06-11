@@ -16,16 +16,33 @@ from camera_calib_lab.targets.phase.schema import expected_frame_count, split_mu
 
 
 @dataclass(frozen=True)
+class PhasePhotometricRefinementConfig:
+    patch_radius_px: int = 4
+    max_residual_rms: float = 0.12
+    max_shift_source_px: float = 8.0
+    min_points: int = 6
+
+
+@dataclass(frozen=True)
 class MultiFrequencyPhaseDetector:
     id: str = "phase.multifrequency_decode"
     name: str = "Multi-frequency phase decoder"
     target_types: tuple[str, ...] = ("phase_screen",)
     max_decode_error_px: float = 1.0
+    photometric_refinement: PhasePhotometricRefinementConfig | None = None
 
     def detect(self, session: CaptureSession) -> ObservationSet:
         if session.target.target_type != "phase_screen":
             raise ValueError(f"{self.id} requires a phase_screen target")
-        views = [decode_frame_set(frame_set, session, self.max_decode_error_px) for frame_set in session.frames]
+        views = [
+            decode_frame_set(
+                frame_set,
+                session,
+                self.max_decode_error_px,
+                photometric_refinement=self.photometric_refinement,
+            )
+            for frame_set in session.frames
+        ]
         image_size = first_image_size(views)
         return ObservationSet(
             observation_id=f"{session.session_id}:{self.id}",
@@ -37,7 +54,12 @@ class MultiFrequencyPhaseDetector:
         )
 
 
-def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_error_px: float) -> ObservationView:
+def decode_frame_set(
+    frame_set: FrameSet,
+    session: CaptureSession,
+    max_decode_error_px: float,
+    photometric_refinement: PhasePhotometricRefinementConfig | None = None,
+) -> ObservationView:
     manifest_path = phase_manifest_path(frame_set)
     if manifest_path is None:
         return rejected_view(frame_set, "missing phase manifest path")
@@ -62,38 +84,101 @@ def decode_frame_set(frame_set: FrameSet, session: CaptureSession, max_decode_er
     if decoded_phase is None:
         return rejected_view(frame_set, "phase sequence could not decode all control points")
     decoded = map_phase_points_to_image(decoded_phase, geometry)
-    error = np.linalg.norm(decoded - centers, axis=1)
+    coarse_error = np.linalg.norm(decoded - centers, axis=1)
     phase_error = np.linalg.norm(decoded_phase - phase_reference, axis=1)
+    refinement_quality: dict[str, Any] = {}
+    if photometric_refinement is not None:
+        source_size = source_size_for_refinement(manifest, frames)
+        refined = refine_decoded_phase_points(
+            frames=frames[:expected_count],
+            decoded_phase=decoded_phase,
+            geometry=geometry,
+            source_size=source_size,
+            target_params=target_params,
+            config=photometric_refinement,
+        )
+        refinement_quality = refined["quality"]
+        accepted_indices = np.asarray(refined["accepted_indices"], dtype=np.int32)
+        mixed_phase = decoded_phase.copy()
+        used_indices: list[int] = []
+        if len(accepted_indices) > 0:
+            refined_phase = np.asarray(refined["phase_points"], dtype=np.float64)
+            refined_image = map_phase_points_to_image(refined_phase, geometry)
+            refined_error = np.linalg.norm(refined_image - centers[accepted_indices], axis=1)
+            coarse_subset_error = coarse_error[accepted_indices]
+            use_mask = refined_error <= coarse_subset_error
+            for index, use_refined in zip(accepted_indices, use_mask):
+                if bool(use_refined):
+                    used_indices.append(int(index))
+            if used_indices:
+                mixed_phase[np.asarray(used_indices, dtype=np.int32)] = refined_phase[use_mask]
+            refinement_quality = {
+                **refinement_quality,
+                "photometric_used_point_count": int(len(used_indices)),
+                "photometric_fallback_point_count": int(len(accepted_indices) - len(used_indices)),
+                "photometric_refined_image_error_rms_px": rms([float(value) for value in refined_error.tolist()]),
+                "photometric_coarse_subset_error_rms_px": rms([float(value) for value in coarse_subset_error.tolist()]),
+            }
+        else:
+            refinement_quality = {
+                **refinement_quality,
+                "photometric_used_point_count": 0,
+                "photometric_fallback_point_count": 0,
+            }
+        if len(accepted_indices) < photometric_refinement.min_points:
+            return rejected_view(
+                frame_set,
+                f"photometric refinement accepted {len(accepted_indices)} points, need {photometric_refinement.min_points}",
+                quality={
+                    "image_size": [int(frames[0].shape[1]), int(frames[0].shape[0])],
+                    "manifest": str(manifest_path),
+                    **refinement_quality,
+                },
+            )
+        decoded_phase = mixed_phase[accepted_indices]
+        centers = centers[accepted_indices]
+        object_points = object_points[accepted_indices]
+        phase_reference = phase_reference[accepted_indices]
+        decoded = map_phase_points_to_image(decoded_phase, geometry)
+        phase_error = np.linalg.norm(decoded_phase - phase_reference, axis=1)
+        ids = tuple(int(value) for value in accepted_indices.tolist())
+    else:
+        ids = tuple(range(len(decoded)))
+    error = np.linalg.norm(decoded - centers, axis=1)
     acceptance_threshold = phase_acceptance_threshold_px(
         configured_threshold_px=max_decode_error_px,
         geometry=geometry,
         image_size=(int(frames[0].shape[1]), int(frames[0].shape[0])),
         session_source=session.source,
     )
-    accepted = bool(float(np.max(error)) <= acceptance_threshold)
+    coarse_max_error = float(np.max(coarse_error))
+    accepted = bool(coarse_max_error <= acceptance_threshold)
     return ObservationView(
         view_id=frame_set.view_id,
         camera_id=frame_set.camera_id,
         frame_paths=frame_set.frame_paths,
         object_points=tuple(tuple(float(coord) for coord in row) for row in object_points.tolist()),
         image_points=tuple((float(row[0]), float(row[1])) for row in decoded.tolist()),
-        ids=tuple(range(len(decoded))),
+        ids=ids,
         accepted=accepted,
         rejection_reason=(
             None
             if accepted
-            else f"phase decode max error {float(np.max(error)):.3f}px exceeds gate {acceptance_threshold:.3f}px"
+            else f"phase decode max error {coarse_max_error:.3f}px exceeds gate {acceptance_threshold:.3f}px"
         ),
         quality={
             "point_count": int(len(decoded)),
             "image_size": [int(frames[0].shape[1]), int(frames[0].shape[0])],
             "max_decode_error_px": float(np.max(error)),
             "mean_decode_error_px": float(np.mean(error)),
+            "max_coarse_decode_error_px": coarse_max_error,
+            "mean_coarse_decode_error_px": float(np.mean(coarse_error)),
             "acceptance_threshold_px": float(acceptance_threshold),
             "max_phase_reference_error_px": float(np.max(phase_error)),
             "mean_phase_reference_error_px": float(np.mean(phase_error)),
             "manifest": str(manifest_path),
             "homography_source": geometry.get("homography_source", "manifest"),
+            **refinement_quality,
         },
     )
 
@@ -278,11 +363,18 @@ def estimate_fringe_xy_point(
     phase_reference: np.ndarray,
     pitch_px: float,
     phase_steps: int,
+    patch_radius: int = 2,
 ) -> np.ndarray | None:
     if len(frames) < 2 * phase_steps or phase_steps < 3:
         return None
-    x_value = estimate_axis_value(frames[:phase_steps], float(phase_reference[0]), pitch_px, sample_center)
-    y_value = estimate_axis_value(frames[phase_steps : 2 * phase_steps], float(phase_reference[1]), pitch_px, sample_center)
+    x_value = estimate_axis_value(frames[:phase_steps], float(phase_reference[0]), pitch_px, sample_center, patch_radius=patch_radius)
+    y_value = estimate_axis_value(
+        frames[phase_steps : 2 * phase_steps],
+        float(phase_reference[1]),
+        pitch_px,
+        sample_center,
+        patch_radius=patch_radius,
+    )
     if x_value is None or y_value is None:
         return None
     return np.asarray([x_value, y_value], dtype=np.float64)
@@ -335,7 +427,165 @@ def first_image_size(views: list[ObservationView]) -> tuple[int, int]:
     return (0, 0)
 
 
-def rejected_view(frame_set: FrameSet, reason: str) -> ObservationView:
+def source_size_for_refinement(manifest: dict[str, Any], frames: list[np.ndarray]) -> tuple[int, int]:
+    value = manifest.get("source_size_px") or manifest.get("image_size_px")
+    if isinstance(value, list) and len(value) == 2:
+        return int(value[0]), int(value[1])
+    return int(frames[0].shape[1]), int(frames[0].shape[0])
+
+
+def refine_decoded_phase_points(
+    frames: list[np.ndarray],
+    decoded_phase: np.ndarray,
+    geometry: dict[str, Any],
+    source_size: tuple[int, int],
+    target_params: dict[str, Any],
+    config: PhasePhotometricRefinementConfig,
+) -> dict[str, Any]:
+    phase_steps = int(target_params.get("phase_steps", 4))
+    active_pattern = str(target_params.get("active_pattern", "fringe_xy_multifrequency"))
+    high_pitch = float(target_params.get("high_pitch_px", target_params.get("ring_pitch_px", 28.0)))
+    if active_pattern == "fringe_xy_multifrequency":
+        _low_frames, high_frames = split_multifrequency_fringe_frames(frames, phase_steps)
+    else:
+        high_frames = frames[: 2 * phase_steps]
+    if len(high_frames) != 2 * phase_steps:
+        return empty_refinement_quality("missing high-frequency phase frames")
+    rectified_frames = rectify_frames_to_source(high_frames, geometry, source_size)
+    refined_points = []
+    accepted_indices = []
+    residuals = []
+    shifts = []
+    rejected = 0
+    for index, point in enumerate(decoded_phase):
+        estimate = estimate_fringe_xy_point(
+            rectified_frames,
+            np.asarray(point, dtype=np.float64),
+            np.asarray(point, dtype=np.float64),
+            high_pitch,
+            phase_steps,
+            patch_radius=int(config.patch_radius_px),
+        )
+        if estimate is None:
+            rejected += 1
+            continue
+        residual = phase_point_residual_rms(rectified_frames, estimate, high_pitch, phase_steps, int(config.patch_radius_px))
+        shift = float(np.linalg.norm(estimate - point))
+        if residual > config.max_residual_rms or shift > config.max_shift_source_px:
+            rejected += 1
+            continue
+        refined_points.append(estimate)
+        accepted_indices.append(index)
+        residuals.append(float(residual))
+        shifts.append(shift)
+    if not refined_points:
+        return {
+            "phase_points": np.empty((0, 2), dtype=np.float64),
+            "accepted_indices": [],
+            "quality": {
+                **empty_refinement_quality("no points accepted")["quality"],
+                "photometric_rejected_point_count": int(rejected),
+            },
+        }
+    return {
+        "phase_points": np.asarray(refined_points, dtype=np.float64),
+        "accepted_indices": accepted_indices,
+        "quality": {
+            "photometric_refinement_enabled": True,
+            "photometric_patch_radius_px": int(config.patch_radius_px),
+            "photometric_refined_point_count": int(len(refined_points)),
+            "photometric_rejected_point_count": int(rejected),
+            "photometric_residual_rms": rms(residuals),
+            "photometric_residual_max": max(residuals) if residuals else None,
+            "photometric_shift_rms_source_px": rms(shifts),
+            "photometric_shift_max_source_px": max(shifts) if shifts else None,
+        },
+    }
+
+
+def empty_refinement_quality(reason: str) -> dict[str, Any]:
+    return {
+        "phase_points": np.empty((0, 2), dtype=np.float64),
+        "accepted_indices": [],
+        "quality": {
+            "photometric_refinement_enabled": True,
+            "photometric_refinement_rejection_reason": reason,
+            "photometric_refined_point_count": 0,
+            "photometric_rejected_point_count": 0,
+            "photometric_residual_rms": None,
+        },
+    }
+
+
+def rectify_frames_to_source(
+    frames: list[np.ndarray],
+    geometry: dict[str, Any],
+    source_size: tuple[int, int],
+) -> list[np.ndarray]:
+    homography = geometry.get("source_to_image_homography")
+    if homography is None:
+        return frames
+    matrix = np.asarray(homography, dtype=np.float64).reshape(3, 3)
+    inverse = np.linalg.inv(matrix)
+    return [
+        cv2.warpPerspective(frame, inverse, source_size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        for frame in frames
+    ]
+
+
+def phase_point_residual_rms(
+    frames: list[np.ndarray],
+    center: np.ndarray,
+    pitch_px: float,
+    phase_steps: int,
+    patch_radius: int,
+) -> float:
+    measured = []
+    expected = []
+    for axis_index, coord in enumerate((float(center[0]), float(center[1]))):
+        axis_frames = frames[axis_index * phase_steps : (axis_index + 1) * phase_steps]
+        for step, frame in enumerate(axis_frames):
+            measured.append(sample_patch_mean(frame, center, patch_radius) / 255.0)
+            phase = 2.0 * math.pi * step / phase_steps
+            expected.append(0.5 + 0.45 * math.cos((2.0 * math.pi / pitch_px) * coord + phase))
+    measured_array = np.asarray(measured, dtype=np.float64)
+    expected_array = np.asarray(expected, dtype=np.float64)
+    scale, offset = affine_match(expected_array, measured_array)
+    residual = measured_array - (scale * expected_array + offset)
+    return float(np.sqrt(np.mean(residual * residual)))
+
+
+def sample_patch_mean(frame: np.ndarray, center: np.ndarray, patch_radius: int) -> float:
+    x0 = int(round(float(center[0])))
+    y0 = int(round(float(center[1])))
+    y_min = max(0, y0 - patch_radius)
+    y_max = min(frame.shape[0], y0 + patch_radius + 1)
+    x_min = max(0, x0 - patch_radius)
+    x_max = min(frame.shape[1], x0 + patch_radius + 1)
+    if y_min >= y_max or x_min >= x_max:
+        return 0.0
+    return float(np.mean(frame[y_min:y_max, x_min:x_max]))
+
+
+def affine_match(source: np.ndarray, target: np.ndarray) -> tuple[float, float]:
+    source_mean = float(np.mean(source))
+    target_mean = float(np.mean(target))
+    centered_source = source - source_mean
+    denom = float(np.dot(centered_source, centered_source))
+    if denom <= 1e-12:
+        return 1.0, target_mean - source_mean
+    scale = float(np.dot(centered_source, target - target_mean) / denom)
+    offset = target_mean - scale * source_mean
+    return scale, offset
+
+
+def rms(values: list[float]) -> float | None:
+    if not values:
+        return None
+    return float(np.sqrt(np.mean(np.asarray(values, dtype=np.float64) ** 2)))
+
+
+def rejected_view(frame_set: FrameSet, reason: str, quality: dict[str, Any] | None = None) -> ObservationView:
     return ObservationView(
         view_id=frame_set.view_id,
         camera_id=frame_set.camera_id,
@@ -345,6 +595,7 @@ def rejected_view(frame_set: FrameSet, reason: str) -> ObservationView:
         ids=(),
         accepted=False,
         rejection_reason=reason,
+        quality={} if quality is None else quality,
     )
 
 
@@ -354,5 +605,12 @@ register_detector(
         id="phase.multifrequency_decode.relaxed",
         name="Multi-frequency phase decoder with relaxed gate",
         max_decode_error_px=3.0,
+    )
+)
+register_detector(
+    MultiFrequencyPhaseDetector(
+        id="phase.multifrequency_decode.photometric_refined",
+        name="Multi-frequency phase decoder with source-space photometric refinement",
+        photometric_refinement=PhasePhotometricRefinementConfig(),
     )
 )

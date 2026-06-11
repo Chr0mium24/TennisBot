@@ -24,6 +24,7 @@ This document summarizes the current simulator precision results from `runs/expe
 |---|---|---:|---|---|
 | `synthetic_phase` homography assets | `phase.mono.reprojection.strict` | `decode_center_rms_px = 0.371439` | `decode_p95_px = 0.617402`, `detection_success_rate = 1.0` | Decode smoke only; it does not solve camera intrinsics. |
 | `synthetic_rendered_phase` camera session | `phase.mono.reprojection.strict` | `validation_rms_px = 0.358707` | `decode_center_rms_px = 0.368313`, `accepted_views = 6` | Full phase frame render plus real detector plus mono solver. |
+| `synthetic_rendered_phase` camera session | `phase.mono.photometric_candidate_reprojection` | `validation_rms_px = 0.318635` | `decode_center_rms_px = 0.282862`, `accepted_views = 6` | Real detector path with source-space ROI photometric refinement and per-point coarse fallback. |
 | `synthetic_phase_photometric` local ROI | `phase.mono.reprojection.strict` | `roi_center_rms_px = 0.031433` | `roi_center_p95_px = 0.034269` | Local ROI precision only; not full calibration. |
 | `synthetic_phase_photometric` local ROI | `phase.mono.photometric_candidate_reprojection` | `roi_center_rms_px = 0.000815` | `photometric_residual_rms = 0.001838` | This is the `.001 px` local photometric route. |
 | `synthetic_phase_reprojection_route` multiview | `phase.mono.reprojection.strict` | `validation_rms_px = 0.023370` | `held_out_validation_rms_px = 0.025485` | Synthetic multiview phase route without photometric refinement. |
@@ -45,5 +46,6 @@ The best current phase precision is still the photometric route, not the real/re
 - Multiview photometric calibration: `0.001048 px`
 - Sweep photometric validation: `0.000942 px`
 - Rendered phase full detector route: `0.358707 px`
+- Rendered phase full detector with source-space ROI refinement: `0.318635 px`
 
-So the simulator numbers confirm the architecture gap: the real/rendered phase route is now cleanly testable, but it has not yet been upgraded to the `.001 px` photometric refinement path.
+So the simulator numbers confirm the architecture gap: the real/rendered phase route is now cleanly testable and has a connected ROI refinement stage, but it has not yet reached the `.001 px` synthetic photometric route.
