@@ -668,6 +668,7 @@ def validate_hardware_completion_bundle(
             "The active rebuild goal can be marked complete" in completion_audit,
             str(completion_audit_path),
         ),
+        check("completion audit decision requires hardware complete", "`hardware complete`" in completion_audit, str(completion_audit_path)),
     ]
     accepted = all(item["accepted"] for item in checks)
     return {
@@ -798,12 +799,13 @@ def update_completion_audit_markdown(source_markdown: str, audit_result: dict[st
         raise ValueError("completion audit must contain exactly one real USB-camera requirement row")
     lines[row_indexes[0]] = (
         f"{REAL_USB_COMPLETION_ROW_PREFIX} `hardware audit` accepted status-bound final hardware evidence; "
-        f"see `{status_path}`, `{evidence_path}`, `hardware_completion_audit.md`, and `hardware_status.md` for full pass/fail evidence | Achieved |"
+        f"`hardware complete` must accept the final bundle; see `{status_path}`, `{evidence_path}`, "
+        "`hardware_completion_audit.md`, `hardware_completion_bundle.md`, and `hardware_status.md` for full pass/fail evidence | Achieved |"
     )
     updated = "\n".join(lines).rstrip() + "\n"
     updated = updated.replace(
         "The rebuild is substantially implemented, but the full objective is not yet proven complete.",
-        "The rebuild is implemented, and the full objective is proven complete by the accepted evidence below.",
+        "The rebuild is implemented, and the full objective is proven complete after the final hardware completion bundle is accepted.",
     )
     updated = updated.replace(
         "The remaining blockers for calling the rebuild complete are:\n\n"
@@ -825,9 +827,10 @@ def replace_completion_decision(source_markdown: str, audit_result: dict[str, An
 def completion_decision_markdown(audit_result: dict[str, Any]) -> str:
     return (
         "## Completion Decision\n\n"
-        "The active rebuild goal can be marked complete with this generated audit evidence.\n\n"
-        "Accepted final hardware gate:\n\n"
+        "The active rebuild goal can be marked complete after `hardware complete` accepts this generated audit evidence as part of the final bundle.\n\n"
+        "Required final hardware gates:\n\n"
         "- `hardware audit` accepted the status-bound final hardware evidence.\n"
+        "- `hardware complete` must accept the final hardware completion bundle.\n"
         f"- status: `{audit_result.get('status_path', '')}`\n"
         f"- evidence: `{audit_result.get('evidence_path', '')}`\n"
     )

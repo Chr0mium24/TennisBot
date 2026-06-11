@@ -55,6 +55,7 @@ def test_update_completion_audit_markdown_marks_real_usb_gate_achieved() -> None
     assert "full objective is proven complete" in updated
     assert "There are no remaining blockers in this audit." in updated
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated
+    assert "`hardware complete` must accept the final bundle" in updated
     assert "| Achieved |" in updated
     assert "The active rebuild goal can be marked complete" in updated
 

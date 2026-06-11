@@ -460,6 +460,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert "final_status_accepted: true" in evidence
     assert "| Achieved |" in evidence
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in updated_completion_audit
+    assert "`hardware complete` must accept the final bundle" in updated_completion_audit
 
     audit_exit_code = main(
         [
@@ -489,6 +490,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert any(check["name"] == "completion audit output written" and check["accepted"] for check in rerun_audit["checks"])
     assert "# Hardware Completion Audit Gate" in rerun_audit_markdown
     assert "| Real USB camera method comparisons | `hardware audit` accepted status-bound final hardware evidence" in rerun_updated_completion_audit
+    assert "`hardware complete` must accept the final bundle" in rerun_updated_completion_audit
     assert "| Achieved |" in rerun_updated_completion_audit
 
     completion_report_path = tmp_path / "hardware_completion_bundle.json"
@@ -525,6 +527,7 @@ def test_hardware_finalize_accepts_real_like_protocol_outputs(tmp_path: Path) ->
     assert any(check["name"] == "completion bundle markdown output written" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion audit cites current status path" and check["accepted"] for check in completion_report["checks"])
     assert any(check["name"] == "completion audit cites current evidence path" and check["accepted"] for check in completion_report["checks"])
+    assert any(check["name"] == "completion audit decision requires hardware complete" and check["accepted"] for check in completion_report["checks"])
     assert "# Hardware Completion Bundle" in completion_report_markdown
     assert "- accepted: true" in completion_report_markdown
     assert f"- completion_bundle_output: `{completion_report_path}`" in completion_report_markdown
