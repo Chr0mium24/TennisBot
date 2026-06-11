@@ -73,10 +73,16 @@ Results:
 - Current rendered passive stereo recommendation: `checkerboard.stereo.opencv`.
 - `uv run pytest` passed after rendered passive stereo smoke work: 16 tests.
 - Documentation was pruned to keep only current architecture, experiment/protocol, simulation, and rebuild progress documents.
+- Phase target generation is now behind the `phase.screen` target plugin and writes a reusable asset directory with `manifest.json`, `display.html`, `summary.md`, and ordered frame PNGs.
+- `camera-calib-lab target generate --target phase.screen --output runs/phase_target_assets_smoke --width 640 --height 360` completed with status `ready`, 16 generated frames, and 24 control points.
+- `phase.multifrequency_decode` is now a real detector plugin for generated multi-frequency XY phase sequences and emits a standard `ObservationSet`.
+- `uv run pytest tests/integration/test_phase_target_and_detection.py` passed: 2 tests.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` passed after phase plugin work.
+- `uv run pytest` passed after phase plugin work: 18 tests.
 
 ## Next Implementation Slice
 
-1. Port phase target asset generation and phase decode behind `phase.multifrequency_decode`.
+1. Add a phase detector-backed smoke experiment so generated phase sequences flow through the same experiment artifact contract as passive targets.
 2. Replace homography-only rendered passive views with a physical camera-model renderer for stronger ground-truth comparability.
 3. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
 4. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
