@@ -6,8 +6,8 @@ capture:
   method: phase.mono.reprojection.strict
   camera:
     camera_id: cam1
-    width_px: 3840
-    height_px: 2160
+    width_px: 1920
+    height_px: 1080
     fps: 30
 outputs:
   root: captures/local/phase_session
