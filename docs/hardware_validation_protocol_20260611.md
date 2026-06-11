@@ -172,7 +172,7 @@ Acceptance evidence:
 
 - `hardware_validation.json` has `accepted=true`.
 - `hardware_validation.md` summarizes the saved inputs, failed checks, and full check evidence.
-- `hardware_evidence.md` has `accepted=true`, `final_status_accepted=true`, no failed checks, an accepted-check evidence list, and a status-bound completion-audit snippet suitable for the final `hardware audit` gate.
+- `hardware_evidence.md` has `accepted: true`, `final_status_accepted: true`, no failed checks, an accepted-check evidence list, and a status-bound completion-audit snippet suitable for the final `hardware audit` gate.
 - `hardware_status.md` reports no final-report failures and includes full final-report pass/fail evidence, proving the saved JSON/Markdown evidence is current rather than stale.
 - `hardware status` accepts status-bound evidence only when the bound status JSON is `accepted=true` and matches the current validation result.
 - `hardware_completion_audit.json` has `accepted=true`, records passed `completion audit updated` and `completion audit output written` checks, and `hardware_completion_audit.md` contains the final pass/fail evidence plus the completion-audit input/output paths and update status.

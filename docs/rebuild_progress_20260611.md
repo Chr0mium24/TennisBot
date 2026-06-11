@@ -237,4 +237,4 @@ Results:
 
 ## Next Implementation Slice
 
-1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, then run `hardware complete`; mark completion only after `hardware_validation.json`, `hardware_evidence.md`, `hardware_status.json`, `hardware_completion_audit.json`, and `hardware_completion_bundle.json` all show `accepted=true`.
+1. Execute the hardware validation protocol on real USB camera/display hardware, run the generated `hardware finalize` command, then run `hardware complete`; mark completion only after `hardware_validation.json`, `hardware_status.json`, `hardware_completion_audit.json`, and `hardware_completion_bundle.json` show `accepted=true`, and `hardware_evidence.md` shows `accepted: true` plus `final_status_accepted: true`.
