@@ -36,8 +36,11 @@ from camera_calib_lab.detection.phase.photometric import (
 )
 from camera_calib_lab.routes.phase_reprojection import (
     PhaseFullBoardPhotometricConfig,
+    PhaseRouteScorecardConfig,
     PhaseReprojectionRouteConfig,
     PhaseReprojectionSweepConfig,
+    phase_route_handoff_markdown,
+    run_phase_route_scorecard,
     run_phase_fullboard_photometric_route,
     run_phase_reprojection_route,
     run_phase_reprojection_sweep,
@@ -81,6 +84,8 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
         result, manifest = run_synthetic_phase_reprojection_sweep_experiment(config, run_dir)
     elif config.dataset.get("source") == "synthetic_phase_fullboard_photometric" and config.dataset.get("topology") == "mono":
         result, manifest = run_synthetic_phase_fullboard_photometric_experiment(config, run_dir)
+    elif config.dataset.get("source") == "synthetic_phase_route_scorecard" and config.dataset.get("topology") == "mono":
+        result, manifest = run_synthetic_phase_route_scorecard_experiment(config, run_dir)
     else:
         result = dry_run_experiment(config, run_id=run_dir.name)
         manifest = {
@@ -89,7 +94,7 @@ def run_experiment_config(config_path: Path, output_dir: Path | None = None) -> 
                 "supported sources: synthetic mono/stereo, synthetic_rendered mono/stereo, "
                 "synthetic_phase mono, synthetic_phase_photometric mono, "
                 "synthetic_phase_reprojection_route mono, synthetic_phase_reprojection_sweep mono, "
-                "synthetic_phase_fullboard_photometric mono"
+                "synthetic_phase_fullboard_photometric mono, synthetic_phase_route_scorecard mono"
             ),
         }
 
@@ -184,8 +189,20 @@ def artifact_kind(path: Path) -> str:
         return "phase_route_result"
     if name == "phase_reprojection_validation_sweep.json":
         return "phase_route_sweep"
+    if name == "phase_route_multiview_results.json":
+        return "phase_route_multiview_results"
+    if name == "phase_route_fullboard_results.json":
+        return "phase_route_fullboard_results"
     if name.endswith("_phase_fullboard_photometric_result.json"):
         return "phase_fullboard_photometric_result"
+    if name == "phase_route_scorecard.json":
+        return "phase_route_scorecard"
+    if name == "phase_route_readiness.json":
+        return "phase_route_readiness"
+    if name == "phase_route_handoff.json":
+        return "phase_route_handoff"
+    if name == "phase_route_handoff.md":
+        return "phase_route_handoff_markdown"
     if name == "ranking.csv":
         return "ranking_csv"
     if name == "ranking.svg":
@@ -1012,6 +1029,90 @@ def phase_fullboard_config_from_dataset(route_id: str, dataset: dict[str, Any]) 
         observed_imaging=observed,
         fit_imaging_candidates=candidates,
         max_grid_validation_image_rms_px=float(dataset.get("max_grid_validation_image_rms_px", 0.50)),
+    )
+
+
+def run_synthetic_phase_route_scorecard_experiment(
+    config: ExperimentConfig,
+    run_dir: Path,
+) -> tuple[ExperimentResult, dict[str, Any]]:
+    load_builtin_plugins()
+    artifact_dir = run_dir / "artifacts"
+    artifact_dir.mkdir(parents=True, exist_ok=True)
+    scorecard_config = phase_route_scorecard_config_from_dataset(config.experiment_id, config.dataset)
+    scorecard_run = run_phase_route_scorecard(scorecard_config, config.methods)
+
+    write_json(artifact_dir / "phase_route_multiview_results.json", scorecard_run.stage_outputs["multiview"])
+    write_json(artifact_dir / "phase_reprojection_validation_sweep.json", scorecard_run.stage_outputs["sweep"])
+    write_json(artifact_dir / "phase_route_fullboard_results.json", scorecard_run.stage_outputs["fullboard"])
+    write_json(artifact_dir / "phase_route_scorecard.json", scorecard_run.scorecard.to_json_dict())
+    write_json(artifact_dir / "phase_route_readiness.json", scorecard_run.readiness.to_json_dict())
+    write_json(artifact_dir / "phase_route_handoff.json", scorecard_run.handoff.to_json_dict())
+    (artifact_dir / "phase_route_handoff.md").write_text(
+        phase_route_handoff_markdown(scorecard_run.scorecard, scorecard_run.readiness, scorecard_run.handoff),
+        encoding="utf-8",
+    )
+
+    row = {
+        "method": scorecard_run.scorecard.recommended_method or config.methods[-1],
+        "status": str(scorecard_run.scorecard.status),
+        "accepted": scorecard_run.scorecard.accepted,
+        "metrics": scorecard_run.scorecard.metrics,
+        "gates": scorecard_run.scorecard.gates,
+    }
+    result = ExperimentResult(
+        experiment_id=config.experiment_id,
+        run_id=run_dir.name,
+        status=ArtifactStatus.READY if scorecard_run.handoff.accepted else ArtifactStatus.PARTIAL,
+        dataset=config.dataset,
+        methods=config.methods,
+        metrics={
+            "method_rows": [row],
+            "scorecard": scorecard_run.scorecard.to_json_dict(),
+            "readiness": scorecard_run.readiness.to_json_dict(),
+            "handoff": scorecard_run.handoff.to_json_dict(),
+        },
+        rankings=tuple(rank_method_rows([row], primary_metric=str(config.metrics.get("primary", "route_readiness_score")))),
+        failures=scorecard_run.readiness.blockers,
+        recommendation=scorecard_run.scorecard.recommended_method,
+        caveats=(
+            "phase route scorecard aggregates P0 synthetic route artifacts; real captured phase mono/stereo remains a later evidence layer",
+        ),
+    )
+    manifest = {
+        "schema_version": 1,
+        "experiment_id": config.experiment_id,
+        "run_dir": str(run_dir),
+        "dataset": config.dataset,
+        "methods": list(config.methods),
+        "route": "phase_reprojection.scorecard",
+        "artifacts": sorted(path.name for path in artifact_dir.iterdir()),
+    }
+    return result, manifest
+
+
+def phase_route_scorecard_config_from_dataset(route_id: str, dataset: dict[str, Any]) -> PhaseRouteScorecardConfig:
+    route_config = phase_route_config_from_dataset(route_id, dataset)
+    fullboard_config = phase_fullboard_config_from_dataset(route_id, dataset)
+    sweep_config = PhaseReprojectionSweepConfig(
+        route_id=route_id,
+        seed=int(dataset.get("seed", 20260612)),
+        repeats=int(dataset.get("repeats", 2)),
+        seed_step=int(dataset.get("seed_step", 1009)),
+        scenarios=tuple(str(item) for item in dataset.get("scenarios", ("elliptic_defocus", "mismatched_defocus"))),
+        route_config=route_config,
+        max_validation_rms_ratio=float(dataset.get("max_validation_rms_ratio", 0.95)),
+        max_calibration_rms_ratio=float(dataset.get("max_calibration_rms_ratio", 0.95)),
+    )
+    return PhaseRouteScorecardConfig(
+        route_id=route_id,
+        route_config=route_config,
+        sweep_config=sweep_config,
+        fullboard_config=fullboard_config,
+        max_multiview_validation_rms_px=float(dataset.get("max_multiview_validation_rms_px", 0.002)),
+        max_sweep_validation_rms_px=float(dataset.get("max_sweep_validation_rms_px", 0.002)),
+        max_fullboard_grid_rms_px=float(dataset.get("max_fullboard_grid_rms_px", 0.5)),
+        min_sweep_improvement_ratio=float(dataset.get("min_sweep_improvement_ratio", 0.95)),
     )
 
 

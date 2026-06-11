@@ -10,11 +10,19 @@ from camera_calib_lab.routes.phase_reprojection.fullboard import (
     PhaseFullBoardPhotometricConfig,
     run_phase_fullboard_photometric_route,
 )
+from camera_calib_lab.routes.phase_reprojection.scorecard import (
+    PhaseRouteScorecardConfig,
+    phase_route_handoff_markdown,
+    run_phase_route_scorecard,
+)
 
 __all__ = [
     "PhaseFullBoardPhotometricConfig",
+    "PhaseRouteScorecardConfig",
     "PhaseReprojectionRouteConfig",
     "PhaseReprojectionSweepConfig",
+    "phase_route_handoff_markdown",
+    "run_phase_route_scorecard",
     "run_phase_fullboard_photometric_route",
     "run_phase_reprojection_route",
     "run_phase_reprojection_sweep",

@@ -106,3 +106,54 @@ class PhaseFullBoardPhotometricResult:
 
     def to_json_dict(self) -> dict[str, Any]:
         return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseRouteScorecard:
+    scorecard_id: str
+    route_id: str
+    status: ArtifactStatus
+    accepted: bool
+    recommended_method: str | None
+    metrics: dict[str, Any]
+    stage_rows: tuple[dict[str, Any], ...]
+    gates: tuple[dict[str, Any], ...]
+    artifacts: tuple[dict[str, Any], ...] = ()
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseRouteReadiness:
+    readiness_id: str
+    route_id: str
+    status: ArtifactStatus
+    accepted: bool
+    blockers: tuple[dict[str, Any], ...]
+    warnings: tuple[dict[str, Any], ...] = ()
+    next_actions: tuple[str, ...] = ()
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)
+
+
+@dataclass(frozen=True)
+class PhaseRouteHandoff:
+    handoff_id: str
+    route_id: str
+    status: ArtifactStatus
+    accepted: bool
+    summary: str
+    recommended_method: str | None
+    required_artifacts: tuple[dict[str, Any], ...]
+    next_actions: tuple[str, ...] = ()
+    created_at: str = field(default_factory=utc_now_iso)
+    schema_version: int = 1
+
+    def to_json_dict(self) -> dict[str, Any]:
+        return json_ready(self)

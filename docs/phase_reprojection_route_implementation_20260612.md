@@ -70,6 +70,7 @@ New experiment definitions:
 experiments/definitions/phase_grid_reprojection_route.yaml
 experiments/definitions/phase_reprojection_validation_sweep.yaml
 experiments/definitions/phase_fullboard_photometric_route.yaml
+experiments/definitions/phase_route_scorecard.yaml
 ```
 
 ## Experiment Results
@@ -88,6 +89,10 @@ uv run camera-calib-lab experiment run \
 uv run camera-calib-lab experiment run \
   --config experiments/definitions/phase_fullboard_photometric_route.yaml \
   --output runs/experiments/phase_fullboard_photometric_route
+
+uv run camera-calib-lab experiment run \
+  --config experiments/definitions/phase_route_scorecard.yaml \
+  --output runs/experiments/phase_route_scorecard
 ```
 
 ### Multiview Route
@@ -142,14 +147,37 @@ Gates:
 - fullboard geometry improved: `true`
 - grid consistency: `true`
 
+### Route Scorecard, Readiness, And Handoff
+
+Result: `ready`
+
+The scorecard aggregates the P0 multiview, validation sweep, and full-board photometric stage outputs into one route-level decision artifact.
+
+| Gate | Value | Threshold | Accepted |
+| --- | ---: | ---: | --- |
+| multiview validation RMS | `0.001065951382772588` | `0.002` | `true` |
+| sweep validation RMS | `0.0009421838913143467` | `0.002` | `true` |
+| sweep validation improvement ratio | `0.027591766503013232` | `0.95` | `true` |
+| full-board grid consistency RMS | `0.11047150374198336` | `0.5` | `true` |
+| route readiness score | `1.0` | `1.0` | `true` |
+
+Artifacts:
+
+- `phase_route_multiview_results.json`
+- `phase_reprojection_validation_sweep.json`
+- `phase_route_fullboard_results.json`
+- `phase_route_scorecard.json`
+- `phase_route_readiness.json`
+- `phase_route_handoff.json`
+- `phase_route_handoff.md`
+
 ## Remaining P0 Work
 
-This implementation adds the route layer and connects the multiview route, validation sweep, and first full-board photometric stage.
-It does not yet complete all P0 items.
+This implementation adds the route layer and connects the multiview route, validation sweep, first full-board photometric stage, and route scorecard/readiness/handoff.
+The synthetic P0 phase route is now complete as a route-level artifact chain.
 
-Still missing:
+Still outside P0:
 
-- route scorecard/readiness/handoff rebuilt on the new route artifacts;
 - full legacy-equivalent degradation gates;
 - real captured phase mono/stereo route using the same `PhaseObservation` and `PhaseRouteResult` contracts.
 - deeper full-board PSF/ISP nuisance selection and full camera-intrinsic bundle adjustment.

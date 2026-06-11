@@ -18,6 +18,19 @@ The rebuilt project already has the plugin architecture shell, standard contract
   - P1 important for reliability and auditability: 6
   - P2 useful but less central to the current phase route: 3
 
+## 2026-06-12 P0 Update
+
+The original P0 phase-route gaps have now been rebuilt as a synthetic route-level artifact chain:
+
+- full multiview phase-grid reprojection loop: implemented as `phase_grid_reprojection_route`;
+- phase reprojection validation sweep: implemented as `phase_reprojection_validation_sweep`;
+- first full-board/global photometric route stage: implemented as `phase_fullboard_photometric_route`;
+- route-level scorecard/readiness/handoff: implemented as `phase_route_scorecard`.
+
+The P0 scorecard result is `ready`, with `route_readiness_score=1.0`.
+
+Remaining gaps are now P1/P2 and real-hardware evidence layers, especially real captured phase mono/stereo route ingestion, degradation gates, RMS aggregation, and deeper full-board PSF/ISP plus intrinsic bundle adjustment.
+
 ## Mostly Ported Blocks
 
 | Capability block | Current status | New-project evidence |
