@@ -5,6 +5,8 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from camera_calib_lab.capture.passive_session import PassiveCaptureRequest, run_passive_capture
+from camera_calib_lab.contracts.camera import CameraSpec
 from camera_calib_lab.contracts.target import TargetSpec
 from camera_calib_lab.experiments.runner import run_experiment_config
 from camera_calib_lab.registries.loader import load_builtin_plugins
@@ -19,6 +21,7 @@ from camera_calib_lab.packaging.verify import verify_runtime_package
 from camera_calib_lab.targets.checkerboard import write_checkerboard_image
 from camera_calib_lab.targets.charuco import write_charuco_board_image
 from camera_calib_lab.targets.phase.assets import write_phase_assets
+from camera_calib_lab.io.yaml_io import read_yaml
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -47,6 +50,16 @@ def build_parser() -> argparse.ArgumentParser:
     generate_target.add_argument("--square-px", type=int, default=80)
     generate_target.add_argument("--screen-ppi", type=float, default=0.0)
     generate_target.set_defaults(handler=target_generate)
+
+    capture = subparsers.add_parser("capture", help="Capture local calibration sessions.")
+    capture_subparsers = capture.add_subparsers(dest="capture_command", required=True)
+    passive_capture = capture_subparsers.add_parser("passive", help="Capture a passive mono calibration session.")
+    passive_capture.add_argument("--config", required=True)
+    passive_capture.add_argument("--output", default="")
+    passive_capture.add_argument("--views", type=int, default=0)
+    passive_capture.add_argument("--device", default="")
+    passive_capture.add_argument("--dry-run", action="store_true")
+    passive_capture.set_defaults(handler=capture_passive)
 
     experiment = subparsers.add_parser("experiment", help="Run config-driven experiments.")
     experiment_subparsers = experiment.add_subparsers(dest="experiment_command", required=True)
@@ -125,6 +138,43 @@ def experiment_run(args: argparse.Namespace) -> int:
     result = run_experiment_config(Path(args.config), output)
     print(json.dumps(result.to_json_dict(), indent=2, sort_keys=True))
     return 0 if str(result.status) in {"ready", "partial"} else 1
+
+
+def capture_passive(args: argparse.Namespace) -> int:
+    load_builtin_plugins()
+    raw_config = read_yaml(Path(args.config))
+    capture_config = raw_config.get("capture", {})
+    outputs = raw_config.get("outputs", {})
+    if not isinstance(capture_config, dict) or not isinstance(outputs, dict):
+        raise ValueError("capture config must contain mapping keys: capture and outputs")
+    target_id = str(capture_config.get("target", "checkerboard.board"))
+    target = target_registry.get(target_id)
+    camera_config = capture_config.get("camera", {})
+    if not isinstance(camera_config, dict):
+        raise ValueError("capture.camera must be a mapping")
+    width = int(camera_config.get("width_px", 1280))
+    height = int(camera_config.get("height_px", 720))
+    camera = CameraSpec(
+        camera_id=str(camera_config.get("camera_id", "cam1")),
+        width_px=width,
+        height_px=height,
+        fps=float(camera_config.get("fps", 30.0)),
+    )
+    output = Path(args.output) if args.output else Path(str(outputs.get("root", "captures/local/passive_session")))
+    view_count = int(args.views or capture_config.get("view_count", 1))
+    device = args.device if args.device else camera_config.get("device", 0)
+    manifest = run_passive_capture(
+        PassiveCaptureRequest(
+            session_root=output,
+            target=target.default_spec(),
+            camera=camera,
+            view_count=view_count,
+            device=device,
+            dry_run=bool(args.dry_run),
+        )
+    )
+    print(json.dumps(manifest, indent=2, sort_keys=True))
+    return 0 if manifest.get("status") == "ready" else 1
 
 
 def package_export(args: argparse.Namespace) -> int:

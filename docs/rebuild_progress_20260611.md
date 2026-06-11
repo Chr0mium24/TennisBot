@@ -100,9 +100,13 @@ Results:
 - Current stereo ground-truth comparison: checkerboard `gt_baseline_error_m=0.028429350972396766`, `gt_baseline_relative_error=0.2369112581033064`; ChArUco `gt_baseline_error_m=0.032039392339990175`, `gt_baseline_relative_error=0.2669949361665848`.
 - `uv run pytest tests/integration/test_rendered_passive_mono_experiment.py tests/integration/test_rendered_passive_stereo_experiment.py` passed after ground-truth comparison work: 2 tests.
 - `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after ground-truth comparison work: 19 tests.
+- Local passive capture is now wired through `camera-calib-lab capture passive`.
+- `camera-calib-lab capture passive --config configs/default_checkerboard_capture.yaml --output captures/local/checkerboard_session --views 2 --dry-run` completed with status `ready`, wrote `manifest.json`, `session.json`, `summary.md`, and two passive frame files.
+- `uv run pytest tests/integration/test_capture_passive_cli.py` passed after capture CLI work: 1 test.
+- `uv run python -m py_compile $(rg --files -g '*.py' src tests)` and `uv run pytest` passed after capture CLI work: 20 tests.
 
 ## Next Implementation Slice
 
-1. Start local OpenCV capture app only after detector-backed synthetic routes remain green.
+1. Add passive capture audit/detect handoff so captured session folders can flow into detector plugins.
 2. Add stronger runtime package formats such as OpenCV YAML once stereo package semantics settle.
 3. Add a TypeScript/Bun GUI only after the capture and result-review contracts are stable enough to avoid a throwaway UI.
