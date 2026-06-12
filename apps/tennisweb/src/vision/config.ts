@@ -24,7 +24,7 @@ export const BACKEND_YOLO_PENDING_STATUS: VisionBackendStatus = {
   source: null,
   fps: null,
   latencyMs: null,
-  message: '后端 YOLO 服务尚未连接，当前阶段只提供前端配置框架。',
+  message: '等待连接后端 YOLO 服务。',
 };
 
 export const REPLAY_REPORT_STATUS: VisionBackendStatus = {
@@ -45,7 +45,7 @@ export const DEFAULT_VISION_PIPELINE_METRICS: VisionPipelineMetrics = {
 
 export const DEFAULT_VISION_PIPELINE_CONFIG: VisionPipelineConfig = {
   mode: 'truth-noisy',
-  backendUrl: 'ws://localhost:8765/vision',
+  backendUrl: 'ws://localhost:8765/vision/stream',
   yolo: {
     enabled: false,
     confidenceThreshold: 0.35,

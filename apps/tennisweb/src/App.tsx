@@ -5,6 +5,7 @@ import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
 import { DEFAULT_VISION_PIPELINE_CONFIG } from './vision/config.js';
+import { useBackendYoloStream } from './vision/useBackendYoloStream.js';
 import { createRandomServe } from './utils/randomServe.js';
 import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
 import { localStereoVideos } from 'virtual:local-stereo-videos';
@@ -43,6 +44,7 @@ function App() {
   const [videoCurrentTime, setVideoCurrentTime] = useState(0);
   const [videoDuration, setVideoDuration] = useState(0);
   const [showReplayTrajectory, setShowReplayTrajectory] = useState(true);
+  const backendYoloStream = useBackendYoloStream(visionConfig);
   const widePreviewRef = useRef<HTMLDivElement>(null);
   const telePreviewRef = useRef<HTMLDivElement>(null);
   const wideVideoRef = useRef<HTMLVideoElement>(null);
@@ -233,6 +235,9 @@ function App() {
                 feed={wideFeed}
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.leftUrl}
+                detectionFrame={backendYoloStream.latestFramesByCamera.wide}
+                showBoxes={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showBoxes}
+                showCenters={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showCenters}
                 videoRef={wideVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={(time) => {
@@ -244,6 +249,9 @@ function App() {
                 feed={teleFeed}
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.rightUrl}
+                detectionFrame={backendYoloStream.latestFramesByCamera.tele}
+                showBoxes={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showBoxes}
+                showCenters={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showCenters}
                 videoRef={teleVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
               />
@@ -267,6 +275,8 @@ function App() {
           onCameraRigOffsetChange={setCameraRigOffset}
           visionConfig={visionConfig}
           onVisionConfigChange={setVisionConfig}
+          visionBackendStatus={backendYoloStream.status}
+          visionBackendDetectionCount={backendYoloStream.recentDetectionCount}
           videoPairs={videoPairs}
           selectedVideoId={selectedVideo?.id ?? ''}
           onSelectedVideoIdChange={setSelectedVideoId}

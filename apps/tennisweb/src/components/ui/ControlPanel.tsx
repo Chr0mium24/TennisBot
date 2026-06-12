@@ -37,6 +37,8 @@ interface ControlPanelProps {
   onCameraRigOffsetChange: (value: CameraRigOffset) => void;
   visionConfig: VisionPipelineConfig;
   onVisionConfigChange: (value: VisionPipelineConfig) => void;
+  visionBackendStatus: VisionBackendStatus;
+  visionBackendDetectionCount: number | null;
   videoPairs: LocalStereoVideoPair[];
   selectedVideoId: string;
   onSelectedVideoIdChange: (value: string) => void;
@@ -70,6 +72,8 @@ export function ControlPanel({
   onCameraRigOffsetChange,
   visionConfig,
   onVisionConfigChange,
+  visionBackendStatus,
+  visionBackendDetectionCount,
   videoPairs,
   selectedVideoId,
   onSelectedVideoIdChange,
@@ -100,7 +104,9 @@ export function ControlPanel({
   const clampedDuration = Number.isFinite(videoDuration) ? videoDuration : 0;
   const sliderMax = clampedDuration > 0 ? clampedDuration : 1;
   const sliderValue = Math.min(videoCurrentTime, sliderMax);
-  const visionStatus = getVisionBackendStatus(visionConfig);
+  const visionStatus = visionConfig.mode === 'backend-yolo'
+    ? visionBackendStatus
+    : getVisionBackendStatus(visionConfig);
   const recentDetectionCount = telemetry?.feeds.reduce(
     (count, feed) => count + (feed.detection ? 1 : 0),
     0,
@@ -424,7 +430,11 @@ export function ControlPanel({
                 <div className="text-sm font-semibold text-stone-900">当前指标</div>
                 <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
                   <dt className="text-stone-500">检测框</dt>
-                  <dd className="text-right text-stone-900">{recentDetectionCount ?? '--'}</dd>
+                  <dd className="text-right text-stone-900">
+                    {visionConfig.mode === 'backend-yolo'
+                      ? (visionBackendDetectionCount ?? '--')
+                      : (recentDetectionCount ?? '--')}
+                  </dd>
                   <dt className="text-stone-500">三角化</dt>
                   <dd className="text-right text-stone-900">{telemetry?.estimate ? '成功' : '--'}</dd>
                   <dt className="text-stone-500">重投影</dt>

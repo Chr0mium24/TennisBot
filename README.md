@@ -13,6 +13,7 @@ source directly.
 apps/
   tennisweb/       Full simulation and ROSBridge workbench
   board-embed/     Smaller board-facing TennisWeb shell
+  vision-yolo-service/ Backend detection stream service
 packages/
   tennis-contracts/
   tennis-ros/
@@ -35,6 +36,23 @@ Run the full simulator:
 ```bash
 bun run dev:tennisweb
 ```
+
+Run the backend YOLO fixture service for online `backend-yolo` mode:
+
+```bash
+cd apps/vision-yolo-service
+uv sync
+uv run tennis-vision-yolo --host 0.0.0.0 --port 8765
+```
+
+Or from the repository root after `uv sync` has been run once in
+`apps/vision-yolo-service`:
+
+```bash
+bun run dev:yolo-service
+```
+
+Then open TennisWeb, switch the `视觉` tab to `后端 YOLO`, and enable `YOLO 推理`.
 
 ## Migrated Sources
 
