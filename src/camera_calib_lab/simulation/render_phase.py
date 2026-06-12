@@ -108,6 +108,14 @@ def render_camera_model_phase_session(
     imaging: CandidateImagingModel | None = None,
     noise_sigma: float = 0.0,
     seed: int = 20260612,
+    manifest_geometry_mode: str = "exact",
+    temporal_blend: float = 0.0,
+    frame_shift_per_index_px: tuple[float, float] = (0.0, 0.0),
+    moire_contrast: float = 0.0,
+    moire_period_px: tuple[float, float] = (18.0, 18.0),
+    vertical_band_contrast: float = 0.0,
+    vertical_band_period_px: float = 96.0,
+    stale_frame_interval: int = 0,
 ) -> dict[str, Any]:
     output_dir.mkdir(parents=True, exist_ok=True)
     source_frames, source_records = render_phase_frames(spec, image_size=source_size)
@@ -134,8 +142,22 @@ def render_camera_model_phase_session(
         ).reshape(-1, 2)
         captured_paths = []
         view_frame_records = []
+        previous_warped: np.ndarray | None = None
         for frame_index, (source_frame, source_record) in enumerate(zip(source_frames, source_records)):
             warped = cv2.warpPerspective(source_frame, homography, image_size, flags=cv2.INTER_LINEAR, borderValue=0)
+            warped = apply_phase_frame_anomalies(
+                warped,
+                previous_frame=previous_warped,
+                frame_index=frame_index,
+                temporal_blend=temporal_blend,
+                frame_shift_per_index_px=frame_shift_per_index_px,
+                moire_contrast=moire_contrast,
+                moire_period_px=moire_period_px,
+                vertical_band_contrast=vertical_band_contrast,
+                vertical_band_period_px=vertical_band_period_px,
+                stale_frame_interval=stale_frame_interval,
+            )
+            previous_warped = warped.copy()
             rendered = apply_phase_imaging(warped, imaging=imaging, noise_sigma=noise_sigma, rng=rng)
             path = view_dir / f"phase_{frame_index:02d}.png"
             if not cv2.imwrite(str(path), rendered):
@@ -161,6 +183,7 @@ def render_camera_model_phase_session(
             image_quad_px=image_quad_px,
             homography=homography,
             frame_records=view_frame_records,
+            geometry_mode=manifest_geometry_mode,
             render_metadata={
                 "render_model": "camera_model_phase_capture",
                 "pose_rvec": [float(value) for value in rvec.reshape(-1).tolist()],
@@ -170,6 +193,14 @@ def render_camera_model_phase_session(
                 "dist_coeffs": [float(value) for value in distortion.reshape(-1).tolist()],
                 "imaging": None if imaging is None else imaging.__dict__,
                 "noise_sigma": float(noise_sigma),
+                "manifest_geometry_mode": str(manifest_geometry_mode),
+                "temporal_blend": float(temporal_blend),
+                "frame_shift_per_index_px": [float(frame_shift_per_index_px[0]), float(frame_shift_per_index_px[1])],
+                "moire_contrast": float(moire_contrast),
+                "moire_period_px": [float(moire_period_px[0]), float(moire_period_px[1])],
+                "vertical_band_contrast": float(vertical_band_contrast),
+                "vertical_band_period_px": float(vertical_band_period_px),
+                "stale_frame_interval": int(stale_frame_interval),
             },
         )
         manifest_path = view_dir / "manifest.json"
@@ -233,6 +264,14 @@ def render_camera_model_phase_session(
         "source_size_px": [int(source_size[0]), int(source_size[1])],
         "image_size_px": [int(image_size[0]), int(image_size[1])],
         "screen_width_m": float(screen_width_m),
+        "manifest_geometry_mode": str(manifest_geometry_mode),
+        "temporal_blend": float(temporal_blend),
+        "frame_shift_per_index_px": [float(frame_shift_per_index_px[0]), float(frame_shift_per_index_px[1])],
+        "moire_contrast": float(moire_contrast),
+        "moire_period_px": [float(moire_period_px[0]), float(moire_period_px[1])],
+        "vertical_band_contrast": float(vertical_band_contrast),
+        "vertical_band_period_px": float(vertical_band_period_px),
+        "stale_frame_interval": int(stale_frame_interval),
         "camera_matrix": [[float(value) for value in row] for row in camera_matrix.tolist()],
         "dist_coeffs": [float(value) for value in distortion.reshape(-1).tolist()],
         "views": [view.to_json_dict() for view in views],
@@ -336,6 +375,60 @@ def apply_phase_imaging(
     return np.clip(np.round(np.clip(encoded, 0.0, 1.0) * 255.0), 0, 255).astype(np.uint8)
 
 
+def apply_phase_frame_anomalies(
+    image: np.ndarray,
+    previous_frame: np.ndarray | None,
+    frame_index: int,
+    temporal_blend: float,
+    frame_shift_per_index_px: tuple[float, float],
+    moire_contrast: float,
+    moire_period_px: tuple[float, float],
+    vertical_band_contrast: float,
+    vertical_band_period_px: float,
+    stale_frame_interval: int,
+) -> np.ndarray:
+    result = image
+    if previous_frame is not None and stale_frame_interval > 0 and frame_index % int(stale_frame_interval) == int(stale_frame_interval) - 1:
+        result = previous_frame.copy()
+    dx = float(frame_shift_per_index_px[0]) * float(frame_index)
+    dy = float(frame_shift_per_index_px[1]) * float(frame_index)
+    if abs(dx) > 1e-9 or abs(dy) > 1e-9:
+        matrix = np.asarray([[1.0, 0.0, dx], [0.0, 1.0, dy]], dtype=np.float64)
+        result = cv2.warpAffine(result, matrix, (result.shape[1], result.shape[0]), flags=cv2.INTER_LINEAR, borderValue=0)
+    blend = float(np.clip(temporal_blend, 0.0, 1.0))
+    if previous_frame is not None and blend > 0.0:
+        result = cv2.addWeighted(result, 1.0 - blend, previous_frame, blend, 0.0)
+    if moire_contrast > 0.0 or vertical_band_contrast > 0.0:
+        result = apply_moire_and_banding(
+            result,
+            moire_contrast=float(moire_contrast),
+            moire_period_px=moire_period_px,
+            vertical_band_contrast=float(vertical_band_contrast),
+            vertical_band_period_px=float(vertical_band_period_px),
+        )
+    return result
+
+
+def apply_moire_and_banding(
+    image: np.ndarray,
+    moire_contrast: float,
+    moire_period_px: tuple[float, float],
+    vertical_band_contrast: float,
+    vertical_band_period_px: float,
+) -> np.ndarray:
+    y, x = np.mgrid[0 : image.shape[0], 0 : image.shape[1]].astype(np.float64)
+    result = image.astype(np.float64)
+    if moire_contrast > 0.0:
+        period_x = max(float(moire_period_px[0]), 1.0)
+        period_y = max(float(moire_period_px[1]), 1.0)
+        lattice = np.sin(2.0 * np.pi * x / period_x) * np.sin(2.0 * np.pi * y / period_y)
+        result = result + 255.0 * float(moire_contrast) * lattice
+    if vertical_band_contrast > 0.0:
+        band = np.sin(2.0 * np.pi * x / max(float(vertical_band_period_px), 1.0))
+        result = result * (1.0 + float(vertical_band_contrast) * band)
+    return np.clip(np.round(result), 0, 255).astype(np.uint8)
+
+
 def rendered_view_manifest(
     spec: TargetSpec,
     source_size: tuple[int, int],
@@ -347,8 +440,28 @@ def rendered_view_manifest(
     image_quad_px: np.ndarray,
     homography: np.ndarray,
     frame_records: list[dict[str, Any]],
+    geometry_mode: str,
     render_metadata: dict[str, Any],
 ) -> dict[str, Any]:
+    geometry = {
+        "centers_px": [[float(x), float(y)] for x, y in image_centers.tolist()],
+        "phase_reference_px": [[float(x), float(y)] for x, y in source_centers.tolist()],
+        "object_points": [[float(x), float(y), 0.0] for x, y in object_points.tolist()],
+        "source_quad_px": [[float(x), float(y)] for x, y in source_quad.tolist()],
+        "image_quad_px": [[float(x), float(y)] for x, y in image_quad_px.tolist()],
+        "source_to_image_homography": [[float(value) for value in row] for row in homography.tolist()],
+    }
+    if geometry_mode == "inferred":
+        geometry = {
+            "centers_px": [[float(x), float(y)] for x, y in source_centers.tolist()],
+            "phase_reference_px": [[float(x), float(y)] for x, y in source_centers.tolist()],
+            "object_points": [[float(x), float(y), 0.0] for x, y in object_points.tolist()],
+            "source_quad_px": [[float(x), float(y)] for x, y in source_quad.tolist()],
+            "render_truth_image_quad_px": [[float(x), float(y)] for x, y in image_quad_px.tolist()],
+            "render_truth_source_to_image_homography": [[float(value) for value in row] for row in homography.tolist()],
+        }
+    elif geometry_mode != "exact":
+        raise ValueError(f"unsupported phase manifest geometry mode: {geometry_mode}")
     return {
         "created_at": utc_now_iso(),
         "status": "ready",
@@ -361,14 +474,7 @@ def rendered_view_manifest(
             "html": "display.html",
             "frame_hold_ms": int(spec.parameters.get("frame_hold_ms", 900)),
         },
-        "geometry": {
-            "centers_px": [[float(x), float(y)] for x, y in image_centers.tolist()],
-            "phase_reference_px": [[float(x), float(y)] for x, y in source_centers.tolist()],
-            "object_points": [[float(x), float(y), 0.0] for x, y in object_points.tolist()],
-            "source_quad_px": [[float(x), float(y)] for x, y in source_quad.tolist()],
-            "image_quad_px": [[float(x), float(y)] for x, y in image_quad_px.tolist()],
-            "source_to_image_homography": [[float(value) for value in row] for row in homography.tolist()],
-        },
+        "geometry": geometry,
         "frames": frame_records,
     }
 

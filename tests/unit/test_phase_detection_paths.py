@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import cv2
@@ -14,6 +15,8 @@ from camera_calib_lab.detection.phase.decode import (
 )
 from camera_calib_lab.registries.loader import load_builtin_plugins
 from camera_calib_lab.registries.methods import method_registry
+from camera_calib_lab.registries.targets import target_registry
+from camera_calib_lab.simulation.render_phase import render_camera_model_phase_session
 
 
 def test_phase_frame_reader_uses_existing_repo_relative_capture_paths(
@@ -86,3 +89,22 @@ def test_photometric_phase_method_uses_refinement_detector() -> None:
     method = method_registry.get("phase.mono.photometric_candidate_reprojection")
 
     assert method.detector_id == "phase.multifrequency_decode.photometric_refined"
+
+
+def test_rendered_phase_can_force_inferred_geometry_manifest(tmp_path: Path) -> None:
+    load_builtin_plugins()
+    spec = target_registry.get("phase.screen").default_spec()
+
+    render_camera_model_phase_session(
+        spec,
+        tmp_path / "rendered_phase",
+        view_count=1,
+        source_size=(320, 180),
+        image_size=(320, 180),
+        manifest_geometry_mode="inferred",
+        temporal_blend=0.2,
+    )
+
+    manifest = json.loads((tmp_path / "rendered_phase" / "cam1" / "view001" / "manifest.json").read_text(encoding="utf-8"))
+    assert "source_to_image_homography" not in manifest["geometry"]
+    assert "render_truth_source_to_image_homography" in manifest["geometry"]

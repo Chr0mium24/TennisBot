@@ -86,6 +86,14 @@ def decode_frame_set(
     decoded = map_phase_points_to_image(decoded_phase, geometry)
     coarse_error = np.linalg.norm(decoded - centers, axis=1)
     phase_error = np.linalg.norm(decoded_phase - phase_reference, axis=1)
+    point_diagnostics = coarse_point_diagnostics(
+        centers=centers,
+        phase_reference=phase_reference,
+        decoded_phase=decoded_phase,
+        decoded_image=decoded,
+        coarse_error=coarse_error,
+        phase_error=phase_error,
+    )
     refinement_quality: dict[str, Any] = {}
     if photometric_refinement is not None:
         source_size = source_size_for_refinement(manifest, frames)
@@ -98,6 +106,10 @@ def decode_frame_set(
             config=photometric_refinement,
         )
         refinement_quality = refined["quality"]
+        point_diagnostics = merge_point_diagnostics(
+            point_diagnostics,
+            refined.get("point_diagnostics", []),
+        )
         accepted_indices = np.asarray(refined["accepted_indices"], dtype=np.int32)
         mixed_phase = decoded_phase.copy()
         used_indices: list[int] = []
@@ -112,6 +124,13 @@ def decode_frame_set(
                     used_indices.append(int(index))
             if used_indices:
                 mixed_phase[np.asarray(used_indices, dtype=np.int32)] = refined_phase[use_mask]
+            for local_index, original_index in enumerate(accepted_indices.tolist()):
+                point_diagnostics[int(original_index)]["photometric_refined_image_px"] = [
+                    float(refined_image[local_index, 0]),
+                    float(refined_image[local_index, 1]),
+                ]
+                point_diagnostics[int(original_index)]["photometric_refined_image_error_px"] = float(refined_error[local_index])
+                point_diagnostics[int(original_index)]["photometric_selected"] = "refined" if bool(use_mask[local_index]) else "coarse_fallback"
             refinement_quality = {
                 **refinement_quality,
                 "photometric_used_point_count": int(len(used_indices)),
@@ -132,6 +151,7 @@ def decode_frame_set(
                 quality={
                     "image_size": [int(frames[0].shape[1]), int(frames[0].shape[0])],
                     "manifest": str(manifest_path),
+                    "control_point_diagnostics": point_diagnostics,
                     **refinement_quality,
                 },
             )
@@ -178,6 +198,7 @@ def decode_frame_set(
             "mean_phase_reference_error_px": float(np.mean(phase_error)),
             "manifest": str(manifest_path),
             "homography_source": geometry.get("homography_source", "manifest"),
+            "control_point_diagnostics": point_diagnostics,
             **refinement_quality,
         },
     )
@@ -456,8 +477,13 @@ def refine_decoded_phase_points(
     accepted_indices = []
     residuals = []
     shifts = []
+    point_diagnostics: list[dict[str, Any]] = []
     rejected = 0
     for index, point in enumerate(decoded_phase):
+        point_diagnostic: dict[str, Any] = {
+            "id": int(index),
+            "photometric_status": "pending",
+        }
         estimate = estimate_fringe_xy_point(
             rectified_frames,
             np.asarray(point, dtype=np.float64),
@@ -468,12 +494,30 @@ def refine_decoded_phase_points(
         )
         if estimate is None:
             rejected += 1
+            point_diagnostic["photometric_status"] = "estimate_failed"
+            point_diagnostics.append(point_diagnostic)
             continue
         residual = phase_point_residual_rms(rectified_frames, estimate, high_pitch, phase_steps, int(config.patch_radius_px))
         shift = float(np.linalg.norm(estimate - point))
-        if residual > config.max_residual_rms or shift > config.max_shift_source_px:
+        point_diagnostic.update(
+            {
+                "photometric_phase_px": [float(estimate[0]), float(estimate[1])],
+                "photometric_residual_rms": float(residual),
+                "photometric_shift_source_px": float(shift),
+            }
+        )
+        if residual > config.max_residual_rms:
             rejected += 1
+            point_diagnostic["photometric_status"] = "residual_reject"
+            point_diagnostics.append(point_diagnostic)
             continue
+        if shift > config.max_shift_source_px:
+            rejected += 1
+            point_diagnostic["photometric_status"] = "shift_reject"
+            point_diagnostics.append(point_diagnostic)
+            continue
+        point_diagnostic["photometric_status"] = "accepted"
+        point_diagnostics.append(point_diagnostic)
         refined_points.append(estimate)
         accepted_indices.append(index)
         residuals.append(float(residual))
@@ -486,10 +530,12 @@ def refine_decoded_phase_points(
                 **empty_refinement_quality("no points accepted")["quality"],
                 "photometric_rejected_point_count": int(rejected),
             },
+            "point_diagnostics": point_diagnostics,
         }
     return {
         "phase_points": np.asarray(refined_points, dtype=np.float64),
         "accepted_indices": accepted_indices,
+        "point_diagnostics": point_diagnostics,
         "quality": {
             "photometric_refinement_enabled": True,
             "photometric_patch_radius_px": int(config.patch_radius_px),
@@ -501,6 +547,44 @@ def refine_decoded_phase_points(
             "photometric_shift_max_source_px": max(shifts) if shifts else None,
         },
     }
+
+
+def coarse_point_diagnostics(
+    centers: np.ndarray,
+    phase_reference: np.ndarray,
+    decoded_phase: np.ndarray,
+    decoded_image: np.ndarray,
+    coarse_error: np.ndarray,
+    phase_error: np.ndarray,
+) -> list[dict[str, Any]]:
+    diagnostics = []
+    for index, (center, reference, phase, image, image_error, source_error) in enumerate(
+        zip(centers, phase_reference, decoded_phase, decoded_image, coarse_error, phase_error)
+    ):
+        diagnostics.append(
+            {
+                "id": int(index),
+                "expected_image_px": [float(center[0]), float(center[1])],
+                "phase_reference_px": [float(reference[0]), float(reference[1])],
+                "coarse_phase_px": [float(phase[0]), float(phase[1])],
+                "coarse_image_px": [float(image[0]), float(image[1])],
+                "coarse_image_error_px": float(image_error),
+                "coarse_phase_reference_error_px": float(source_error),
+            }
+        )
+    return diagnostics
+
+
+def merge_point_diagnostics(
+    base: list[dict[str, Any]],
+    updates: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    merged = [dict(row) for row in base]
+    for update in updates:
+        index = int(update.get("id", -1))
+        if 0 <= index < len(merged):
+            merged[index].update(update)
+    return merged
 
 
 def empty_refinement_quality(reason: str) -> dict[str, Any]:

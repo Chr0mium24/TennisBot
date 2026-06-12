@@ -94,3 +94,51 @@ def test_phase_detector_outputs_observation_set(tmp_path: Path) -> None:
     assert len(observations.views[0].image_points) == 24
     assert len(observations.views[0].object_points) == 24
     assert observations.views[0].quality["max_decode_error_px"] <= 1.0
+    assert len(observations.views[0].quality["control_point_diagnostics"]) == 24
+
+
+def test_phase_debug_cli_writes_overlay_artifacts(tmp_path: Path) -> None:
+    load_builtin_plugins()
+    target = target_registry.get("phase.screen")
+    output_dir = tmp_path / "phase_assets"
+    assert main(["target", "generate", "--target", "phase.screen", "--output", str(output_dir), "--width", "320", "--height", "180"]) == 0
+    manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
+    frame_paths = tuple(output_dir / frame["path"] for frame in manifest["frames"])
+    session_dir = tmp_path / "session"
+    session_dir.mkdir()
+    session = CaptureSession(
+        session_id="phase_debug_smoke",
+        topology="mono",
+        target=target.default_spec(),
+        camera=CameraSpec(camera_id="cam1", width_px=320, height_px=180),
+        frames=(
+            FrameSet(
+                view_id="view001",
+                camera_id="cam1",
+                frame_paths=frame_paths,
+                frame_role="phase_sequence",
+                metadata={"phase_manifest": str(output_dir / "manifest.json")},
+            ),
+        ),
+        source="synthetic",
+    )
+    (session_dir / "session.json").write_text(json.dumps(session.to_json_dict(), indent=2, sort_keys=True), encoding="utf-8")
+    debug_dir = tmp_path / "debug"
+
+    exit_code = main(
+        [
+            "detect",
+            "phase-debug",
+            "--session",
+            str(session_dir),
+            "--method",
+            "phase.mono.reprojection.strict",
+            "--output",
+            str(debug_dir),
+        ]
+    )
+
+    assert exit_code == 0
+    assert (debug_dir / "phase_debug.json").exists()
+    assert (debug_dir / "cam1_view001_overlay.png").exists()
+    assert (debug_dir / "cam1_view001_delta.png").exists()

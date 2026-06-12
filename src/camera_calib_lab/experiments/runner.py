@@ -570,6 +570,14 @@ def run_synthetic_rendered_phase_experiment(config: ExperimentConfig, run_dir: P
     screen_width_m = float(config.dataset.get("screen_width_m", 0.42))
     noise_sigma = float(config.dataset.get("noise_sigma", 0.0))
     seed = int(config.dataset.get("seed", 20260612))
+    manifest_geometry_mode = str(config.dataset.get("manifest_geometry_mode", "exact"))
+    temporal_blend = float(config.dataset.get("temporal_blend", 0.0))
+    frame_shift = tuple(config.dataset.get("frame_shift_per_index_px", (0.0, 0.0)))
+    moire_contrast = float(config.dataset.get("moire_contrast", 0.0))
+    moire_period = tuple(config.dataset.get("moire_period_px", (18.0, 18.0)))
+    vertical_band_contrast = float(config.dataset.get("vertical_band_contrast", 0.0))
+    vertical_band_period = float(config.dataset.get("vertical_band_period_px", 96.0))
+    stale_frame_interval = int(config.dataset.get("stale_frame_interval", 0))
     imaging_payload = config.dataset.get("imaging")
     imaging = None if imaging_payload is None else candidate_model_from_mapping(imaging_payload)
     method_rows = []
@@ -599,6 +607,14 @@ def run_synthetic_rendered_phase_experiment(config: ExperimentConfig, run_dir: P
             imaging=imaging,
             noise_sigma=noise_sigma,
             seed=seed,
+            manifest_geometry_mode=manifest_geometry_mode,
+            temporal_blend=temporal_blend,
+            frame_shift_per_index_px=(float(frame_shift[0]), float(frame_shift[1])),
+            moire_contrast=moire_contrast,
+            moire_period_px=(float(moire_period[0]), float(moire_period[1])),
+            vertical_band_contrast=vertical_band_contrast,
+            vertical_band_period_px=vertical_band_period,
+            stale_frame_interval=stale_frame_interval,
         )
         session = render["session"]
         detector = detector_registry.get(method.detector_id)
