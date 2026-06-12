@@ -10,6 +10,12 @@ dependencies = [
   "pydantic>=2.9.0",
 ]
 
+[project.optional-dependencies]
+yolo = [
+  "pillow>=10.0.0",
+  "ultralytics>=8.3.0",
+]
+
 [project.scripts]
 tennis-vision-yolo = "tennis_vision_yolo.main:main"
 

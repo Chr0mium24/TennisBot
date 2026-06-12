@@ -16,7 +16,7 @@ curl http://localhost:8765/health
 curl http://localhost:8765/vision/status
 ```
 
-Start the fixture stream:
+Start frame processing:
 
 ```bash
 curl -X POST http://localhost:8765/vision/start
@@ -32,6 +32,15 @@ ws://localhost:8765/vision/stream
 
 ## Current Runtime
 
-The first runtime is `fixture`: it emits deterministic stereo detection frames
-that match the frontend contract. The API shape is ready for a real YOLO
-runtime to replace fixture frame generation.
+The service is frame-input driven. TennisWeb uploads the current displayed video
+frame to `POST /vision/frame`; the service broadcasts the matching detection
+frame on WebSocket.
+
+Without a model, `/vision/frame` returns an empty detection list and a clear
+status message. To run real YOLO inference, install the optional runtime and set
+the model path before starting the service:
+
+```bash
+uv sync --extra yolo
+TENNIS_YOLO_MODEL=/path/to/best.pt uv run tennis-vision-yolo --host 0.0.0.0 --port 8765
+```

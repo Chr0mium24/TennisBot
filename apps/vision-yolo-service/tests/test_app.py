@@ -14,7 +14,7 @@ def test_health_and_status() -> None:
     status = client.get("/vision/status").json()
     assert status["ok"] is True
     assert status["mode"] == "idle"
-    assert status["modelName"] == "fixture-yolo"
+    assert status["modelName"] is None
 
 
 def test_config_and_start_stop() -> None:
@@ -37,11 +37,31 @@ def test_config_and_start_stop() -> None:
     assert config_response.json()["yolo"]["targetClass"] == "ball"
 
     started = client.post("/vision/start").json()
-    assert started["mode"] == "video"
-    assert started["fps"] == 30.0
+    assert started["mode"] == "idle"
+    assert started["fps"] is None
 
     stopped = client.post("/vision/stop").json()
     assert stopped["mode"] == "idle"
+
+
+def test_frame_endpoint_broadcast_shape_without_model() -> None:
+    app = create_app(VisionRuntime())
+    client = TestClient(app)
+
+    payload = {
+        "cameraId": "wide",
+        "frameId": 7,
+        "timestampSec": 1.25,
+        "imageWidth": 2,
+        "imageHeight": 2,
+        "imageDataUrl": "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2w==",
+    }
+    frame = client.post("/vision/frame", json=payload).json()
+
+    assert frame["cameraId"] == "wide"
+    assert frame["frameId"] == 7
+    assert frame["modelName"] == "no-yolo-model"
+    assert frame["detections"] == []
 
 
 def test_websocket_receives_status() -> None:

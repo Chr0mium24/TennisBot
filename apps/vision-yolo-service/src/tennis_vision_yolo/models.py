@@ -73,6 +73,15 @@ class CameraSourceRequest(BaseModel):
     fps: float | None = Field(default=None, gt=0)
 
 
+class VisionFrameRequest(BaseModel):
+    cameraId: str
+    frameId: int
+    timestampSec: float
+    imageWidth: int = Field(gt=0)
+    imageHeight: int = Field(gt=0)
+    imageDataUrl: str
+
+
 class VisionStreamStatusMessage(BaseModel):
     type: Literal["status"] = "status"
     status: VisionBackendStatus

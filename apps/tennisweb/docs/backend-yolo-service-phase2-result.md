@@ -20,8 +20,9 @@
 - 提供 WebSocket stream：
   - `ws://localhost:8765/vision/stream`
   - 兼容 `ws://localhost:8765/vision`
-- 默认 runtime 为 `fixture-yolo`，输出双路相机检测帧，字段与前端 `DetectionFrame` 契约一致。
+- 服务新增 `POST /vision/frame`，由前端上传当前真实视频帧，后端按帧广播检测结果。
 - 前端新增 `useBackendYoloStream()`，在 `backend-yolo` 模式连接后端，推送 YOLO 配置，按开关启动/停止检测流。
+- 前端新增 `useBackendYoloFrameUpload()`，仅在 `真实视频 + 后端 YOLO + YOLO 推理开启` 时上传当前视频帧。
 - `CameraFeed` 支持显示后端检测框和中心点 overlay。
 - 根目录新增脚本：
   - `bun run dev:yolo-service`
@@ -42,6 +43,7 @@ bun run dev:tennisweb
 ```
 
 打开 TennisWeb 后，在 `视觉` tab 选择 `后端 YOLO`，开启 `YOLO 推理`。
+需要切到 `视频` tab 的 `真实视频` 模式，后端才会收到当前视频帧。
 
 ## 验证
 
@@ -63,5 +65,5 @@ curl -s http://127.0.0.1:8765/vision/status
 
 ## 暂未完成
 
-- 真实 YOLO 模型加载与推理尚未接入。
-- 本地双目视频逐帧读取、检测 JSONL 落盘、三角化闭环属于阶段 3。
+- 默认未携带模型时只接收帧并返回空检测；真实 YOLO 需要 `uv sync --extra yolo` 和 `TENNIS_YOLO_MODEL=/path/to/best.pt`。
+- detection JSONL 落盘、三角化闭环属于阶段 3。

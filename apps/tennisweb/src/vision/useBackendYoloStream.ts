@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BACKEND_YOLO_PENDING_STATUS } from './config.js';
+import { normalizeVisionStreamUrl, visionApiUrl } from './http.js';
 import type {
   DetectionFrame,
   VisionBackendStatus,
@@ -41,7 +42,7 @@ export function useBackendYoloStream(config: VisionPipelineConfig): BackendYoloS
     }
 
     let closed = false;
-    const ws = new WebSocket(normalizeStreamUrl(config.backendUrl));
+    const ws = new WebSocket(normalizeVisionStreamUrl(config.backendUrl));
 
     void pushBackendConfig(config).catch(() => undefined);
 
@@ -102,21 +103,8 @@ export function useBackendYoloStream(config: VisionPipelineConfig): BackendYoloS
   };
 }
 
-function normalizeStreamUrl(value: string): string {
-  if (!value.endsWith('/stream') && value.endsWith('/vision')) return `${value}/stream`;
-  return value;
-}
-
-function apiUrl(config: VisionPipelineConfig, path: string): string {
-  const streamUrl = new URL(normalizeStreamUrl(config.backendUrl));
-  streamUrl.protocol = streamUrl.protocol === 'wss:' ? 'https:' : 'http:';
-  streamUrl.pathname = path;
-  streamUrl.search = '';
-  return streamUrl.toString();
-}
-
 async function pushBackendConfig(config: VisionPipelineConfig): Promise<void> {
-  await fetch(apiUrl(config, '/vision/config'), {
+  await fetch(visionApiUrl(config, '/vision/config'), {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify({ yolo: config.yolo }),
@@ -124,13 +112,13 @@ async function pushBackendConfig(config: VisionPipelineConfig): Promise<void> {
 }
 
 async function readBackendStatus(config: VisionPipelineConfig): Promise<VisionBackendStatus | null> {
-  const response = await fetch(apiUrl(config, '/vision/status'));
+  const response = await fetch(visionApiUrl(config, '/vision/status'));
   if (!response.ok) return null;
   return (await response.json()) as VisionBackendStatus;
 }
 
 async function setBackendRunning(config: VisionPipelineConfig): Promise<void> {
-  await fetch(apiUrl(config, config.yolo.enabled ? '/vision/start' : '/vision/stop'), {
+  await fetch(visionApiUrl(config, config.yolo.enabled ? '/vision/start' : '/vision/stop'), {
     method: 'POST',
   });
 }

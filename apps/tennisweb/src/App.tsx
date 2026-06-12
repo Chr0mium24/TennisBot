@@ -5,6 +5,7 @@ import { ControlPanel } from './components/ui/ControlPanel.jsx';
 import { CameraFeed } from './components/ui/CameraFeed.jsx';
 import { DEFAULT_PARAMS } from './constants/simulation.js';
 import { DEFAULT_VISION_PIPELINE_CONFIG } from './vision/config.js';
+import { useBackendYoloFrameUpload } from './vision/useBackendYoloFrameUpload.js';
 import { useBackendYoloStream } from './vision/useBackendYoloStream.js';
 import { createRandomServe } from './utils/randomServe.js';
 import { getFallbackFeeds } from './utils/getFallbackFeeds.js';
@@ -178,6 +179,23 @@ function App() {
   const cameraPreviewFeeds = [wideFeed, teleFeed].filter(
     (feed): feed is NonNullable<typeof feed> => Boolean(feed),
   );
+  const backendYoloVideoUploadEnabled =
+    visionConfig.mode === 'backend-yolo' &&
+    visionConfig.yolo.enabled &&
+    cameraInputMode === 'real-video' &&
+    Boolean(selectedVideo);
+  const backendYoloUploadCameras = useMemo(
+    () => [
+      { cameraId: 'wide', videoRef: wideVideoRef },
+      { cameraId: 'tele', videoRef: teleVideoRef },
+    ],
+    [],
+  );
+  useBackendYoloFrameUpload({
+    config: visionConfig,
+    enabled: backendYoloVideoUploadEnabled,
+    cameras: backendYoloUploadCameras,
+  });
 
   return (
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
@@ -236,8 +254,8 @@ function App() {
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.leftUrl}
                 detectionFrame={backendYoloStream.latestFramesByCamera.wide}
-                showBoxes={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showBoxes}
-                showCenters={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showCenters}
+                showBoxes={backendYoloVideoUploadEnabled && visionConfig.overlays.showBoxes}
+                showCenters={backendYoloVideoUploadEnabled && visionConfig.overlays.showCenters}
                 videoRef={wideVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={(time) => {
@@ -250,8 +268,8 @@ function App() {
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.rightUrl}
                 detectionFrame={backendYoloStream.latestFramesByCamera.tele}
-                showBoxes={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showBoxes}
-                showCenters={visionConfig.mode === 'backend-yolo' && visionConfig.overlays.showCenters}
+                showBoxes={backendYoloVideoUploadEnabled && visionConfig.overlays.showBoxes}
+                showCenters={backendYoloVideoUploadEnabled && visionConfig.overlays.showCenters}
                 videoRef={teleVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
               />

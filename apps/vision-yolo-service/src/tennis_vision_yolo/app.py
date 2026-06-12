@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 
-from .models import CameraSourceRequest, VideoSourceRequest, VisionConfig
+from .models import CameraSourceRequest, VideoSourceRequest, VisionConfig, VisionFrameRequest
 from .runtime import VisionRuntime
 
 
@@ -57,6 +57,10 @@ def create_app(runtime: VisionRuntime | None = None) -> FastAPI:
     @app.post("/vision/stop")
     async def vision_stop():
         return await vision_runtime.stop()
+
+    @app.post("/vision/frame")
+    async def vision_frame(frame: VisionFrameRequest):
+        return await vision_runtime.handle_frame(frame)
 
     async def stream(websocket: WebSocket) -> None:
         await vision_runtime.add_client(websocket)
