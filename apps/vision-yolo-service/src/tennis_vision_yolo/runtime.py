@@ -40,7 +40,7 @@ class VisionRuntime:
         model_name = detector_state.model_name if detector_state.ready else None
         model_version = detector_state.model_version if detector_state.ready else None
         if not self.source:
-            message = "等待图像输入：请在真实视频模式下选择视频并开启 YOLO 推理。"
+            message = "等待图像输入：请在仿真相机或真实视频模式下开启 YOLO 推理。"
         elif running:
             message = detector_state.message if not detector_state.ready else "等待前端上传当前视频帧。"
         else:

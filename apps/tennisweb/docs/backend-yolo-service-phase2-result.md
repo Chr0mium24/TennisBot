@@ -20,9 +20,10 @@
 - 提供 WebSocket stream：
   - `ws://localhost:8765/vision/stream`
   - 兼容 `ws://localhost:8765/vision`
-- 服务新增 `POST /vision/frame`，由前端上传当前真实视频帧，后端按帧广播检测结果。
+- 服务新增 `POST /vision/frame`，由前端上传当前仿真相机帧或真实视频帧，后端按帧广播检测结果。
 - 前端新增 `useBackendYoloStream()`，在 `backend-yolo` 模式连接后端，推送 YOLO 配置，按开关启动/停止检测流。
-- 前端新增 `useBackendYoloFrameUpload()`，仅在 `真实视频 + 后端 YOLO + YOLO 推理开启` 时上传当前视频帧。
+- 前端新增 `useBackendYoloFrameUpload()`，在 `后端 YOLO + YOLO 推理开启` 时上传当前图像帧。
+- 仿真模式下，`CameraPreviewRenderer` 会把广角/长焦预览相机画面渲染到离屏 640x360 target，再上传给后端。
 - `CameraFeed` 支持显示后端检测框和中心点 overlay。
 - 根目录新增脚本：
   - `bun run dev:yolo-service`
@@ -43,7 +44,7 @@ bun run dev:tennisweb
 ```
 
 打开 TennisWeb 后，在 `视觉` tab 选择 `后端 YOLO`，开启 `YOLO 推理`。
-需要切到 `视频` tab 的 `真实视频` 模式，后端才会收到当前视频帧。
+仿真相机和真实视频模式都会向后端发送当前图像帧。
 
 ## 验证
 

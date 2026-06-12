@@ -3,6 +3,15 @@ import { visionApiUrl } from './http.js';
 import type { VisionPipelineConfig } from './types.js';
 import type { MutableRefObject, RefObject } from 'react';
 
+export interface BackendYoloFramePayload {
+  cameraId: string;
+  frameId: number;
+  timestampSec: number;
+  imageWidth: number;
+  imageHeight: number;
+  imageDataUrl: string;
+}
+
 interface CameraVideoInput {
   cameraId: string;
   videoRef: RefObject<HTMLVideoElement | null>;
@@ -11,14 +20,18 @@ interface CameraVideoInput {
 interface UseBackendYoloFrameUploadOptions {
   config: VisionPipelineConfig;
   enabled: boolean;
+  source: 'simulated' | 'video';
   cameras: CameraVideoInput[];
+  simulatedFramesRef?: RefObject<Record<string, BackendYoloFramePayload>>;
   fps?: number;
 }
 
 export function useBackendYoloFrameUpload({
   config,
   enabled,
+  source,
   cameras,
+  simulatedFramesRef,
   fps = 10,
 }: UseBackendYoloFrameUploadOptions): void {
   const frameIdRef = useRef(0);
@@ -29,13 +42,18 @@ export function useBackendYoloFrameUpload({
 
     const intervalMs = Math.max(50, Math.round(1000 / fps));
     const interval = window.setInterval(() => {
-      for (const camera of cameras) {
-        void uploadVideoFrame(config, camera, frameIdRef, canvasRef);
+      if (source === 'video') {
+        for (const camera of cameras) {
+          void uploadVideoFrame(config, camera, frameIdRef, canvasRef);
+        }
+        return;
       }
+
+      void uploadSimulatedFrames(config, simulatedFramesRef);
     }, intervalMs);
 
     return () => window.clearInterval(interval);
-  }, [cameras, config, enabled, fps]);
+  }, [cameras, config, enabled, fps, simulatedFramesRef, source]);
 }
 
 async function uploadVideoFrame(
@@ -70,4 +88,20 @@ async function uploadVideoFrame(
       imageDataUrl,
     }),
   }).catch(() => undefined);
+}
+
+async function uploadSimulatedFrames(
+  config: VisionPipelineConfig,
+  simulatedFramesRef: RefObject<Record<string, BackendYoloFramePayload>> | undefined,
+): Promise<void> {
+  const frames = simulatedFramesRef?.current;
+  if (!frames) return;
+
+  for (const frame of Object.values(frames)) {
+    await fetch(visionApiUrl(config, '/vision/frame'), {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(frame),
+    }).catch(() => undefined);
+  }
 }

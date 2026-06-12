@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Trophy, Radio } from 'lucide-react';
 import { TennisScene } from './components/scene/TennisScene.jsx';
 import { ControlPanel } from './components/ui/ControlPanel.jsx';
@@ -22,6 +22,7 @@ import type {
   VideoReplayPrediction,
 } from './types';
 import type { VisionPipelineConfig } from './vision/types.js';
+import type { BackendYoloFramePayload } from './vision/useBackendYoloFrameUpload.js';
 
 const DEFAULT_CAMERA_RIG_OFFSET: CameraRigOffset = {
   lateral: 0,
@@ -50,6 +51,7 @@ function App() {
   const telePreviewRef = useRef<HTMLDivElement>(null);
   const wideVideoRef = useRef<HTMLVideoElement>(null);
   const teleVideoRef = useRef<HTMLVideoElement>(null);
+  const simulatedCameraFramesRef = useRef<Record<string, BackendYoloFramePayload>>({});
 
   const updateParam = (key: string, value: number) => {
     setParams((current) => ({ ...current, edge: 'far', [key]: value }));
@@ -179,11 +181,10 @@ function App() {
   const cameraPreviewFeeds = [wideFeed, teleFeed].filter(
     (feed): feed is NonNullable<typeof feed> => Boolean(feed),
   );
-  const backendYoloVideoUploadEnabled =
+  const backendYoloUploadEnabled =
     visionConfig.mode === 'backend-yolo' &&
     visionConfig.yolo.enabled &&
-    cameraInputMode === 'real-video' &&
-    Boolean(selectedVideo);
+    (cameraInputMode === 'simulated' || Boolean(selectedVideo));
   const backendYoloUploadCameras = useMemo(
     () => [
       { cameraId: 'wide', videoRef: wideVideoRef },
@@ -193,9 +194,14 @@ function App() {
   );
   useBackendYoloFrameUpload({
     config: visionConfig,
-    enabled: backendYoloVideoUploadEnabled,
+    enabled: backendYoloUploadEnabled,
+    source: cameraInputMode === 'real-video' ? 'video' : 'simulated',
     cameras: backendYoloUploadCameras,
+    simulatedFramesRef: simulatedCameraFramesRef,
   });
+  const handleSimulatedCameraFrame = useCallback((frame: BackendYoloFramePayload) => {
+    simulatedCameraFramesRef.current[frame.cameraId] = frame;
+  }, []);
 
   return (
     <main className="min-h-screen max-w-[100vw] overflow-x-hidden bg-[#f4f7f2] text-stone-950">
@@ -210,6 +216,12 @@ function App() {
             cameraPreviewTargets={{ wide: widePreviewRef, tele: telePreviewRef }}
             cameraRigOffset={cameraRigOffset}
             visionConfig={visionConfig}
+            captureCameraFrames={
+              visionConfig.mode === 'backend-yolo' &&
+              visionConfig.yolo.enabled &&
+              cameraInputMode === 'simulated'
+            }
+            onCameraFrame={handleSimulatedCameraFrame}
             lockRobot={cameraInputMode === 'real-video'}
             videoReplay={cameraInputMode === 'real-video' ? videoPrediction : null}
             selectedReplay={selectedReplay}
@@ -254,8 +266,8 @@ function App() {
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.leftUrl}
                 detectionFrame={backendYoloStream.latestFramesByCamera.wide}
-                showBoxes={backendYoloVideoUploadEnabled && visionConfig.overlays.showBoxes}
-                showCenters={backendYoloVideoUploadEnabled && visionConfig.overlays.showCenters}
+                showBoxes={backendYoloUploadEnabled && visionConfig.overlays.showBoxes}
+                showCenters={backendYoloUploadEnabled && visionConfig.overlays.showCenters}
                 videoRef={wideVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
                 onTimeUpdate={(time) => {
@@ -268,8 +280,8 @@ function App() {
                 mode={cameraInputMode}
                 videoUrl={selectedVideo?.rightUrl}
                 detectionFrame={backendYoloStream.latestFramesByCamera.tele}
-                showBoxes={backendYoloVideoUploadEnabled && visionConfig.overlays.showBoxes}
-                showCenters={backendYoloVideoUploadEnabled && visionConfig.overlays.showCenters}
+                showBoxes={backendYoloUploadEnabled && visionConfig.overlays.showBoxes}
+                showCenters={backendYoloUploadEnabled && visionConfig.overlays.showCenters}
                 videoRef={teleVideoRef}
                 onLoadedMetadata={handleLoadedMetadata}
               />

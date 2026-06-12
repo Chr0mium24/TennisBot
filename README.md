@@ -53,9 +53,9 @@ bun run dev:yolo-service
 ```
 
 Then open TennisWeb, switch the `视觉` tab to `后端 YOLO`, and enable `YOLO 推理`.
-Use `真实视频` mode so the service receives the current video frames. For real
-YOLO inference, start the service with `uv sync --extra yolo` and
-`TENNIS_YOLO_MODEL=/path/to/best.pt`.
+The service receives frames from either the simulated camera previews or real
+video mode. For real YOLO inference, start the service with
+`uv sync --extra yolo` and `TENNIS_YOLO_MODEL=/path/to/best.pt`.
 
 ## Migrated Sources
 
