@@ -45,14 +45,16 @@ http://localhost:5173/
 
 ## ROS/Gazebo 联动
 
-只看浏览器仿真时不需要 ROS。需要和 Gazebo/rosbridge 联动时，先准备外部
-Omni3 ROS workspace，并显式设置 `OMNI3_WS`：
+只看浏览器仿真时不需要 ROS。需要和 Gazebo/rosbridge 联动时，仓库根目录下
+已经内置 `Tennis_Robot_Chassis` Omni3 ROS workspace，`dev:all` 和
+`scripts/set_ros_env.bash` 会自动检测它：
 
 ```bash
-export OMNI3_WS=/path/to/omni3_ws
-source web/tennisweb/scripts/set_ros_env.bash
+source scripts/set_ros_env.bash
 ros2 launch rosbridge_server rosbridge_websocket_launch.xml
 ```
+
+也可以显式设置 `OMNI3_WS=/path/to/omni3_ws` 使用外部 ROS workspace。
 
 可复制 `.env.example` 为 `.env` 后修改：
 
@@ -62,8 +64,8 @@ VITE_ROBOT_POSE_TOPIC=/omni3_pose
 VITE_TARGET_POSE_TOPIC=/omni3_api/target
 ```
 
-`bun run dev:all` 仍保留为开发辅助 TUI，但它依赖 `OMNI3_WS` 指向可用的 ROS
-workspace。现场或普通本机入口应优先使用 `bun run dev`。
+`bun run dev:all` 是开发辅助 TUI，会同时启动 Vite、Gazebo/control stack 和
+ROSBridge。
 
 ## 共享协议
 

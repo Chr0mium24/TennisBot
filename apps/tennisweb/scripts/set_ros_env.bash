@@ -33,7 +33,7 @@ _set_omni3_ros_env() {
     if [[ -n "${workspace}" ]]; then
       echo "[set_ros_env] Auto-detected OMNI3_WS=${workspace}"
     else
-      echo "[set_ros_env] OMNI3_WS is required because the ROS workspace is not vendored in TennisBotCV."
+      echo "[set_ros_env] OMNI3_WS is required because no built Omni3 ROS workspace was found."
       echo "[set_ros_env] Example: OMNI3_WS=/path/to/omni3_ws source scripts/set_ros_env.bash"
       return 1
     fi
@@ -129,8 +129,10 @@ _detect_omni3_ws() {
   local repo_root="$1"
   local candidate
   local candidates=(
+    "${repo_root}/../../Tennis_Robot_Chassis"
     "${repo_root}/../../TennisWeb"
     "${repo_root}/../../TennisWeb/Tennis_Robot_Chassis"
+    "${HOME:-}/Codes/TennisBot/TennisWebSim_seed/Tennis_Robot_Chassis"
     "${HOME:-}/Codes/TennisWeb"
     "${HOME:-}/Codes/TennisWeb/Tennis_Robot_Chassis"
   )

@@ -18,6 +18,7 @@ packages/
   tennis-contracts/
   tennis-ros/
   tennis-scene/
+Tennis_Robot_Chassis/ Omni3 ROS2/Gazebo workspace for local backend simulation
 ```
 
 ## Development
@@ -36,6 +37,17 @@ Run the full simulator:
 ```bash
 bun run dev:tennisweb
 ```
+
+Run the full browser + Gazebo + ROSBridge helper from the TennisWeb app:
+
+```bash
+cd apps/tennisweb
+bun run dev:all
+```
+
+`apps/tennisweb/scripts/set_ros_env.bash` auto-detects the vendored
+`Tennis_Robot_Chassis` workspace. To use another ROS workspace, set
+`OMNI3_WS=/path/to/omni3_ws`.
 
 Run the backend YOLO frame service for online `backend-yolo` mode:
 
@@ -64,6 +76,7 @@ video mode. For real YOLO inference, start the service with
 - `packages/tennis-contracts` -> `packages/tennis-contracts`
 - `packages/tennis-ros` -> `packages/tennis-ros`
 - `packages/tennis-scene` -> `packages/tennis-scene`
+- `TennisWeb/Tennis_Robot_Chassis` -> `Tennis_Robot_Chassis`
 
 ## Artifact Contract
 
