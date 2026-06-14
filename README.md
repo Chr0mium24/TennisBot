@@ -42,7 +42,7 @@ uv run python scripts/generate_trajectory_html.py \
 
 ## Migrated Sources
 
-The initial seed copied these files from TennisBotCV:
+The initial standalone split copied these files from TennisBotCV:
 
 - `packages/tennisbotcv/src/tennisbotcv/predictor_3d.py`
 - `packages/tennisbotcv/src/tennisbotcv/state_estimator_3d.py`
