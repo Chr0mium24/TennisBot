@@ -4,7 +4,7 @@ Date: 2026-06-11
 
 ## Summary
 
-已将 seed 整理为独立可运行项目：
+已将项目整理为独立可运行工作区：
 
 - Python 项目入口：`pyproject.toml` + `uv`
 - CLI：`uv run tbl ...`
@@ -86,7 +86,7 @@ images=0 missing_images=1897
 
 Interpretation:
 
-- seed 仓库包含标签，不包含大体积图片目录。
+- 当前仓库包含标签，不包含大体积图片目录。
 - 恢复 `yolo/dataset/images/` 后可使用严格模式：
 
 ```bash
@@ -167,4 +167,4 @@ The generated package includes the full TennisBotCV handoff model set:
 
 ## Known Data Limitation
 
-This seed checkout intentionally excludes large image folders and generated training outputs. The project is structurally runnable now; full training and image-backed validation require restoring local image data under `yolo/dataset/images/` or rebuilding it from source videos.
+This checkout intentionally excludes large image folders and generated training outputs. The project is structurally runnable now; full training and image-backed validation require restoring local image data under `yolo/dataset/images/` or rebuilding it from source videos.

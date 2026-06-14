@@ -94,7 +94,7 @@ Validate labels and require matching images:
 uv run tbl validate-dataset
 ```
 
-Validate this seed checkout without copied images:
+Validate this checkout without copied images:
 
 ```bash
 uv run tbl validate-dataset --allow-missing-images
@@ -117,7 +117,7 @@ uv run tbl build-dataset --camera cam1
 uv run tbl build-dataset --camera cam2
 ```
 
-The seed repository does not include large image folders, so manifest generation needs local images restored first.
+This repository does not include large image folders, so manifest generation needs local images restored first.
 
 ## Train
 
@@ -191,7 +191,7 @@ uv run tbl package \
   --eval-metrics runs/eval/eval_metrics.json
 ```
 
-For this seed checkout, you can package the included ONNX/RKNN artifacts without a `.pt` model:
+For this checkout, you can package the included ONNX/RKNN artifacts without a `.pt` model:
 
 ```bash
 uv run tbl eval --allow-missing-images
