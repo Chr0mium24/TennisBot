@@ -15,9 +15,9 @@ Date: 2026-06-11
 
 ## External Inputs
 
-- TennisWeb board embed artifacts are built from `/home/cr/Codes/TennisWebSim_seed`.
-- Detector models should come from `/home/cr/Codes/TennisBallDetectorLab_seed`.
-- Camera geometry packages should come from `/home/cr/Codes/CameraCalibLab_seed`.
+- TennisWeb board embed artifacts are built from `/home/cr/Codes/TennisBot/TennisWebSim`.
+- Detector models should come from `/home/cr/Codes/TennisBot/TennisBallDetectorLab`.
+- Camera geometry packages should come from `/home/cr/Codes/TennisBot/CameraCalibLab`.
 
 ## Verification Targets
 
@@ -28,5 +28,5 @@ cd board/frontend && bun run build
 
 ## Next Cleanup In TennisBotCV
 
-- Replace direct board source ownership with this seed or a submodule.
+- Replace direct board source ownership with this project or a submodule.
 - Keep only integration documentation and references in the main repository.

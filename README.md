@@ -43,11 +43,11 @@ bun install
 bun run build
 ```
 
-By default the board frontend consumes `/home/cr/Codes/TennisWebSim_seed` for
+By default the board frontend consumes `/home/cr/Codes/TennisBot/TennisWebSim` for
 the built TennisWeb board embed. Override with:
 
 ```bash
-TENNISWEB_SIM_ROOT=/path/to/TennisWebSim_seed
+TENNISWEB_SIM_ROOT=/path/to/TennisWebSim
 ```
 
 ## Migrated Sources

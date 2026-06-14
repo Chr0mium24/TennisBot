@@ -8,7 +8,7 @@
     "build:dashboard": "bun build src/dashboard.ts --outfile ../static/dashboard.js --target browser",
     "build:record": "bun build src/record.ts --outfile ../static/record.js --target browser",
     "build:services": "bun build src/services.ts --outfile ../static/services.js --target browser",
-    "build:tennisweb": "TENNISWEB_SIM_ROOT=${TENNISWEB_SIM_ROOT:-/home/cr/Codes/TennisWebSim_seed}; test -d \"$TENNISWEB_SIM_ROOT/apps/board-embed\" && (cd \"$TENNISWEB_SIM_ROOT\" && bun install --frozen-lockfile && bun run build:board-embed) && rm -rf ../static/tennisweb && mkdir -p ../static && cp -R \"$TENNISWEB_SIM_ROOT/dist/board-embed\" ../static/tennisweb",
+    "build:tennisweb": "TENNISWEB_SIM_ROOT=${TENNISWEB_SIM_ROOT:-/home/cr/Codes/TennisBot/TennisWebSim}; test -d \"$TENNISWEB_SIM_ROOT/apps/board-embed\" && (cd \"$TENNISWEB_SIM_ROOT\" && bun install --frozen-lockfile && bun run build:board-embed) && rm -rf ../static/tennisweb && mkdir -p ../static && cp -R \"$TENNISWEB_SIM_ROOT/dist/board-embed\" ../static/tennisweb",
     "clean:generated": "find ../static -type f \\( -name '*.html' -o -name '*.js' -o -name '*.css' \\) -exec perl -pi -e 's/[ \\t]+$//' {} +",
     "build": "bun run build:pages && bun run build:dashboard && bun run build:record && bun run build:services && bun run build:tennisweb && bun run clean:generated",
     "typecheck": "tsc --noEmit"

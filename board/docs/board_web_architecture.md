@@ -14,7 +14,7 @@ The board web service owns runtime camera operations and board service control:
 - TennisWeb scene shell.
 
 Calibration capture/solve and detector labeling/training are no longer part of board web.
-The TennisWeb board embed should be produced by `TennisWebSim_seed` when that
+The TennisWeb board embed should be produced by `TennisWebSim` when that
 external project is available; `board/frontend` only copies the built artifact
 into `board/static/tennisweb`.
 The board repository no longer owns the TennisWeb React/Three source tree.
