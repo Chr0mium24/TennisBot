@@ -10,6 +10,7 @@ const FORCE_KILL_TIMEOUT_MS = 6500;
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 
 const argv = new Set(process.argv.slice(2));
+const gazeboHeadless = argv.has('--headless-gazebo') || process.env.TENNIS_GAZEBO_HEADLESS === '1';
 
 const processes = [
   {
@@ -25,10 +26,12 @@ const processes = [
     title: 'Gazebo',
     shortTitle: 'GAZEBO',
     command: 'bash',
-    args: [
-      '-lc',
-      'source scripts/set_ros_env.bash && ros2 launch omni3_sim_bringup gazebo_sim.launch.py start_control_stack:=true',
-    ],
+    args: gazeboHeadless
+      ? ['-lc', 'bash scripts/start-gazebo-headless.bash']
+      : [
+          '-lc',
+          'source scripts/set_ros_env.bash && ros2 launch omni3_sim_bringup gazebo_sim.launch.py start_control_stack:=true',
+        ],
     cwd: ROOT,
   },
   {
@@ -613,6 +616,7 @@ Keys:
 
 Options:
   --print-commands          print managed commands and exit
+  --headless-gazebo         run Gazebo backend through gzserver without GUI
   -h, --help                show this help
 `);
 }

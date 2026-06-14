@@ -67,6 +67,20 @@ VITE_TARGET_POSE_TOPIC=/omni3_api/target
 `bun run dev:all` 是开发辅助 TUI，会同时启动 Vite、Gazebo/control stack 和
 ROSBridge。
 
+如果只要后端仿真、不打开 Gazebo GUI，可以用 headless Gazebo：
+
+```bash
+cd apps/tennisweb
+bun run dev:all --headless-gazebo
+```
+
+也可以只启动 headless Gazebo/control stack：
+
+```bash
+cd apps/tennisweb
+bash scripts/start-gazebo-headless.bash
+```
+
 ## 共享协议
 
 核心链路：

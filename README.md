@@ -45,6 +45,20 @@ cd apps/tennisweb
 bun run dev:all
 ```
 
+Run the same helper with Gazebo Classic in backend-only/headless mode:
+
+```bash
+cd apps/tennisweb
+bun run dev:all --headless-gazebo
+```
+
+Or start only the headless Gazebo/control stack:
+
+```bash
+cd apps/tennisweb
+bash scripts/start-gazebo-headless.bash
+```
+
 `apps/tennisweb/scripts/set_ros_env.bash` auto-detects the vendored
 `Tennis_Robot_Chassis` workspace. To use another ROS workspace, set
 `OMNI3_WS=/path/to/omni3_ws`.
