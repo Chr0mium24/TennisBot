@@ -1,0 +1,13 @@
+schema_version: 1
+capture:
+  topology: mono
+  target: checkerboard.board
+  detector: checkerboard.opencv
+  method: checkerboard.mono.opencv
+  camera:
+    camera_id: cam1
+    width_px: 1920
+    height_px: 1080
+    fps: 30
+outputs:
+  root: captures/local/screen_checkerboard_session_1080p
