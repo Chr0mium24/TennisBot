@@ -1,4 +1,4 @@
-import { ROBOT_CAMERA_MOUNTS } from '@tennisbot/tennis-scene';
+import { ROBOT_CAMERA_BASELINE_M, ROBOT_CAMERA_MOUNTS } from '@tennisbot/tennis-scene';
 import type { LaunchParams } from '@tennisbot/tennis-contracts';
 
 export const DEFAULT_PARAMS: LaunchParams = {
@@ -27,3 +27,4 @@ export const VISION_NOISE = {
 } as const;
 
 export const CAMERA_MOUNTS = ROBOT_CAMERA_MOUNTS;
+export const CAMERA_BASELINE_M = ROBOT_CAMERA_BASELINE_M;

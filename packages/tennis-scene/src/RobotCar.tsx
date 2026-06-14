@@ -34,6 +34,10 @@ const ROLLER_DEFS: RimDef[] = [
 const MODEL_SRC = baseModelUrl;
 const RIM_SRC = rimModelUrl;
 const ROLLER_SRC = rollerModelUrl;
+const CAMERA_SUPPORT_RADIUS = 0.006;
+const CAMERA_BODY_SIZE: [number, number, number] = [0.018, 0.055, 0.018];
+const CAMERA_LENS_RADIUS = 0.006;
+const CAMERA_LENS_DEPTH = 0.012;
 
 const BASE_MATERIAL = new THREE.MeshStandardMaterial({
   color: '#f4b63f',
@@ -131,15 +135,15 @@ export const RobotCar = forwardRef<THREE.Group>(function RobotCar(_, ref) {
       {ROBOT_CAMERA_MOUNTS.map((mount) => (
         <group key={mount.id} position={mount.position}>
           <mesh castShadow position={[0, -mount.position[1] / 2 + 0.48, 0]}>
-            <cylinderGeometry args={[0.025, 0.025, mount.position[1] - 0.42, 12]} />
+            <cylinderGeometry args={[CAMERA_SUPPORT_RADIUS, CAMERA_SUPPORT_RADIUS, mount.position[1] - 0.42, 12]} />
             <meshStandardMaterial color="#20262a" roughness={0.45} />
           </mesh>
           <mesh castShadow rotation={[0, 0, 0]}>
-            <boxGeometry args={mount.id === 'wide' ? [0.32, 0.2, 0.26] : [0.24, 0.2, 0.42]} />
+            <boxGeometry args={CAMERA_BODY_SIZE} />
             <meshStandardMaterial color={mount.id === 'wide' ? '#edf4ff' : '#151f24'} roughness={0.28} />
           </mesh>
-          <mesh castShadow position={[0, 0, 0.18]} rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[0.07, 0.07, 0.05, 18]} />
+          <mesh castShadow position={[0, 0, 0.016]} rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[CAMERA_LENS_RADIUS, CAMERA_LENS_RADIUS, CAMERA_LENS_DEPTH, 18]} />
             <meshStandardMaterial color="#090c0e" roughness={0.2} />
           </mesh>
         </group>
