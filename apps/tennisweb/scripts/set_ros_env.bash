@@ -132,7 +132,7 @@ _detect_omni3_ws() {
     "${repo_root}/../../Tennis_Robot_Chassis"
     "${repo_root}/../../TennisWeb"
     "${repo_root}/../../TennisWeb/Tennis_Robot_Chassis"
-    "${HOME:-}/Codes/TennisBot/TennisWebSim_seed/Tennis_Robot_Chassis"
+    "${HOME:-}/Codes/TennisBot/TennisWebSim/Tennis_Robot_Chassis"
     "${HOME:-}/Codes/TennisWeb"
     "${HOME:-}/Codes/TennisWeb/Tennis_Robot_Chassis"
   )

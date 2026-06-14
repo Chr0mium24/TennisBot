@@ -1,5 +1,5 @@
 {
-  "name": "tennis-web-sim-seed",
+  "name": "tennis-web-sim",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.14",

@@ -12,14 +12,14 @@ on the legacy TennisWeb repository.
 ## Plan
 
 1. Move the existing `Tennis_Robot_Chassis` submodule working tree and its git
-   metadata from `TennisWeb` to `TennisWebSim_seed`.
+   metadata from `TennisWeb` to `TennisWebSim`.
 2. Register `Tennis_Robot_Chassis` as a submodule in this repository, pinned to
    the same commit currently used by `TennisWeb`.
 3. Update `apps/tennisweb/scripts/set_ros_env.bash` so auto-detection checks the
    vendored workspace at the TennisWebSim repository root.
 4. Update README documentation for the new ROS/Gazebo location and startup flow.
 5. Remove the old submodule reference from `TennisWeb` and document that ROS
-   backend ownership moved to `TennisWebSim_seed`.
+   backend ownership moved to `TennisWebSim`.
 6. Verify git status, submodule registration, type checking, and ROS workspace
    auto-detection behavior where possible.
 
@@ -48,4 +48,4 @@ Completed.
   ```
 
 - `TennisWeb` was updated to remove the old submodule and to point its
-  compatibility ROS script at `../TennisWebSim_seed/Tennis_Robot_Chassis`.
+  compatibility ROS script at `../TennisWebSim/Tennis_Robot_Chassis`.
