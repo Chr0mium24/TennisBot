@@ -1,0 +1,32 @@
+{
+  "name": "headless-yolo-example",
+  "outputDir": "runs/headless-yolo-example",
+  "backendUrl": "http://127.0.0.1:8765",
+  "startYoloService": true,
+  "yoloModel": null,
+  "frames": 24,
+  "fps": 12,
+  "cameras": [
+    {
+      "id": "wide",
+      "width": 640,
+      "height": 360,
+      "ballStart": { "x": 130, "y": 120 },
+      "ballVelocity": { "x": 8, "y": 2 }
+    },
+    {
+      "id": "tele",
+      "width": 640,
+      "height": 360,
+      "ballStart": { "x": 360, "y": 115 },
+      "ballVelocity": { "x": -5, "y": 2.4 }
+    }
+  ],
+  "yolo": {
+    "enabled": true,
+    "confidenceThreshold": 0.25,
+    "iouThreshold": 0.45,
+    "maxDetections": 8,
+    "targetClass": "sports ball"
+  }
+}

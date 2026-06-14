@@ -49,6 +49,16 @@ bun run dev:all
 `Tennis_Robot_Chassis` workspace. To use another ROS workspace, set
 `OMNI3_WS=/path/to/omni3_ws`.
 
+Run a headless YOLO experiment without opening a visible browser:
+
+```bash
+bun run experiment:headless --config experiments/headless-yolo.example.json
+```
+
+The command starts the backend YOLO service by default, sends deterministic
+synthetic camera frames through the `/vision/frame` API, and writes exported
+experiment data under the configured `outputDir`.
+
 Run the backend YOLO frame service for online `backend-yolo` mode:
 
 ```bash

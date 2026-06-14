@@ -14,6 +14,7 @@
     "dev:tennisweb": "cd apps/tennisweb && bun run dev",
     "dev:yolo-service": "cd apps/vision-yolo-service && uv run tennis-vision-yolo --host 0.0.0.0 --port 8765",
     "dev:board-embed": "cd apps/board-embed && bun run dev",
+    "experiment:headless": "bun scripts/run-headless-experiment.ts",
     "typecheck": "bun run typecheck:contracts && bun run typecheck:scene && bun run typecheck:ros && bun run typecheck:tennisweb && bun run typecheck:board-embed",
     "typecheck:contracts": "cd packages/tennis-contracts && bun run typecheck",
     "typecheck:scene": "cd packages/tennis-scene && bun run typecheck",
