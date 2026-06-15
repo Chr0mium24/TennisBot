@@ -6,12 +6,22 @@
 结果很清楚：误差首先由双目几何决定，远场按 `Z^2 / B` 放大；算法负责把多帧噪声压
 下来，但不能把糟糕的硬件几何变成可用硬件。
 
+选型时优先看热力图，而不是先看单变量曲线：`baseline × RMS` 矩阵能直接暴露“短
+baseline 必须极低 RMS”这个耦合关系；`近/中/远场` 矩阵能暴露预测误差主要集中在远场。
+
 | 选型 | 建议 |
 | --- | --- |
 | 真实接球推荐 | 50cm baseline + <=0.1px 综合 RMS + Weighted LS9 主算法 + RANSAC 离群点保护 |
 | 最低可继续验证 | 20cm baseline + <=0.1px 综合 RMS + 30FPS 下至少 5-9 个有效双目点 |
 | 不推荐 | 2.8cm baseline + 1px RMS；远场和近场都会被几何误差拖垮 |
 | 只适合理想验证 | 2.8cm baseline + 0.001px RMS；仿真很好，但真实 YOLO/标定很难达到 |
+
+## 先看这四张
+
+1. `00a_baseline_rms_depth_error_10m.svg`：中场 10m 下 baseline 和 RMS 的共同敏感性。
+2. `00b_baseline_rms_depth_error_15m.svg`：远场 15m 下同一组合会被 `Z^2` 继续放大。
+3. `00c_baseline_rms_max_10cm_distance.svg`：如果要求深度误差 <=10cm，每个组合最多能撑到多远。
+4. `08_weighted_ls_near_mid_far_heatmap.svg`：仿真里 Weighted LS9 的近/中/远场落点误差。
 
 ## 公式
 
@@ -35,6 +45,24 @@ p90_abs_Z ~= 1.64485 * sigma_Z
 | tele fx / fy | 6,280.0 / 6,280.0 px |
 
 ## 图表
+
+### baseline × RMS 共同敏感性：10m 深度误差
+
+![baseline × RMS 共同敏感性：10m 深度误差](trajectory_selection_figures_20260615/00a_baseline_rms_depth_error_10m.svg)
+
+同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；同一 RMS 下 baseline 翻倍，误差约减半。
+
+### baseline × RMS 共同敏感性：15m 远场深度误差
+
+![baseline × RMS 共同敏感性：15m 远场深度误差](trajectory_selection_figures_20260615/00b_baseline_rms_depth_error_15m.svg)
+
+选型不能只看近场；远场下 2.8cm baseline 只有极低 RMS 才可用，20cm/50cm 才有稳定余量。
+
+### baseline × RMS：保持 <=10cm 深度误差的最大距离
+
+![baseline × RMS：保持 <=10cm 深度误差的最大距离](trajectory_selection_figures_20260615/00c_baseline_rms_max_10cm_distance.svg)
+
+如果希望远场也有提前量，2.8cm / 0.1px 只能撑到约 8m；20cm / 0.1px 可到 22m，50cm / 0.1px 可到 35m。
 
 ### 理论深度误差随距离和 baseline 变化
 
@@ -92,10 +120,20 @@ Weighted LS9 可在约 0.13s 出弱置信预测，RANSAC12 约 0.17s；等满窗
 | baseline | 0.001px | 0.01px | 0.1px | 1px |
 | --- | ---: | ---: | ---: | ---: |
 | 2.8cm | 0.14cm | 1.45cm | 14.45cm | 144.52cm |
-| 5.0cm | 0.08cm | 0.81cm | 8.09cm | 80.93cm |
-| 10.0cm | 0.04cm | 0.40cm | 4.05cm | 40.47cm |
-| 20.0cm | 0.02cm | 0.20cm | 2.02cm | 20.23cm |
-| 50.0cm | 0.01cm | 0.08cm | 0.81cm | 8.09cm |
+| 5cm | 0.08cm | 0.81cm | 8.09cm | 80.93cm |
+| 10cm | 0.04cm | 0.40cm | 4.05cm | 40.47cm |
+| 20cm | 0.02cm | 0.20cm | 2.02cm | 20.23cm |
+| 50cm | 0.01cm | 0.08cm | 0.81cm | 8.09cm |
+
+### 公式反解：保持 <=10cm 中位绝对深度误差的最大距离
+
+| baseline | 0.001px | 0.01px | 0.1px | 1px |
+| --- | ---: | ---: | ---: | ---: |
+| 2.8cm | 83.2m | 26.3m | 8.3m | 2.6m |
+| 5cm | 111.2m | 35.2m | 11.1m | 3.5m |
+| 10cm | 157.2m | 49.7m | 15.7m | 5.0m |
+| 20cm | 222.3m | 70.3m | 22.2m | 7.0m |
+| 50cm | 351.5m | 111.2m | 35.2m | 11.1m |
 
 ### Weighted LS9 近/中/远场落点误差中位数
 

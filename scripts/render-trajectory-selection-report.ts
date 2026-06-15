@@ -106,6 +106,8 @@ interface ChartDataExport {
   generatedAt: string;
   sourceRun: string;
   figures: ChartFile[];
+  depthErrorBaselineRmsCm: Record<string, MatrixData>;
+  maxDistanceFor10cmByBaselineRmsM: MatrixData;
   theoreticalDepthByBaseline: Record<string, LinePoint[]>;
   theoreticalDepthByRms: Record<string, LinePoint[]>;
   formulaVsSimulationDepth: Record<string, Array<LinePoint & { kind: 'formula_median_abs_z' | 'simulation_median_abs_z' }>>;
@@ -113,6 +115,12 @@ interface ChartDataExport {
   finalErrorMedianCm: Array<{ scenario: string; algorithm: string; valueCm: number | null }>;
   firstPredictionSeconds: Array<{ algorithm: string; valueS: number }>;
   weightedLsNearMidFarCm: Array<{ scenario: string; phase: string; valueCm: number | null }>;
+}
+
+interface MatrixData {
+  rows: string[];
+  cols: string[];
+  values: Array<Array<number | null>>;
 }
 
 const ROOT = path.resolve('.');
@@ -167,6 +175,21 @@ const ALGORITHM_LABELS: Record<string, string> = {
   ransac_ls_fixed_g_w12: 'RANSAC12',
 };
 
+const BASELINE_OPTIONS = [
+  { label: '2.8cm', valueM: 0.028 },
+  { label: '5cm', valueM: 0.05 },
+  { label: '10cm', valueM: 0.1 },
+  { label: '20cm', valueM: 0.2 },
+  { label: '50cm', valueM: 0.5 },
+] as const;
+
+const RMS_OPTIONS = [
+  { label: '0.001px', valuePx: 0.001 },
+  { label: '0.01px', valuePx: 0.01 },
+  { label: '0.1px', valuePx: 0.1 },
+  { label: '1px', valuePx: 1 },
+] as const;
+
 const DEPTH_BINS = [
   { label: '2-4m', min: 2, max: 4, center: 3 },
   { label: '4-6m', min: 4, max: 6, center: 5 },
@@ -184,6 +207,8 @@ async function main(): Promise<void> {
   const datasets = await loadDatasets(run);
   const chartFiles: ChartFile[] = [];
 
+  const depthErrorBaselineRmsCm = makeDepthErrorBaselineRmsCm([10, 15]);
+  const maxDistanceFor10cmByBaselineRmsM = makeMaxDistanceForTargetDepthErrorM(10);
   const theoreticalDepthByBaseline = makeTheoreticalDepthByBaseline();
   const theoreticalDepthByRms = makeTheoreticalDepthByRms();
   const formulaVsSimulationDepth = makeFormulaVsSimulationDepth(datasets);
@@ -191,6 +216,48 @@ async function main(): Promise<void> {
   const finalErrorMedianCm = makeFinalErrorMedian(run);
   const firstPredictionSeconds = makeFirstPredictionRows(run);
   const weightedLsNearMidFarCm = makeNearMidFarRows(landingErrorByDepth);
+
+  chartFiles.push(await writeFigure(
+    '00a_baseline_rms_depth_error_10m.svg',
+    renderHeatmap({
+      title: 'baseline × RMS 共同敏感性：10m 深度误差',
+      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；这是中场距离的硬件几何下限',
+      rows: depthErrorBaselineRmsCm['10m'].rows,
+      cols: depthErrorBaselineRmsCm['10m'].cols,
+      values: depthErrorBaselineRmsCm['10m'].values,
+      valueFormat: (value) => `${formatNumber(value, value < 1 ? 2 : 1)}cm`,
+      colorMode: 'lowerIsBetter',
+    }),
+    '同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；同一 RMS 下 baseline 翻倍，误差约减半。',
+  ));
+
+  chartFiles.push(await writeFigure(
+    '00b_baseline_rms_depth_error_15m.svg',
+    renderHeatmap({
+      title: 'baseline × RMS 共同敏感性：15m 远场深度误差',
+      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；远场会按 Z^2 放大，15m 约是 10m 的 2.25 倍',
+      rows: depthErrorBaselineRmsCm['15m'].rows,
+      cols: depthErrorBaselineRmsCm['15m'].cols,
+      values: depthErrorBaselineRmsCm['15m'].values,
+      valueFormat: (value) => `${formatNumber(value, value < 1 ? 2 : 1)}cm`,
+      colorMode: 'lowerIsBetter',
+    }),
+    '选型不能只看近场；远场下 2.8cm baseline 只有极低 RMS 才可用，20cm/50cm 才有稳定余量。',
+  ));
+
+  chartFiles.push(await writeFigure(
+    '00c_baseline_rms_max_10cm_distance.svg',
+    renderHeatmap({
+      title: 'baseline × RMS：保持 <=10cm 深度误差的最大距离',
+      subtitle: '公式反解，单元格为中位绝对 Z 误差不超过 10cm 时的最大球距，单位 m',
+      rows: maxDistanceFor10cmByBaselineRmsM.rows,
+      cols: maxDistanceFor10cmByBaselineRmsM.cols,
+      values: maxDistanceFor10cmByBaselineRmsM.values,
+      valueFormat: (value) => `${formatNumber(value, 1)}m`,
+      colorMode: 'higherIsBetter',
+    }),
+    '如果希望远场也有提前量，2.8cm / 0.1px 只能撑到约 8m；20cm / 0.1px 可到 22m，50cm / 0.1px 可到 35m。',
+  ));
 
   chartFiles.push(await writeFigure(
     '01_theory_depth_error_by_baseline.svg',
@@ -325,6 +392,8 @@ async function main(): Promise<void> {
     generatedAt: new Date().toISOString(),
     sourceRun: run.runDir,
     figures: chartFiles,
+    depthErrorBaselineRmsCm,
+    maxDistanceFor10cmByBaselineRmsM,
     theoreticalDepthByBaseline,
     theoreticalDepthByRms,
     formulaVsSimulationDepth,
@@ -369,30 +438,52 @@ async function writeFigure(filename: string, svg: string, takeaway: string): Pro
   return { filename, title, takeaway };
 }
 
+function makeDepthErrorBaselineRmsCm(depthsM: number[]): Record<string, MatrixData> {
+  return Object.fromEntries(depthsM.map((depthM) => [
+    `${depthM}m`,
+    {
+      rows: BASELINE_OPTIONS.map((baseline) => baseline.label),
+      cols: RMS_OPTIONS.map((rms) => rms.label),
+      values: BASELINE_OPTIONS.map((baseline) => RMS_OPTIONS.map((rms) => (
+        theoreticalMedianAbsDepthCm(depthM, baseline.valueM, rms.valuePx)
+      ))),
+    },
+  ]));
+}
+
+function makeMaxDistanceForTargetDepthErrorM(targetCm: number): MatrixData {
+  return {
+    rows: BASELINE_OPTIONS.map((baseline) => baseline.label),
+    cols: RMS_OPTIONS.map((rms) => rms.label),
+    values: BASELINE_OPTIONS.map((baseline) => RMS_OPTIONS.map((rms) => (
+      maxDepthForMedianAbsErrorM(targetCm, baseline.valueM, rms.valuePx)
+    ))),
+  };
+}
+
+function maxDepthForMedianAbsErrorM(targetCm: number, baselineM: number, rmsPx: number): number {
+  const wideFx = getFx(WIDE_FOV_DEG);
+  const teleFx = getFx(TELE_FOV_DEG);
+  const sigmaQ = rmsPx * Math.sqrt(1 / (wideFx * wideFx) + 1 / (teleFx * teleFx));
+  return Math.sqrt((targetCm / 100) * baselineM / (NORMAL_MEDIAN_ABS * sigmaQ));
+}
+
 function makeTheoreticalDepthByBaseline(): Record<string, LinePoint[]> {
-  const baselines = [
-    { label: '2.8cm', baselineM: 0.028 },
-    { label: '5cm', baselineM: 0.05 },
-    { label: '10cm', baselineM: 0.1 },
-    { label: '20cm', baselineM: 0.2 },
-    { label: '50cm', baselineM: 0.5 },
-  ];
-  return Object.fromEntries(baselines.map(({ label, baselineM }) => [
+  return Object.fromEntries(BASELINE_OPTIONS.map(({ label, valueM }) => [
     label,
     range(2, 18, 0.5).map((depthM) => ({
       x: depthM,
-      y: theoreticalMedianAbsDepthCm(depthM, baselineM, 0.1),
+      y: theoreticalMedianAbsDepthCm(depthM, valueM, 0.1),
     })),
   ]));
 }
 
 function makeTheoreticalDepthByRms(): Record<string, LinePoint[]> {
-  const rmsValues = [0.001, 0.01, 0.1, 1];
-  return Object.fromEntries(rmsValues.map((rmsPx) => [
-    `${rmsPx}px RMS`,
+  return Object.fromEntries(RMS_OPTIONS.map(({ label, valuePx }) => [
+    `${label} RMS`,
     range(2, 18, 0.5).map((depthM) => ({
       x: depthM,
-      y: theoreticalMedianAbsDepthCm(depthM, 0.028, rmsPx),
+      y: theoreticalMedianAbsDepthCm(depthM, 0.028, valuePx),
     })),
   ]));
 }
@@ -749,9 +840,19 @@ function renderReport(run: RunSummary, figures: ChartFile[], data: ChartDataExpo
 结果很清楚：误差首先由双目几何决定，远场按 \`Z^2 / B\` 放大；算法负责把多帧噪声压
 下来，但不能把糟糕的硬件几何变成可用硬件。
 
+选型时优先看热力图，而不是先看单变量曲线：\`baseline × RMS\` 矩阵能直接暴露“短
+baseline 必须极低 RMS”这个耦合关系；\`近/中/远场\` 矩阵能暴露预测误差主要集中在远场。
+
 | 选型 | 建议 |
 | --- | --- |
 ${recommendations.map(([name, value]) => `| ${name} | ${value} |`).join('\n')}
+
+## 先看这四张
+
+1. \`00a_baseline_rms_depth_error_10m.svg\`：中场 10m 下 baseline 和 RMS 的共同敏感性。
+2. \`00b_baseline_rms_depth_error_15m.svg\`：远场 15m 下同一组合会被 \`Z^2\` 继续放大。
+3. \`00c_baseline_rms_max_10cm_distance.svg\`：如果要求深度误差 <=10cm，每个组合最多能撑到多远。
+4. \`08_weighted_ls_near_mid_far_heatmap.svg\`：仿真里 Weighted LS9 的近/中/远场落点误差。
 
 ## 公式
 
@@ -787,9 +888,15 @@ ${figure.takeaway}
 
 ### 公式计算：10m 距离下的中位绝对深度误差
 
-| baseline | 0.001px | 0.01px | 0.1px | 1px |
+| baseline | ${RMS_OPTIONS.map((rms) => rms.label).join(' | ')} |
 | --- | ---: | ---: | ---: | ---: |
-${[0.028, 0.05, 0.1, 0.2, 0.5].map((baseline) => `| ${formatNumber(baseline * 100, 1)}cm | ${[0.001, 0.01, 0.1, 1].map((rms) => `${formatNumber(theoreticalMedianAbsDepthCm(10, baseline, rms), 2)}cm`).join(' | ')} |`).join('\n')}
+${BASELINE_OPTIONS.map((baseline) => `| ${baseline.label} | ${RMS_OPTIONS.map((rms) => `${formatNumber(theoreticalMedianAbsDepthCm(10, baseline.valueM, rms.valuePx), 2)}cm`).join(' | ')} |`).join('\n')}
+
+### 公式反解：保持 <=10cm 中位绝对深度误差的最大距离
+
+| baseline | ${data.maxDistanceFor10cmByBaselineRmsM.cols.join(' | ')} |
+| --- | ---: | ---: | ---: | ---: |
+${data.maxDistanceFor10cmByBaselineRmsM.rows.map((row, rowIndex) => `| ${row} | ${data.maxDistanceFor10cmByBaselineRmsM.values[rowIndex].map((value) => value === null ? 'n/a' : `${formatNumber(value, 1)}m`).join(' | ')} |`).join('\n')}
 
 ### Weighted LS9 近/中/远场落点误差中位数
 
@@ -994,19 +1101,29 @@ function renderHeatmap(options: {
   rows: string[];
   cols: string[];
   values: Array<Array<number | null>>;
+  valueFormat?: (value: number) => string;
+  colorMode?: 'lowerIsBetter' | 'higherIsBetter';
 }): string {
-  const width = 900;
-  const height = 500;
   const margin = { top: 112, right: 90, bottom: 52, left: 180 };
   const cellW = 180;
   const cellH = 68;
+  const width = margin.left + options.cols.length * cellW + margin.right;
+  const height = margin.top + options.rows.length * cellH + margin.bottom;
   const values = options.values.flat().filter((value): value is number => value !== null && Number.isFinite(value) && value > 0);
   const minLog = Math.log(Math.min(...values));
   const maxLog = Math.log(Math.max(...values));
+  const scaledValue = (value: number | null) => {
+    if (value === null || !Number.isFinite(value) || value <= 0) return 0;
+    const t = (Math.log(value) - minLog) / Math.max(0.0001, maxLog - minLog);
+    return options.colorMode === 'higherIsBetter' ? 1 - t : t;
+  };
   const colorFor = (value: number | null) => {
     if (value === null || !Number.isFinite(value) || value <= 0) return '#f8fafc';
-    const t = (Math.log(value) - minLog) / Math.max(0.0001, maxLog - minLog);
-    return interpolateColor('#dbeafe', '#b45309', t);
+    return interpolateColor('#dbeafe', '#b45309', scaledValue(value));
+  };
+  const textColorFor = (value: number | null) => {
+    if (value === null || !Number.isFinite(value) || value <= 0) return COLORS.charcoal;
+    return scaledValue(value) > 0.68 ? '#ffffff' : COLORS.charcoal;
   };
   const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
   options.cols.forEach((col, colIndex) => {
@@ -1019,7 +1136,10 @@ function renderHeatmap(options: {
       const x = margin.left + colIndex * cellW;
       const y = margin.top + rowIndex * cellH;
       parts.push(`<rect x="${x}" y="${y}" width="${cellW - 8}" height="${cellH - 8}" fill="${colorFor(value)}" stroke="#ffffff" stroke-width="2"/>`);
-      parts.push(`<text x="${x + cellW / 2 - 4}" y="${y + cellH / 2 + 5}" text-anchor="middle" class="heat">${formatNullableCm(value, false)}</text>`);
+      const label = value === null || !Number.isFinite(value)
+        ? 'n/a'
+        : (options.valueFormat ?? ((item: number) => formatNullableCm(item, false)))(value);
+      parts.push(`<text x="${x + cellW / 2 - 4}" y="${y + cellH / 2 + 5}" text-anchor="middle" class="heat" style="fill:${textColorFor(value)}">${escapeXml(label)}</text>`);
     });
   });
   parts.push(svgFooter());
