@@ -16,6 +16,7 @@
     "dev:board-embed": "cd apps/board-embed && bun run dev",
     "experiment:headless": "bun scripts/run-headless-experiment.ts",
     "experiment:landing-sweep": "bun scripts/run-landing-baseline-rms-sweep.ts",
+    "experiment:trajectory-algorithms": "bun scripts/run-trajectory-prediction-algorithm-sweep.ts",
     "typecheck": "bun run typecheck:contracts && bun run typecheck:scene && bun run typecheck:ros && bun run typecheck:tennisweb && bun run typecheck:board-embed",
     "typecheck:contracts": "cd packages/tennis-contracts && bun run typecheck",
     "typecheck:scene": "cd packages/tennis-scene && bun run typecheck",
