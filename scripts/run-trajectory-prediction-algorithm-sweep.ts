@@ -5,25 +5,20 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import * as THREE from 'three';
 import {
-  BALL_RADIUS,
-  CAMERA_IMAGE_SIZE,
-  DEFAULT_PARAMS,
-  GRAVITY,
-} from '../apps/tennisweb/src/constants/simulation.ts';
-import {
-  getFlightDurationFrom,
-  getLaunchStart,
-  getLaunchVelocity,
-  getProjectileStateFrom,
-  predictLandingFromState,
-} from '../apps/tennisweb/src/utils/physics.ts';
-import {
+  HALF_LENGTH,
   HALF_WIDTH,
   NET_CENTER_HEIGHT,
   SERVICE_LINE_Z,
   SINGLES_HALF_WIDTH,
 } from '../packages/tennis-scene/src/court.ts';
-import type { LaunchParams } from '../apps/tennisweb/src/types.ts';
+
+interface LaunchParams {
+  edge: 'near' | 'far' | 'left' | 'right';
+  edgePosition: number;
+  speed: number;
+  direction: number;
+  launchHeight: number;
+}
 
 interface ScenarioConfig {
   id: string;
@@ -181,6 +176,16 @@ type ProjectionMatrix = [
 
 type AlgorithmRunner = (serve: ServeRecord, scenario: ScenarioConfig) => PredictionRecord[];
 
+const DEFAULT_PARAMS: LaunchParams = {
+  edge: 'far',
+  edgePosition: 18,
+  speed: 45.4,
+  direction: 18.7,
+  launchHeight: 4.8,
+};
+const BALL_RADIUS = 0.18;
+const GRAVITY = 2.6;
+const CAMERA_IMAGE_SIZE = { width: 3840, height: 2160 } as const;
 const WIDE_CAMERA_FOV = 96;
 const TELE_CAMERA_FOV = 34;
 const ASPECT = CAMERA_IMAGE_SIZE.width / CAMERA_IMAGE_SIZE.height;
@@ -201,6 +206,15 @@ const SCENARIOS: ScenarioConfig[] = [
     fps: 30,
     baselineM: 0.028,
     rmsPx: 1,
+    noiseSeed: 'trajectory-20260615-a',
+  },
+  {
+    id: 'short_baseline_precise_30fps',
+    label: '2.8 cm baseline / 0.001 px RMS / 30 FPS precision check',
+    serveCount: 120,
+    fps: 30,
+    baselineM: 0.028,
+    rmsPx: 0.001,
     noiseSeed: 'trajectory-20260615-a',
   },
   {
@@ -1064,17 +1078,21 @@ function renderTechnicalSummary(run: RunSummary): string {
   const minimumScenario = getScenarioSummary(run, 'minimum_candidate_20cm_01px_30fps');
   const recommendedScenario = getScenarioSummary(run, 'recommended_50cm_01px_30fps');
   const shortScenario = getScenarioSummary(run, 'short_baseline_noisy_30fps');
+  const shortPreciseScenario = getScenarioSummary(run, 'short_baseline_precise_30fps');
   const fpsScenario = getScenarioSummary(run, 'fps_compare_20cm_01px_60fps');
   const minimumTwoFrame = minimumScenario.find((summary) => summary.algorithmId === 'two_frame');
   const minimumBest = bestBy(minimumScenario, (summary) => summary.finalErrorStats.median);
   const recommendedBestDrift = bestBy(recommendedScenario, (summary) => summary.driftStats.median);
   const shortBestDrift = bestBy(shortScenario, (summary) => summary.driftStats.median);
+  const shortPreciseBest = bestBy(shortPreciseScenario, (summary) => summary.finalErrorStats.median);
+  const shortPreciseBestDrift = bestBy(shortPreciseScenario, (summary) => summary.driftStats.median);
   const fpsBest = bestBy(fpsScenario, (summary) => summary.finalErrorStats.median);
 
   return `- **当前 two-frame 算法不适合作为真实接球预测核心。** 在 \`20 cm / 0.1 px / 30 FPS\` 场景下，two-frame 最终误差中位数为 \`${formatNullable(minimumTwoFrame?.finalErrorStats.median ?? null, 4)} m\`，但漂移中位数达到 \`${formatNullable(minimumTwoFrame?.driftStats.median ?? null, 4)} m\`。
 - **首选落地候选是固定重力多帧 LS / RANSAC LS。** 同一 \`20 cm / 0.1 px / 30 FPS\` 场景下，最佳最终误差为 ${minimumBest?.algorithmLabel ?? 'n/a'}，中位数 \`${formatNullable(minimumBest?.finalErrorStats.median ?? null, 4)} m\`；RANSAC/LS 的漂移约为分米到米级，明显低于 two-frame。
 - **真实硬件更建议 50 cm baseline + <0.1 px 级标定/检测。** \`50 cm / 0.1 px / 30 FPS\` 下，最低漂移方案为 ${recommendedBestDrift?.algorithmLabel ?? 'n/a'}，漂移中位数 \`${formatNullable(recommendedBestDrift?.driftStats.median ?? null, 4)} m\`。
 - **2.8 cm / 1 px 即使换算法也不够稳。** 该失败对照下最低漂移算法为 ${shortBestDrift?.algorithmLabel ?? 'n/a'}，漂移中位数仍为 \`${formatNullable(shortBestDrift?.driftStats.median ?? null, 4)} m\`，说明硬件几何和检测精度必须先达标。
+- **2.8 cm 如果达到 0.001 px RMS，仿真里可以救回最终落点，但漂移仍要看多帧算法。** \`2.8 cm / 0.001 px / 30 FPS\` 下，最佳最终误差为 ${shortPreciseBest?.algorithmLabel ?? 'n/a'}，中位数 \`${formatNullable(shortPreciseBest?.finalErrorStats.median ?? null, 4)} m\`；最低漂移为 ${shortPreciseBestDrift?.algorithmLabel ?? 'n/a'}，中位数 \`${formatNullable(shortPreciseBestDrift?.driftStats.median ?? null, 4)} m\`。
 - **30 FPS 可以测试可行性，但窗口要按时间设计。** 60 FPS 对比中，最佳最终误差为 ${fpsBest?.algorithmLabel ?? 'n/a'}，中位数 \`${formatNullable(fpsBest?.finalErrorStats.median ?? null, 4)} m\`；高帧率如果还用固定 5/9 帧窗口，时间跨度会变短，漂移反而可能增加。`;
 }
 
@@ -1321,6 +1339,98 @@ function pickSubset<T>(values: T[], count: number, seed: string): T[] {
     attempt += 1;
   }
   return [...picks].sort((a, b) => a - b).map((index) => values[index]);
+}
+
+function getLaunchStart(params: LaunchParams): THREE.Vector3 {
+  const t = params.edgePosition / 100;
+  const y = Math.max(BALL_RADIUS + 0.01, params.launchHeight);
+
+  if (params.edge === 'near') {
+    return new THREE.Vector3(THREE.MathUtils.lerp(-HALF_WIDTH, HALF_WIDTH, t), y, -HALF_LENGTH - 0.2);
+  }
+
+  if (params.edge === 'far') {
+    return new THREE.Vector3(THREE.MathUtils.lerp(HALF_WIDTH, -HALF_WIDTH, t), y, HALF_LENGTH + 0.2);
+  }
+
+  if (params.edge === 'left') {
+    return new THREE.Vector3(-HALF_WIDTH - 0.2, y, THREE.MathUtils.lerp(HALF_LENGTH, -HALF_LENGTH, t));
+  }
+
+  return new THREE.Vector3(HALF_WIDTH + 0.2, y, THREE.MathUtils.lerp(-HALF_LENGTH, HALF_LENGTH, t));
+}
+
+function getBaseDirection(edge: LaunchParams['edge']): THREE.Vector3 {
+  if (edge === 'near') return new THREE.Vector3(0, 0, 1);
+  if (edge === 'far') return new THREE.Vector3(0, 0, -1);
+  if (edge === 'left') return new THREE.Vector3(1, 0, 0);
+  return new THREE.Vector3(-1, 0, 0);
+}
+
+function getLaunchVelocity(params: LaunchParams): THREE.Vector3 {
+  const base = getBaseDirection(params.edge);
+  const yaw = THREE.MathUtils.degToRad(params.direction);
+  const horizontal = base.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw).normalize();
+  const sceneSpeed = params.speed / 4.8;
+
+  return new THREE.Vector3(
+    horizontal.x * sceneSpeed,
+    0,
+    horizontal.z * sceneSpeed,
+  );
+}
+
+function getFlightDurationFrom(start: THREE.Vector3, velocity: THREE.Vector3, groundY: number = BALL_RADIUS): number {
+  return solveGroundTime(start.y, velocity.y, groundY);
+}
+
+function getProjectileStateFrom(
+  start: THREE.Vector3,
+  velocity: THREE.Vector3,
+  time: number,
+): { position: THREE.Vector3; velocity: THREE.Vector3; landed: boolean; flightDuration: number } {
+  const flightDuration = getFlightDurationFrom(start, velocity);
+  const clampedTime = Math.min(Math.max(time, 0), flightDuration);
+  const position = start.clone().addScaledVector(velocity, clampedTime);
+
+  position.y = Math.max(
+    BALL_RADIUS,
+    start.y + velocity.y * clampedTime - 0.5 * GRAVITY * clampedTime * clampedTime,
+  );
+
+  return {
+    position,
+    velocity: new THREE.Vector3(
+      velocity.x,
+      velocity.y - GRAVITY * clampedTime,
+      velocity.z,
+    ),
+    landed: time >= flightDuration,
+    flightDuration,
+  };
+}
+
+function predictLandingFromState(position: THREE.Vector3, velocity: THREE.Vector3): THREE.Vector3 {
+  const time = solveGroundTime(position.y, velocity.y, BALL_RADIUS);
+  const landing = position.clone().addScaledVector(velocity, time);
+  landing.y = BALL_RADIUS;
+  return clampCourtPoint(landing);
+}
+
+function solveGroundTime(y: number, vy: number, groundY: number): number {
+  const a = -0.5 * GRAVITY;
+  const b = vy;
+  const c = y - groundY;
+  const discriminant = Math.max(0, b * b - 4 * a * c);
+  const rootA = (-b - Math.sqrt(discriminant)) / (2 * a);
+  const rootB = (-b + Math.sqrt(discriminant)) / (2 * a);
+  return Math.max(rootA, rootB, 0.01);
+}
+
+function clampCourtPoint(point: THREE.Vector3): THREE.Vector3 {
+  point.x = THREE.MathUtils.clamp(point.x, -HALF_WIDTH, HALF_WIDTH);
+  point.z = THREE.MathUtils.clamp(point.z, -HALF_LENGTH, HALF_LENGTH);
+  return point;
 }
 
 function getHorizontalDropTime(launchHeight: number): number {

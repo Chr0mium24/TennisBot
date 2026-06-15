@@ -4,13 +4,14 @@
 
 本轮实验用同一批可缓存仿真观测数据比较了 two-frame、滑动窗口最小二乘、加权最小
 二乘、RANSAC 最小二乘、Kalman 和 LS 初始化 Kalman。数据保存在
-`/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/runs/20260615_103610`，同一配置的数据集会复用 `runs/trajectory_prediction/datasets/`
+`/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/runs/20260615_104142`，同一配置的数据集会复用 `runs/trajectory_prediction/datasets/`
 中的缓存文件，不会每次重新生成。
 
 - **当前 two-frame 算法不适合作为真实接球预测核心。** 在 `20 cm / 0.1 px / 30 FPS` 场景下，two-frame 最终误差中位数为 `0.0466 m`，但漂移中位数达到 `4.2022 m`。
 - **首选落地候选是固定重力多帧 LS / RANSAC LS。** 同一 `20 cm / 0.1 px / 30 FPS` 场景下，最佳最终误差为 Weighted sliding LS fixed gravity, window=9，中位数 `0.0057 m`；RANSAC/LS 的漂移约为分米到米级，明显低于 two-frame。
 - **真实硬件更建议 50 cm baseline + <0.1 px 级标定/检测。** `50 cm / 0.1 px / 30 FPS` 下，最低漂移方案为 RANSAC LS fixed gravity, window=12，漂移中位数 `0.1425 m`。
 - **2.8 cm / 1 px 即使换算法也不够稳。** 该失败对照下最低漂移算法为 Kalman known gravity, LS init，漂移中位数仍为 `1.2778 m`，说明硬件几何和检测精度必须先达标。
+- **2.8 cm 如果达到 0.001 px RMS，仿真里可以救回最终落点，但漂移仍要看多帧算法。** `2.8 cm / 0.001 px / 30 FPS` 下，最佳最终误差为 Weighted sliding LS fixed gravity, window=9，中位数 `0.0004 m`；最低漂移为 RANSAC LS fixed gravity, window=12，中位数 `0.0257 m`。
 - **30 FPS 可以测试可行性，但窗口要按时间设计。** 60 FPS 对比中，最佳最终误差为 Kalman known gravity, LS init，中位数 `0.0056 m`；高帧率如果还用固定 5/9 帧窗口，时间跨度会变短，漂移反而可能增加。
 
 ## 论文依据
@@ -28,6 +29,7 @@
 | 场景 | 缓存 | 是否复用 | 数据路径 |
 | --- | --- | ---: | --- |
 | 2.8 cm baseline / 1 px RMS / 30 FPS failure control | `short_baseline_noisy_30fps_ac6ae05480c9` | 是 | `/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/datasets/short_baseline_noisy_30fps_ac6ae05480c9.json` |
+| 2.8 cm baseline / 0.001 px RMS / 30 FPS precision check | `short_baseline_precise_30fps_e9a6e54cf50d` | 是 | `/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/datasets/short_baseline_precise_30fps_e9a6e54cf50d.json` |
 | 20 cm baseline / 0.1 px RMS / 30 FPS minimum candidate | `minimum_candidate_20cm_01px_30fps_1d0a1a36823f` | 是 | `/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/datasets/minimum_candidate_20cm_01px_30fps_1d0a1a36823f.json` |
 | 50 cm baseline / 0.1 px RMS / 30 FPS recommended hardware check | `recommended_50cm_01px_30fps_c5458c348e05` | 是 | `/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/datasets/recommended_50cm_01px_30fps_c5458c348e05.json` |
 | 20 cm baseline / 0.1 px RMS / 60 FPS comparison | `fps_compare_20cm_01px_60fps_364ea516992f` | 是 | `/home/cr/Codes/TennisBot/TennisWebSim/runs/trajectory_prediction/datasets/fps_compare_20cm_01px_60fps_364ea516992f.json` |
@@ -48,6 +50,21 @@
 | Kalman known gravity | 65/120 | 0.1 s | 1.7066 m | 13.4977 m | 11.6339 m | 15.6214 m | 8.553 m |
 | Two-frame velocity | 75/120 | 0.033 s | 1.9362 m | 17.1352 m | 21.5059 m | 24.1786 m | 23.3744 m |
 | Kalman known gravity, LS init | 60/120 | 0.167 s | 4.466 m | 17.6894 m | 1.2778 m | 5.5157 m | 2.5117 m |
+
+### 2.8 cm baseline / 0.001 px RMS / 30 FPS precision check
+
+| 算法 | 可预测发球 | 首次预测中位时间 | 最终误差中位数 | 最终误差 p90 | 漂移中位数 | 漂移 p90 | 单步跳变 p90 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Weighted sliding LS fixed gravity, window=9 | 63/120 | 0.133 s | 0.0004 m | 0.009 m | 0.0341 m | 0.0796 m | 0.0533 m |
+| RANSAC LS fixed gravity, window=12 | 60/120 | 0.167 s | 0.0005 m | 0.0057 m | 0.0257 m | 0.052 m | 0.0278 m |
+| Kalman known gravity, LS init | 60/120 | 0.167 s | 0.0005 m | 0.0028 m | 0.0714 m | 0.1335 m | 0.1337 m |
+| Kalman known gravity | 65/120 | 0.1 s | 0.0005 m | 0.0104 m | 0.0622 m | 0.1714 m | 0.0999 m |
+| RANSAC LS fixed gravity, span=0.40s | 58/120 | 0.167 s | 0.0005 m | 0.0083 m | 0.0258 m | 0.0535 m | 0.0273 m |
+| Sliding LS fixed gravity, window=9 | 63/120 | 0.133 s | 0.0005 m | 0.0083 m | 0.0333 m | 0.0758 m | 0.039 m |
+| Weighted sliding LS fixed gravity, span=0.30s | 62/120 | 0.133 s | 0.0005 m | 0.0107 m | 0.0341 m | 0.0796 m | 0.054 m |
+| Sliding LS fixed gravity, span=0.30s | 62/120 | 0.133 s | 0.0006 m | 0.0082 m | 0.0307 m | 0.0757 m | 0.0398 m |
+| Sliding LS fixed gravity, window=5 | 65/120 | 0.1 s | 0.0008 m | 0.019 m | 0.0716 m | 0.1328 m | 0.079 m |
+| Two-frame velocity | 75/120 | 0.033 s | 0.0369 m | 0.1343 m | 0.3308 m | 1.5906 m | 1.5271 m |
 
 ### 20 cm baseline / 0.1 px RMS / 30 FPS minimum candidate
 
