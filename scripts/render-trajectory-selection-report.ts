@@ -106,6 +106,12 @@ interface ChartDataExport {
   generatedAt: string;
   sourceRun: string;
   figures: ChartFile[];
+  operatingEnvelope: {
+    targetDepthErrorCm: number;
+    rmsPx: number[];
+    requiredBaselineCmByDepth: Record<string, LinePoint[]>;
+  };
+  decisionMatrix: MatrixData;
   depthErrorBaselineRmsCm: Record<string, MatrixData>;
   maxDistanceFor10cmByBaselineRmsM: MatrixData;
   theoreticalDepthByBaseline: Record<string, LinePoint[]>;
@@ -149,6 +155,13 @@ const COLORS = {
   charcoal: '#1f2937',
   slate: '#64748b',
   grid: '#e5e7eb',
+  axis: '#cbd5e1',
+  passFill: '#dbeafe',
+  passStroke: '#1d4ed8',
+  warnFill: '#fef3c7',
+  warnStroke: '#b7791f',
+  failFill: '#fce7f3',
+  failStroke: '#be4b7b',
   paleBlue: '#dbeafe',
   paleGold: '#fef3c7',
   palePink: '#fce7f3',
@@ -207,8 +220,10 @@ async function main(): Promise<void> {
   const datasets = await loadDatasets(run);
   const chartFiles: ChartFile[] = [];
 
+  const operatingEnvelope = makeOperatingEnvelopeData(10, [10, 15]);
   const depthErrorBaselineRmsCm = makeDepthErrorBaselineRmsCm([10, 15]);
   const maxDistanceFor10cmByBaselineRmsM = makeMaxDistanceForTargetDepthErrorM(10);
+  const decisionMatrix = maxDistanceFor10cmByBaselineRmsM;
   const theoreticalDepthByBaseline = makeTheoreticalDepthByBaseline();
   const theoreticalDepthByRms = makeTheoreticalDepthByRms();
   const formulaVsSimulationDepth = makeFormulaVsSimulationDepth(datasets);
@@ -216,6 +231,47 @@ async function main(): Promise<void> {
   const finalErrorMedianCm = makeFinalErrorMedian(run);
   const firstPredictionSeconds = makeFirstPredictionRows(run);
   const weightedLsNearMidFarCm = makeNearMidFarRows(landingErrorByDepth);
+
+  chartFiles.push(await writeFigure(
+    '00_selection_operating_envelope.svg',
+    renderOperatingEnvelope({
+      title: 'Hardware Operating Envelope: Baseline vs RMS',
+      subtitle: 'Target: median absolute depth error <=10cm; log scale; shaded regions indicate field usability',
+      targetDepthErrorCm: operatingEnvelope.targetDepthErrorCm,
+      requiredBaselineCmByDepth: operatingEnvelope.requiredBaselineCmByDepth,
+      candidatePoints: [
+        { label: '2.8cm / 1px', baselineCm: 2.8, rmsPx: 1, status: 'fail' },
+        { label: '2.8cm / 0.001px', baselineCm: 2.8, rmsPx: 0.001, status: 'pass' },
+        { label: '20cm / 0.1px', baselineCm: 20, rmsPx: 0.1, status: 'pass' },
+        { label: '50cm / 0.1px', baselineCm: 50, rmsPx: 0.1, status: 'pass' },
+      ],
+    }),
+    '这张图比普通热力图更适合选型：曲线以上才满足对应距离的 <=10cm 深度误差目标，20cm/50cm 在 0.1px 下明显进入远场可用域。',
+  ));
+
+  chartFiles.push(await writeFigure(
+    '00_selection_decision_matrix.svg',
+    renderDecisionMatrix({
+      title: 'Engineering Decision Matrix: Max Usable Distance',
+      subtitle: 'Max distance with median absolute depth error <=10cm; PASS >=15m, WARN 10-15m, FAIL <10m',
+      rows: decisionMatrix.rows,
+      cols: decisionMatrix.cols,
+      values: decisionMatrix.values,
+    }),
+    '决策矩阵直接给结论：2.8cm / 0.1px 只能到 8.3m，20cm / 0.1px 可到 22.2m，50cm / 0.1px 可到 35.2m。',
+  ));
+
+  chartFiles.push(await writeFigure(
+    '08_weighted_ls_near_mid_far_heatmap.svg',
+    renderHeatmap({
+      title: 'Weighted LS9 在近/中/远场的落点误差',
+      subtitle: '单元格为预测落点误差中位数，单位 cm；远场是主要风险来源',
+      rows: SCENARIO_ORDER.map((id) => SCENARIO_LABELS[id]),
+      cols: ['近场 <=5m', '中场 5-10m', '远场 >10m'],
+      values: SCENARIO_ORDER.map((scenarioId) => ['near', 'mid', 'far'].map((phase) => weightedLsNearMidFarCm.find((row) => row.scenario === scenarioId && row.phase === phase)?.valueCm ?? null)),
+    }),
+    '近场通常明显收敛；选型时要按远场和中场能否稳定给 ROS/Gazebo 提前量来判断。',
+  ));
 
   chartFiles.push(await writeFigure(
     '00a_baseline_rms_depth_error_10m.svg',
@@ -376,22 +432,12 @@ async function main(): Promise<void> {
     'Weighted LS9 可在约 0.13s 出弱置信预测，RANSAC12 约 0.17s；等满窗口分别约 0.27s 和 0.37s。',
   ));
 
-  chartFiles.push(await writeFigure(
-    '08_weighted_ls_near_mid_far_heatmap.svg',
-    renderHeatmap({
-      title: 'Weighted LS9 在近/中/远场的落点误差',
-      subtitle: '单元格为预测落点误差中位数，单位 cm；远场是主要风险来源',
-      rows: SCENARIO_ORDER.map((id) => SCENARIO_LABELS[id]),
-      cols: ['近场 <=5m', '中场 5-10m', '远场 >10m'],
-      values: SCENARIO_ORDER.map((scenarioId) => ['near', 'mid', 'far'].map((phase) => weightedLsNearMidFarCm.find((row) => row.scenario === scenarioId && row.phase === phase)?.valueCm ?? null)),
-    }),
-    '近场通常明显收敛；选型时要按远场和中场能否稳定给 ROS/Gazebo 提前量来判断。',
-  ));
-
   const chartData: ChartDataExport = {
     generatedAt: new Date().toISOString(),
     sourceRun: run.runDir,
     figures: chartFiles,
+    operatingEnvelope,
+    decisionMatrix,
     depthErrorBaselineRmsCm,
     maxDistanceFor10cmByBaselineRmsM,
     theoreticalDepthByBaseline,
@@ -436,6 +482,31 @@ async function writeFigure(filename: string, svg: string, takeaway: string): Pro
   await writeFile(path.join(FIGURE_DIR, filename), svg, 'utf8');
   const title = titleFromSvg(svg);
   return { filename, title, takeaway };
+}
+
+function makeOperatingEnvelopeData(
+  targetDepthErrorCm: number,
+  depthsM: number[],
+): ChartDataExport['operatingEnvelope'] {
+  const rmsPx = range(0, 120, 1).map((index) => 10 ** (-3 + (index / 120) * 3));
+  return {
+    targetDepthErrorCm,
+    rmsPx,
+    requiredBaselineCmByDepth: Object.fromEntries(depthsM.map((depthM) => [
+      `${depthM}m`,
+      rmsPx.map((rms) => ({
+        x: rms,
+        y: requiredBaselineCmForMedianDepthError(depthM, targetDepthErrorCm, rms),
+      })),
+    ])),
+  };
+}
+
+function requiredBaselineCmForMedianDepthError(depthM: number, targetCm: number, rmsPx: number): number {
+  const wideFx = getFx(WIDE_FOV_DEG);
+  const teleFx = getFx(TELE_FOV_DEG);
+  const sigmaQ = rmsPx * Math.sqrt(1 / (wideFx * wideFx) + 1 / (teleFx * teleFx));
+  return ((NORMAL_MEDIAN_ABS * depthM * depthM * sigmaQ) / (targetCm / 100)) * 100;
 }
 
 function makeDepthErrorBaselineRmsCm(depthsM: number[]): Record<string, MatrixData> {
@@ -840,8 +911,9 @@ function renderReport(run: RunSummary, figures: ChartFile[], data: ChartDataExpo
 结果很清楚：误差首先由双目几何决定，远场按 \`Z^2 / B\` 放大；算法负责把多帧噪声压
 下来，但不能把糟糕的硬件几何变成可用硬件。
 
-选型时优先看热力图，而不是先看单变量曲线：\`baseline × RMS\` 矩阵能直接暴露“短
-baseline 必须极低 RMS”这个耦合关系；\`近/中/远场\` 矩阵能暴露预测误差主要集中在远场。
+选型时优先看工程决策图，而不是先看普通热力图：\`baseline × RMS\` 的可用域图能直接
+暴露“短 baseline 必须极低 RMS”这个耦合关系；\`近/中/远场\` 矩阵能暴露预测误差主要
+集中在远场。
 
 | 选型 | 建议 |
 | --- | --- |
@@ -849,10 +921,10 @@ ${recommendations.map(([name, value]) => `| ${name} | ${value} |`).join('\n')}
 
 ## 先看这四张
 
-1. \`00a_baseline_rms_depth_error_10m.svg\`：中场 10m 下 baseline 和 RMS 的共同敏感性。
-2. \`00b_baseline_rms_depth_error_15m.svg\`：远场 15m 下同一组合会被 \`Z^2\` 继续放大。
-3. \`00c_baseline_rms_max_10cm_distance.svg\`：如果要求深度误差 <=10cm，每个组合最多能撑到多远。
-4. \`08_weighted_ls_near_mid_far_heatmap.svg\`：仿真里 Weighted LS9 的近/中/远场落点误差。
+1. \`00_selection_operating_envelope.svg\`：最重要，直接看 baseline/RMS 组合是否进入真实球场可用域。
+2. \`00_selection_decision_matrix.svg\`：最适合做硬件取舍，PASS/WARN/FAIL 加最大可用距离。
+3. \`08_weighted_ls_near_mid_far_heatmap.svg\`：仿真里 Weighted LS9 的近/中/远场落点误差。
+4. \`00b_baseline_rms_depth_error_15m.svg\`：远场 15m 下同一组合会被 \`Z^2\` 继续放大。
 
 ## 公式
 
@@ -933,6 +1005,166 @@ ${SCENARIO_ORDER.map((scenario) => {
 - 可复用仿真数据集：\`runs/trajectory_prediction/datasets/*.json\`
 - 图表数据导出：\`${path.relative(ROOT, CHART_DATA_PATH)}\`
 `;
+}
+
+function renderOperatingEnvelope(options: {
+  title: string;
+  subtitle: string;
+  targetDepthErrorCm: number;
+  requiredBaselineCmByDepth: Record<string, LinePoint[]>;
+  candidatePoints: Array<{ label: string; baselineCm: number; rmsPx: number; status: 'pass' | 'warn' | 'fail' }>;
+}): string {
+  const width = 1080;
+  const height = 680;
+  const margin = { top: 118, right: 280, bottom: 88, left: 104 };
+  const plotWidth = width - margin.left - margin.right;
+  const plotHeight = height - margin.top - margin.bottom;
+  const xMin = 0.001;
+  const xMax = 1;
+  const yMin = 2;
+  const yMax = 80;
+  const scaleX = (value: number) => margin.left + ((Math.log10(value) - Math.log10(xMin)) / (Math.log10(xMax) - Math.log10(xMin))) * plotWidth;
+  const scaleY = (value: number) => margin.top + plotHeight - ((Math.log10(value) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin))) * plotHeight;
+  const clampBaseline = (value: number) => clamp(value, yMin, yMax);
+  const curve10 = options.requiredBaselineCmByDepth['10m'];
+  const curve15 = options.requiredBaselineCmByDepth['15m'];
+  const curvePath = (points: LinePoint[]) => points
+    .map((point, index) => `${index === 0 ? 'M' : 'L'} ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`)
+    .join(' ');
+  const areaAbove = (points: LinePoint[]) => [
+    `M ${margin.left} ${margin.top}`,
+    `L ${margin.left + plotWidth} ${margin.top}`,
+    ...points.slice().reverse().map((point) => `L ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`),
+    'Z',
+  ].join(' ');
+  const areaBetween = (upper: LinePoint[], lower: LinePoint[]) => [
+    `M ${scaleX(upper[0].x).toFixed(2)} ${scaleY(clampBaseline(upper[0].y)).toFixed(2)}`,
+    ...upper.slice(1).map((point) => `L ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`),
+    ...lower.slice().reverse().map((point) => `L ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`),
+    'Z',
+  ].join(' ');
+  const areaBelow = (points: LinePoint[]) => [
+    `M ${scaleX(points[0].x).toFixed(2)} ${scaleY(clampBaseline(points[0].y)).toFixed(2)}`,
+    ...points.slice(1).map((point) => `L ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`),
+    `L ${margin.left + plotWidth} ${margin.top + plotHeight}`,
+    `L ${margin.left} ${margin.top + plotHeight}`,
+    'Z',
+  ].join(' ');
+  const statusColor = (status: 'pass' | 'warn' | 'fail') => {
+    if (status === 'pass') return COLORS.passStroke;
+    if (status === 'warn') return COLORS.warnStroke;
+    return COLORS.failStroke;
+  };
+  const xTicks = [0.001, 0.01, 0.1, 1];
+  const yTicks = [2.8, 5, 10, 20, 50, 80];
+  const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
+
+  parts.push(`<rect x="${margin.left}" y="${margin.top}" width="${plotWidth}" height="${plotHeight}" fill="#ffffff" stroke="${COLORS.axis}"/>`);
+  parts.push(`<path d="${areaBelow(curve10)}" fill="${COLORS.failFill}" opacity="0.72"/>`);
+  parts.push(`<path d="${areaBetween(curve15, curve10)}" fill="${COLORS.warnFill}" opacity="0.8"/>`);
+  parts.push(`<path d="${areaAbove(curve15)}" fill="${COLORS.passFill}" opacity="0.8"/>`);
+
+  for (const tick of xTicks) {
+    const x = scaleX(tick);
+    parts.push(`<line x1="${x}" y1="${margin.top}" x2="${x}" y2="${margin.top + plotHeight}" stroke="${COLORS.grid}" stroke-width="1"/>`);
+    parts.push(`<text x="${x}" y="${margin.top + plotHeight + 30}" text-anchor="middle" class="tick">${formatRmsTick(tick)}</text>`);
+  }
+  for (const tick of yTicks) {
+    const y = scaleY(tick);
+    parts.push(`<line x1="${margin.left}" y1="${y}" x2="${margin.left + plotWidth}" y2="${y}" stroke="${COLORS.grid}" stroke-width="1"/>`);
+    parts.push(`<text x="${margin.left - 12}" y="${y + 4}" text-anchor="end" class="tick">${formatNumber(tick, tick < 10 ? 1 : 0)}</text>`);
+  }
+
+  parts.push(`<path d="${curvePath(curve10)}" fill="none" stroke="${COLORS.slate}" stroke-width="2.4" stroke-dasharray="6 5"/>`);
+  parts.push(`<path d="${curvePath(curve15)}" fill="none" stroke="${COLORS.charcoal}" stroke-width="3"/>`);
+  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(10, options.targetDepthErrorCm, 0.032)) - 12}" class="callout">10m threshold</text>`);
+  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(15, options.targetDepthErrorCm, 0.032)) - 12}" class="callout strong">15m threshold</text>`);
+
+  for (const point of options.candidatePoints) {
+    const x = scaleX(point.rmsPx);
+    const y = scaleY(point.baselineCm);
+    const color = statusColor(point.status);
+    const dx = point.rmsPx > 0.7 ? -112 : 10;
+    const dy = point.baselineCm < 4 ? -10 : -12;
+    parts.push(`<circle cx="${x}" cy="${y}" r="6.5" fill="#ffffff" stroke="${color}" stroke-width="3"/>`);
+    parts.push(`<text x="${x + dx}" y="${y + dy}" class="pointLabel">${escapeXml(point.label)}</text>`);
+  }
+
+  parts.push(`<text x="${margin.left + plotWidth / 2}" y="${height - 28}" text-anchor="middle" class="axis">Detection / calibration RMS (px, log)</text>`);
+  parts.push(`<text x="30" y="${margin.top + plotHeight / 2}" text-anchor="middle" transform="rotate(-90 30 ${margin.top + plotHeight / 2})" class="axis">baseline (cm, log)</text>`);
+
+  const legendX = margin.left + plotWidth + 28;
+  const legendY = margin.top + 4;
+  const legendRows = [
+    { label: 'PASS: 15m <=10cm', fill: COLORS.passFill, stroke: COLORS.passStroke },
+    { label: 'WARN: 10m only', fill: COLORS.warnFill, stroke: COLORS.warnStroke },
+    { label: 'FAIL: below 10m', fill: COLORS.failFill, stroke: COLORS.failStroke },
+  ];
+  legendRows.forEach((row, index) => {
+    const y = legendY + index * 32;
+    parts.push(`<rect x="${legendX}" y="${y}" width="22" height="16" fill="${row.fill}" stroke="${row.stroke}" stroke-width="1.5"/>`);
+    parts.push(`<text x="${legendX + 32}" y="${y + 12}" class="legend">${escapeXml(row.label)}</text>`);
+  });
+  parts.push(`<line x1="${legendX}" y1="${legendY + 114}" x2="${legendX + 28}" y2="${legendY + 114}" stroke="${COLORS.charcoal}" stroke-width="3"/>`);
+  parts.push(`<text x="${legendX + 38}" y="${legendY + 119}" class="legend">15m required baseline</text>`);
+  parts.push(`<line x1="${legendX}" y1="${legendY + 145}" x2="${legendX + 28}" y2="${legendY + 145}" stroke="${COLORS.slate}" stroke-width="2.4" stroke-dasharray="6 5"/>`);
+  parts.push(`<text x="${legendX + 38}" y="${legendY + 150}" class="legend">10m required baseline</text>`);
+  parts.push(`<text x="${legendX}" y="${legendY + 208}" class="note">Above 15m line = real-court margin.</text>`);
+
+  parts.push(svgFooter());
+  return parts.join('\n');
+}
+
+function renderDecisionMatrix(options: {
+  title: string;
+  subtitle: string;
+  rows: string[];
+  cols: string[];
+  values: Array<Array<number | null>>;
+}): string {
+  const width = 1060;
+  const height = 650;
+  const margin = { top: 135, right: 54, bottom: 58, left: 164 };
+  const cellW = 196;
+  const cellH = 78;
+  const statusFor = (value: number | null) => {
+    if (value === null || !Number.isFinite(value)) return { label: 'N/A', fill: '#f8fafc', stroke: COLORS.axis };
+    if (value >= 15) return { label: 'PASS', fill: COLORS.passFill, stroke: COLORS.passStroke };
+    if (value >= 10) return { label: 'WARN', fill: COLORS.warnFill, stroke: COLORS.warnStroke };
+    return { label: 'FAIL', fill: COLORS.failFill, stroke: COLORS.failStroke };
+  };
+  const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
+  const legendRows = [
+    { label: 'PASS >=15m', fill: COLORS.passFill, stroke: COLORS.passStroke },
+    { label: 'WARN 10-15m', fill: COLORS.warnFill, stroke: COLORS.warnStroke },
+    { label: 'FAIL <10m', fill: COLORS.failFill, stroke: COLORS.failStroke },
+  ];
+  legendRows.forEach((row, index) => {
+    const x = margin.left + index * 150;
+    parts.push(`<rect x="${x}" y="86" width="20" height="14" fill="${row.fill}" stroke="${row.stroke}" stroke-width="1.4"/>`);
+    parts.push(`<text x="${x + 28}" y="98" class="legend">${escapeXml(row.label)}</text>`);
+  });
+  options.cols.forEach((col, colIndex) => {
+    const x = margin.left + colIndex * cellW + cellW / 2;
+    parts.push(`<text x="${x}" y="${margin.top - 22}" text-anchor="middle" class="rowlabel">${escapeXml(col)}</text>`);
+  });
+  parts.push(`<text x="${margin.left + (options.cols.length * cellW) / 2}" y="${margin.top - 55}" text-anchor="middle" class="axis">Detection / calibration RMS</text>`);
+  options.rows.forEach((row, rowIndex) => {
+    const y = margin.top + rowIndex * cellH;
+    parts.push(`<text x="${margin.left - 18}" y="${y + cellH / 2 + 5}" text-anchor="end" class="rowlabel">${escapeXml(row)}</text>`);
+    options.cols.forEach((_col, colIndex) => {
+      const x = margin.left + colIndex * cellW;
+      const value = options.values[rowIndex][colIndex];
+      const status = statusFor(value);
+      parts.push(`<rect x="${x}" y="${y}" width="${cellW - 10}" height="${cellH - 10}" fill="${status.fill}" stroke="${status.stroke}" stroke-width="1.8"/>`);
+      parts.push(`<text x="${x + 16}" y="${y + 24}" class="matrixStatus" style="fill:${status.stroke}">${status.label}</text>`);
+      parts.push(`<text x="${x + cellW - 28}" y="${y + 48}" text-anchor="end" class="matrixValue">${value === null ? 'n/a' : `${formatNumber(value, 1)}m`}</text>`);
+    });
+  });
+  parts.push(`<text x="34" y="${margin.top + (options.rows.length * cellH) / 2}" text-anchor="middle" transform="rotate(-90 34 ${margin.top + (options.rows.length * cellH) / 2})" class="axis">baseline</text>`);
+  parts.push(`<text x="${margin.left}" y="${height - 22}" class="note">${escapeXml('Metric: max distance where formula median absolute depth error stays <=10cm. Use as geometry gate before algorithm selection.')}</text>`);
+  parts.push(svgFooter());
+  return parts.join('\n');
 }
 
 function renderLineChart(options: {
@@ -1169,6 +1401,12 @@ function svgHeader(width: number, height: number): string {
   .legend { font-size: 12px; fill: ${COLORS.charcoal}; }
   .rowlabel { font-size: 13px; font-weight: 650; fill: ${COLORS.charcoal}; }
   .heat { font-size: 14px; font-weight: 750; fill: ${COLORS.charcoal}; font-variant-numeric: tabular-nums; }
+  .pointLabel { font-size: 11px; font-weight: 650; fill: ${COLORS.charcoal}; }
+  .callout { font-size: 12px; font-weight: 650; fill: ${COLORS.slate}; }
+  .callout.strong { fill: ${COLORS.charcoal}; }
+  .matrixStatus { font-size: 12px; font-weight: 820; letter-spacing: 0; }
+  .matrixValue { font-size: 22px; font-weight: 780; fill: ${COLORS.charcoal}; font-variant-numeric: tabular-nums; }
+  .note { font-size: 11px; fill: ${COLORS.slate}; }
 </style>
 <rect x="0" y="0" width="${width}" height="${height}" fill="#ffffff"/>`;
 }
@@ -1258,6 +1496,13 @@ function clamp(value: number, min: number, max: number): number {
 function formatNullableCm(value: number | null | undefined, withUnit = true): string {
   if (value === null || value === undefined || !Number.isFinite(value)) return 'n/a';
   return `${formatNumber(value, value < 1 ? 2 : 1)}${withUnit ? 'cm' : ''}`;
+}
+
+function formatRmsTick(value: number): string {
+  if (value >= 1) return '1';
+  if (value >= 0.1) return '0.1';
+  if (value >= 0.01) return '0.01';
+  return '0.001';
 }
 
 function formatNumber(value: number, digits = 2): string {

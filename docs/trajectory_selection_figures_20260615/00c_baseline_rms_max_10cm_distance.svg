@@ -9,6 +9,12 @@
   .legend { font-size: 12px; fill: #1f2937; }
   .rowlabel { font-size: 13px; font-weight: 650; fill: #1f2937; }
   .heat { font-size: 14px; font-weight: 750; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .pointLabel { font-size: 11px; font-weight: 650; fill: #1f2937; }
+  .callout { font-size: 12px; font-weight: 650; fill: #64748b; }
+  .callout.strong { fill: #1f2937; }
+  .matrixStatus { font-size: 12px; font-weight: 820; letter-spacing: 0; }
+  .matrixValue { font-size: 22px; font-weight: 780; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .note { font-size: 11px; fill: #64748b; }
 </style>
 <rect x="0" y="0" width="990" height="504" fill="#ffffff"/>
 <text x="36" y="42" class="title">baseline × RMS：保持 &lt;=10cm 深度误差的最大距离</text>

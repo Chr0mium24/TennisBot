@@ -6,8 +6,9 @@
 结果很清楚：误差首先由双目几何决定，远场按 `Z^2 / B` 放大；算法负责把多帧噪声压
 下来，但不能把糟糕的硬件几何变成可用硬件。
 
-选型时优先看热力图，而不是先看单变量曲线：`baseline × RMS` 矩阵能直接暴露“短
-baseline 必须极低 RMS”这个耦合关系；`近/中/远场` 矩阵能暴露预测误差主要集中在远场。
+选型时优先看工程决策图，而不是先看普通热力图：`baseline × RMS` 的可用域图能直接
+暴露“短 baseline 必须极低 RMS”这个耦合关系；`近/中/远场` 矩阵能暴露预测误差主要
+集中在远场。
 
 | 选型 | 建议 |
 | --- | --- |
@@ -18,10 +19,10 @@ baseline 必须极低 RMS”这个耦合关系；`近/中/远场` 矩阵能暴�
 
 ## 先看这四张
 
-1. `00a_baseline_rms_depth_error_10m.svg`：中场 10m 下 baseline 和 RMS 的共同敏感性。
-2. `00b_baseline_rms_depth_error_15m.svg`：远场 15m 下同一组合会被 `Z^2` 继续放大。
-3. `00c_baseline_rms_max_10cm_distance.svg`：如果要求深度误差 <=10cm，每个组合最多能撑到多远。
-4. `08_weighted_ls_near_mid_far_heatmap.svg`：仿真里 Weighted LS9 的近/中/远场落点误差。
+1. `00_selection_operating_envelope.svg`：最重要，直接看 baseline/RMS 组合是否进入真实球场可用域。
+2. `00_selection_decision_matrix.svg`：最适合做硬件取舍，PASS/WARN/FAIL 加最大可用距离。
+3. `08_weighted_ls_near_mid_far_heatmap.svg`：仿真里 Weighted LS9 的近/中/远场落点误差。
+4. `00b_baseline_rms_depth_error_15m.svg`：远场 15m 下同一组合会被 `Z^2` 继续放大。
 
 ## 公式
 
@@ -45,6 +46,24 @@ p90_abs_Z ~= 1.64485 * sigma_Z
 | tele fx / fy | 6,280.0 / 6,280.0 px |
 
 ## 图表
+
+### Hardware Operating Envelope: Baseline vs RMS
+
+![Hardware Operating Envelope: Baseline vs RMS](trajectory_selection_figures_20260615/00_selection_operating_envelope.svg)
+
+这张图比普通热力图更适合选型：曲线以上才满足对应距离的 <=10cm 深度误差目标，20cm/50cm 在 0.1px 下明显进入远场可用域。
+
+### Engineering Decision Matrix: Max Usable Distance
+
+![Engineering Decision Matrix: Max Usable Distance](trajectory_selection_figures_20260615/00_selection_decision_matrix.svg)
+
+决策矩阵直接给结论：2.8cm / 0.1px 只能到 8.3m，20cm / 0.1px 可到 22.2m，50cm / 0.1px 可到 35.2m。
+
+### Weighted LS9 在近/中/远场的落点误差
+
+![Weighted LS9 在近/中/远场的落点误差](trajectory_selection_figures_20260615/08_weighted_ls_near_mid_far_heatmap.svg)
+
+近场通常明显收敛；选型时要按远场和中场能否稳定给 ROS/Gazebo 提前量来判断。
 
 ### baseline × RMS 共同敏感性：10m 深度误差
 
@@ -105,12 +124,6 @@ baseline 越大，Z^2 带来的远场深度误差越容易压住；20cm 是可�
 ![预测轨迹首次输出延迟](trajectory_selection_figures_20260615/07_prediction_latency.svg)
 
 Weighted LS9 可在约 0.13s 出弱置信预测，RANSAC12 约 0.17s；等满窗口分别约 0.27s 和 0.37s。
-
-### Weighted LS9 在近/中/远场的落点误差
-
-![Weighted LS9 在近/中/远场的落点误差](trajectory_selection_figures_20260615/08_weighted_ls_near_mid_far_heatmap.svg)
-
-近场通常明显收敛；选型时要按远场和中场能否稳定给 ROS/Gazebo 提前量来判断。
 
 
 ## 关键数值
