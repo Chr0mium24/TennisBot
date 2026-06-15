@@ -115,8 +115,9 @@ interface GroupSummary {
   depthErrorStats: Stats;
   pointErrorStats: Stats;
   medianDepthM: number | null;
+  equivalentWideDisparityPx: number | null;
+  theoreticalNormalizedDisparitySigma: number;
   theoreticalDepthSigmaM: number | null;
-  theoreticalDisparitySigmaPx: number;
   observedDepthToTheoryRatio: number | null;
 }
 
@@ -143,6 +144,8 @@ const REPORT_PATH = path.resolve('docs/landing_baseline_rms_report_20260615.md')
 const ASPECT = CAMERA_IMAGE_SIZE.width / CAMERA_IMAGE_SIZE.height;
 const ROBOT = { position: new THREE.Vector3(0, 0, -5.8), yaw: 0 };
 const CAMERA_CENTER: [number, number, number] = [0, 0.5, 0.48];
+const WIDE_CAMERA_FOV = 96;
+const TELE_CAMERA_FOV = 34;
 const NET_CLEARANCE = NET_CENTER_HEIGHT + BALL_RADIUS + 0.05;
 const BASELINE_MARGIN = 0.45;
 const SERVICE_BOX_MARGIN = 0.45;
@@ -294,7 +297,7 @@ function makeCameraMounts(baselineM: number): CameraMount[] {
     {
       id: 'wide',
       label: 'wide',
-      fov: 96,
+      fov: WIDE_CAMERA_FOV,
       yaw: 0,
       pitch: 0,
       position: [-half, CAMERA_CENTER[1], CAMERA_CENTER[2]],
@@ -302,7 +305,7 @@ function makeCameraMounts(baselineM: number): CameraMount[] {
     {
       id: 'tele',
       label: 'tele',
-      fov: 34,
+      fov: TELE_CAMERA_FOV,
       yaw: 0,
       pitch: 0,
       position: [half, CAMERA_CENTER[1], CAMERA_CENTER[2]],
@@ -541,7 +544,11 @@ function summarizeGroup(trials: TrialResult[], baselineM: number, rmsPx: number)
   const depthErrors = depthSamples.map((sample) => sample.absDepthErrorM);
   const pointErrors = depthSamples.map((sample) => sample.estimatedErrorM);
   const medianDepthM = percentile(depthValues, 50);
-  const theoreticalDisparitySigmaPx = Math.sqrt(2) * rmsPx;
+  const theoreticalNormalizedDisparitySigma = normalizedDisparitySigma(rmsPx);
+  const equivalentWideDisparityPx =
+    medianDepthM === null
+      ? null
+      : equivalentWideDisparity(medianDepthM, baselineM);
   const theoreticalDepthSigmaM =
     medianDepthM === null
       ? null
@@ -563,8 +570,9 @@ function summarizeGroup(trials: TrialResult[], baselineM: number, rmsPx: number)
     depthErrorStats: stats(depthErrors),
     pointErrorStats: stats(pointErrors),
     medianDepthM,
+    equivalentWideDisparityPx,
+    theoreticalNormalizedDisparitySigma,
     theoreticalDepthSigmaM,
-    theoreticalDisparitySigmaPx,
     observedDepthToTheoryRatio:
       depthErrorMedian !== null && theoreticalDepthSigmaM !== null && theoreticalDepthSigmaM > 0
         ? depthErrorMedian / theoreticalDepthSigmaM
@@ -575,126 +583,159 @@ function summarizeGroup(trials: TrialResult[], baselineM: number, rmsPx: number)
 function renderReport(serves: ServeCase[], groups: GroupSummary[], examples: TrialResult[]): string {
   const now = new Date().toISOString();
   const sampleSummary = summarizeServes(serves);
+  const wideFx = getIntrinsics(WIDE_CAMERA_FOV).fx;
+  const teleFx = getIntrinsics(TELE_CAMERA_FOV).fx;
+  const calculationExample = groups.find((group) => group.baselineM === 0.028 && group.rmsPx === 1) ?? groups[0];
+  if (!calculationExample) throw new Error('No experiment groups were generated.');
 
-  return `# Landing Prediction Baseline/RMS Sweep - 2026-06-15
+  return `# 双目基线与检测 RMS 落点误差计算报告 - 2026-06-15
 
-## Goal
+## 结论
 
-Compare frontend stereo landing prediction against the simple stereo depth-error
-math for multiple camera baselines and detector center RMS values.
+这份报告以公式计算为主，前端仿真只作为验证。也就是说，先用相机参数、基线
+\`B\`、球到相机的参考深度 \`Z_ref\` 和检测中心 RMS \`sigma_px\` 直接算出深度
+标准差 \`sigma_Z\`；再用同一组合法发球参数跑前端三角测量，检查仿真误差是否在
+同一量级。
 
-No ROS/Gazebo backend was used, and no local robot chase fallback was used. The
-experiment only uses frontend physics, camera projection, noisy stereo
-triangulation, and landing prediction from visual estimates.
+本轮 baseline 已按修正值测试：\`2.8 cm\`、\`5 cm\`、\`10 cm\`、\`20 cm\`，
+不是 \`28 cm\` 或 \`50 cm\`。
 
-## Experiment Setup
+没有使用 ROS/Gazebo 后端，也没有使用无后端本地机器人追球/接球分支。本实验只
+使用前端物理轨迹、相机投影、带噪声的双目三角测量，以及由视觉估计点计算落点。
 
-- Generated at: \`${now}\`
-- Serves per group: \`${SERVE_COUNT}\`
-- Baselines: \`${BASELINES_M.map((value) => `${formatNumber(value * 100, 1)} cm`).join(', ')}\`
-- Detector RMS values: \`${RMS_VALUES_PX.join(', ')} px\`
-- Camera image size: \`${CAMERA_IMAGE_SIZE.width} x ${CAMERA_IMAGE_SIZE.height}\`
-- Camera FOVs: \`wide=96 deg\`, \`tele=34 deg\`
-- Camera center: \`[0, 0.5, 0.48] m\`
-- Frame rate: \`${FPS} Hz\`
-- Noise model for this sweep: independent Gaussian detector center noise on
-  each camera x/y pixel coordinate. Other frontend noise/bias terms are not used
-  in this sweep so the result maps directly to the stereo formula.
+## 实验设置
 
-## Serve Set
+- 生成时间：\`${now}\`
+- 每组发球次数：\`${SERVE_COUNT}\`
+- 基线：\`${BASELINES_M.map((value) => `${formatNumber(value * 100, 1)} cm`).join('、')}\`
+- 检测中心 RMS：\`${RMS_VALUES_PX.join('、')} px\`
+- 图像尺寸：\`${CAMERA_IMAGE_SIZE.width} x ${CAMERA_IMAGE_SIZE.height}\`
+- 相机水平 FOV：\`wide=${WIDE_CAMERA_FOV} deg\`，\`tele=${TELE_CAMERA_FOV} deg\`
+- 相机中心：\`[0, 0.5, 0.48] m\`
+- 帧率：\`${FPS} Hz\`
+- 噪声模型：每个相机的 x/y 像素中心点加入独立高斯噪声。这里不叠加其它前端偏置
+  或随机项，目的是让结果可以直接和双目公式对照。
 
-The same 50 deterministic legal serves are used for every baseline/RMS group.
-Each serve is generated by choosing a legal server position and service-box
-target, then solving launch speed/direction so the ball lands on that target.
+## 发球参数
+
+每个 baseline/RMS 组合使用同一组 50 个确定性的合法发球。脚本先随机选择合法
+发球点和合法发球区目标点，然后反解发球速度与方向，使球落在目标点上。
 
 ${sampleSummary}
 
-## Math Reference
+## 公式计算方法
 
-For a rectified stereo pair:
-
-\`\`\`text
-Z = f * B / d
-sigma_d = sqrt(2) * sigma_px
-sigma_Z ~= Z^2 / (f * B) * sigma_d
-\`\`\`
-
-Where:
-
-- \`Z\` is depth from the camera.
-- \`f\` is focal length in pixels.
-- \`B\` is baseline in meters.
-- \`d\` is disparity in pixels.
-- \`sigma_px\` is one-camera center RMS in pixels.
-- \`sigma_d\` is disparity RMS if both cameras have independent equal noise.
-
-This report uses the wide camera focal length as a simple reference:
+当前前端相机是 wide + tele，不是两个同焦距相机。因此报告使用归一化视差公式。
+对同向平行双目，归一化视差为：
 
 \`\`\`text
-f_wide = imageWidth / (2 * tan(96 deg / 2)) = ${formatNumber(getIntrinsics(96).fx, 1)} px
+q = u_wide - u_tele = B / Z
+Z = B / q
 \`\`\`
 
-The math predicts linear improvement when baseline increases and linear
-improvement when pixel RMS decreases. For the same depth, doubling baseline
-halves depth RMS; reducing RMS from \`1 px\` to \`0.1 px\` reduces depth RMS by
-10x.
+检测中心 RMS 从像素坐标换算到归一化相机坐标后，视差噪声为：
 
-## Group Results
+\`\`\`text
+sigma_q = sigma_px * sqrt(1 / f_wide^2 + 1 / f_tele^2)
+sigma_Z ~= |dZ/dq| * sigma_q = Z^2 / B * sigma_q
+\`\`\`
 
-${renderGroupTable(groups)}
+相机焦距由图像宽度和水平 FOV 直接算出：
 
-## Landing Error And Drift
+\`\`\`text
+f_wide = ${CAMERA_IMAGE_SIZE.width} / (2 * tan(${WIDE_CAMERA_FOV} deg / 2)) = ${formatNumber(wideFx, 1)} px
+f_tele = ${CAMERA_IMAGE_SIZE.width} / (2 * tan(${TELE_CAMERA_FOV} deg / 2)) = ${formatNumber(teleFx, 1)} px
+\`\`\`
+
+\`Z_ref\` 使用该组可被双目重建帧的真实深度中位数。它是几何输入，不是从误差
+拟合出来的数。表格中的 \`d_w\` 是为了便于读数给出的 wide 相机等效像素视差：
+\`d_w = f_wide * B / Z_ref\`。
+
+## 代入算例
+
+${renderCalculationExample(calculationExample)}
+
+## 公式计算表
+
+${renderFormulaTable(groups)}
+
+## 仿真验证表
+
+下面这张表只用于验证公式量级。公式 \`sigma_Z\` 是深度标准差估计；仿真列是前端
+带噪声三角测量得到的深度绝对误差中位数和 p90，所以它不是重新拟合公式。
+
+${renderDepthValidationTable(groups)}
+
+\`中位数 / sigma_Z\` 不需要等于 1：\`sigma_Z\` 是标准差，而表中仿真误差用的是
+绝对误差中位数；另外前端三角测量使用 x/y 两轴最小二乘，和一维归一化视差公式
+不是同一个统计量。这个比值用于检查量级是否一致。
+
+## 落点预测验证
+
+深度公式只直接计算单帧 3D 深度误差。落点误差还会经过“连续两帧位置差分求速度”
+这个步骤放大，所以这里把落点误差列为前端算法验证结果，而不是深度公式本身。
 
 ${renderLandingTable(groups)}
 
-## Best And Worst Observations
+## 主要发现
 
 ${renderObservationSummary(groups)}
 
-## Example Trials At 2.8 cm / 1 px
+## 2.8 cm / 1 px 示例发球
 
 ${renderExamples(examples)}
-
-## Interpretation
-
-The measured depth errors follow the same direction as the stereo formula:
-larger baselines and lower pixel RMS reduce 3D depth error. The simple formula is
-not expected to match exactly because this simulator uses non-identical FOVs and
-general two-view triangulation instead of an ideal rectified equal-camera stereo
-pair. Still, the formula correctly explains the scale problem: at tennis-ball
-distances, \`2.8 cm\` baseline with \`1 px\` center RMS produces meter-scale
-depth uncertainty.
-
-Landing prediction amplifies 3D point noise because velocity is estimated from
-differences between consecutive noisy 3D points. This is why small depth noise
-can become large landing-marker drift. Increasing the baseline from \`2.8 cm\`
-to \`10-20 cm\`, or reducing detector RMS toward \`0.01 px\`, makes both final
-landing error and drift much smaller.
-
-## Practical Takeaways
-
-- \`2.8 cm\` baseline is very sensitive. It needs extremely low pixel error or a
-  stronger temporal filter before trusting visual landing predictions.
-- \`5 cm\` improves over \`2.8 cm\`, but still shows large drift at \`1 px\`.
-- \`10 cm\` and \`20 cm\` are much more forgiving.
-- If the physical baseline must stay near \`2.8 cm\`, the frontend should filter
-  or fit trajectory over many frames instead of predicting landing from two
-  consecutive noisy estimates.
-- The UI should clearly label vision-derived landing markers before any
-  downstream command uses them. This experiment does not add or simulate
-  no-backend robot movement.
 `;
 }
 
-function renderGroupTable(groups: GroupSummary[]): string {
+function renderCalculationExample(group: GroupSummary): string {
+  const depthM = group.medianDepthM ?? 0;
+  const wideFx = getIntrinsics(WIDE_CAMERA_FOV).fx;
+  const teleFx = getIntrinsics(TELE_CAMERA_FOV).fx;
+  const sigmaQ = normalizedDisparitySigma(group.rmsPx);
+  const q = group.baselineM / depthM;
+  const wideDisparity = equivalentWideDisparity(depthM, group.baselineM);
+  const sigmaZ = theoreticalDepthSigma(depthM, group.baselineM, group.rmsPx);
+
+  return `以 \`${describeGroup(group)}\` 这一行为例，表中 \`Z_ref=${formatNumber(depthM, 3)} m\`：
+
+\`\`\`text
+B = ${formatNumber(group.baselineM, 3)} m
+sigma_px = ${formatNumber(group.rmsPx, 3)} px
+q = B / Z_ref = ${formatNumber(group.baselineM, 3)} / ${formatNumber(depthM, 3)} = ${formatNumber(q, 6)}
+d_w = f_wide * q = ${formatNumber(wideFx, 1)} * ${formatNumber(q, 6)} = ${formatNumber(wideDisparity, 3)} px
+sigma_q = sigma_px * sqrt(1 / f_wide^2 + 1 / f_tele^2)
+        = ${formatNumber(group.rmsPx, 3)} * sqrt(1 / ${formatNumber(wideFx, 1)}^2 + 1 / ${formatNumber(teleFx, 1)}^2)
+        = ${formatNumber(sigmaQ, 7)}
+sigma_Z = Z_ref^2 / B * sigma_q
+        = ${formatNumber(depthM, 3)}^2 / ${formatNumber(group.baselineM, 3)} * ${formatNumber(sigmaQ, 7)}
+        = ${formatNumber(sigmaZ, 4)} m
+\`\`\``;
+}
+
+function renderFormulaTable(groups: GroupSummary[]): string {
   const rows = [
-    '| Baseline | RMS | Recognized | Median depth | Theoretical sigma_Z | Median observed depth error | Obs/Theory |',
+    '| 基线 B | RMS sigma_px | Z_ref | wide 等效视差 d_w | 归一化视差噪声 sigma_q | 公式 sigma_Z |',
+    '| ---: | ---: | ---: | ---: | ---: | ---: |',
+  ];
+
+  for (const group of groups) {
+    rows.push(
+      `| ${formatNumber(group.baselineCm, 1)} cm | ${formatNumber(group.rmsPx, 3)} px | ${formatNullable(group.medianDepthM, 3)} m | ${formatNullable(group.equivalentWideDisparityPx, 3)} px | ${formatNumber(group.theoreticalNormalizedDisparitySigma, 7)} | ${formatNullable(group.theoreticalDepthSigmaM, 4)} m |`,
+    );
+  }
+
+  return rows.join('\n');
+}
+
+function renderDepthValidationTable(groups: GroupSummary[]): string {
+  const rows = [
+    '| 基线 B | RMS | 可重建发球 | 公式 sigma_Z | 仿真深度误差中位数 | 仿真深度误差 p90 | 中位数 / sigma_Z |',
     '| ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   ];
 
   for (const group of groups) {
     rows.push(
-      `| ${formatNumber(group.baselineCm, 1)} cm | ${formatNumber(group.rmsPx, 3)} px | ${group.recognizedServes}/${SERVE_COUNT} | ${formatNullable(group.medianDepthM, 3)} m | ${formatNullable(group.theoreticalDepthSigmaM, 4)} m | ${formatNullable(group.depthErrorStats.median, 4)} m | ${formatNullable(group.observedDepthToTheoryRatio, 2)} |`,
+      `| ${formatNumber(group.baselineCm, 1)} cm | ${formatNumber(group.rmsPx, 3)} px | ${group.recognizedServes}/${SERVE_COUNT} | ${formatNullable(group.theoreticalDepthSigmaM, 4)} m | ${formatNullable(group.depthErrorStats.median, 4)} m | ${formatNullable(group.depthErrorStats.p90, 4)} m | ${formatNullable(group.observedDepthToTheoryRatio, 2)} |`,
     );
   }
 
@@ -703,7 +744,7 @@ function renderGroupTable(groups: GroupSummary[]): string {
 
 function renderLandingTable(groups: GroupSummary[]): string {
   const rows = [
-    '| Baseline | RMS | Final error median | Final error p90 | Final error max | Drift median | Drift p90 | Max step drift p90 |',
+    '| 基线 B | RMS | 最终落点误差中位数 | 最终落点误差 p90 | 最终落点误差最大值 | 漂移中位数 | 漂移 p90 | 单步最大漂移 p90 |',
     '| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |',
   ];
 
@@ -727,28 +768,37 @@ function renderObservationSummary(groups: GroupSummary[]): string {
   const bestFinal = byFinalMedian[0];
   const bestDrift = byDriftMedian[0];
   const worstFinal = byFinalMedian[byFinalMedian.length - 1];
+  const smallBaselineHighNoise = groups.find((group) => group.baselineM === 0.028 && group.rmsPx === 1);
+  const wideBaselineHighNoise = groups.find((group) => group.baselineM === 0.2 && group.rmsPx === 1);
+  const smallBaselineHighNoiseLabel = smallBaselineHighNoise
+    ? describeGroup(smallBaselineHighNoise)
+    : '2.8 cm / 1 px RMS';
+  const wideBaselineHighNoiseLabel = wideBaselineHighNoise
+    ? describeGroup(wideBaselineHighNoise)
+    : '20 cm / 1 px RMS';
 
-  return `- Best median final error: ${describeGroup(bestFinal)} with median ${formatNullable(bestFinal.finalErrorStats.median, 4)} m.
-- Best median drift: ${describeGroup(bestDrift)} with median ${formatNullable(bestDrift.driftStats.median, 4)} m.
-- Worst median final error: ${describeGroup(worstFinal)} with median ${formatNullable(worstFinal.finalErrorStats.median, 4)} m.
-- Recognition is mostly geometry-driven and does not change much with RMS, but
-  prediction stability changes strongly with RMS and baseline.`;
+  return `- 公式计算不是“趋势判断”：每组的 \`sigma_Z\` 都由 \`Z_ref^2 / B * sigma_q\` 直接算出。
+- 在约 \`11.7 m\` 深度处，${smallBaselineHighNoiseLabel} 的公式 \`sigma_Z\` 为 \`${formatNullable(smallBaselineHighNoise?.theoreticalDepthSigmaM ?? null, 4)} m\`；${wideBaselineHighNoiseLabel} 降到 \`${formatNullable(wideBaselineHighNoise?.theoreticalDepthSigmaM ?? null, 4)} m\`。
+- 最低最终落点误差中位数：${describeGroup(bestFinal)}，\`${formatNullable(bestFinal.finalErrorStats.median, 4)} m\`。
+- 最低漂移中位数：${describeGroup(bestDrift)}，\`${formatNullable(bestDrift.driftStats.median, 4)} m\`。
+- 最高最终落点误差中位数：${describeGroup(worstFinal)}，\`${formatNullable(worstFinal.finalErrorStats.median, 4)} m\`。
+- 落点漂移比单帧深度误差更敏感，因为前端用连续两帧三角测量点差分估计速度。`;
 }
 
 function renderExamples(examples: TrialResult[]): string {
-  if (!examples.length) return 'No examples captured.';
+  if (!examples.length) return '没有记录示例。';
 
   return examples
     .map((trial) => {
-      return `### Serve ${trial.serve.index}
+      return `### 发球 ${trial.serve.index}
 
-- params: \`height=${trial.serve.params.launchHeight} m, speed=${trial.serve.params.speed}, direction=${trial.serve.params.direction}, edgePosition=${trial.serve.params.edgePosition}\`
-- truth landing: \`${formatVec(trial.truthLanding)}\`
-- visible frames: \`${trial.visibleBothFrames}/${trial.totalFrames}\`
-- estimated frames: \`${trial.estimatedFrames}\`
-- prediction frames: \`${trial.predictionFrames}\`
-- final visual landing error: \`${formatNullable(trial.finalErrorM, 4)} m\`
-- drift from first prediction: \`${formatNullable(trial.driftFromFirstM, 4)} m\``;
+- 参数：\`height=${trial.serve.params.launchHeight} m, speed=${trial.serve.params.speed}, direction=${trial.serve.params.direction}, edgePosition=${trial.serve.params.edgePosition}\`
+- 真实落点：\`${formatVec(trial.truthLanding)}\`
+- 双目可见帧：\`${trial.visibleBothFrames}/${trial.totalFrames}\`
+- 三角测量帧：\`${trial.estimatedFrames}\`
+- 产生落点预测的帧：\`${trial.predictionFrames}\`
+- 最终视觉落点误差：\`${formatNullable(trial.finalErrorM, 4)} m\`
+- 相对首次预测的漂移：\`${formatNullable(trial.driftFromFirstM, 4)} m\``;
     })
     .join('\n\n');
 }
@@ -759,16 +809,24 @@ function summarizeServes(serves: ServeCase[]): string {
   const directions = serves.map((serve) => serve.params.direction);
   const edgePositions = serves.map((serve) => serve.params.edgePosition);
 
-  return `- launch height range: \`${formatNumber(Math.min(...heights), 3)}-${formatNumber(Math.max(...heights), 3)} m\`
-- speed range: \`${formatNumber(Math.min(...speeds), 3)}-${formatNumber(Math.max(...speeds), 3)}\`
-- direction range: \`${formatNumber(Math.min(...directions), 3)}-${formatNumber(Math.max(...directions), 3)} deg\`
-- edgePosition range: \`${formatNumber(Math.min(...edgePositions), 3)}-${formatNumber(Math.max(...edgePositions), 3)}\``;
+  return `- 发球高度范围：\`${formatNumber(Math.min(...heights), 3)}-${formatNumber(Math.max(...heights), 3)} m\`
+- 速度参数范围：\`${formatNumber(Math.min(...speeds), 3)}-${formatNumber(Math.max(...speeds), 3)}\`
+- 方向范围：\`${formatNumber(Math.min(...directions), 3)}-${formatNumber(Math.max(...directions), 3)} deg\`
+- edgePosition 范围：\`${formatNumber(Math.min(...edgePositions), 3)}-${formatNumber(Math.max(...edgePositions), 3)}\``;
 }
 
 function theoreticalDepthSigma(depthM: number, baselineM: number, rmsPx: number): number {
-  const fx = getIntrinsics(96).fx;
-  const disparitySigmaPx = Math.sqrt(2) * rmsPx;
-  return (depthM * depthM * disparitySigmaPx) / (fx * baselineM);
+  return (depthM * depthM * normalizedDisparitySigma(rmsPx)) / baselineM;
+}
+
+function normalizedDisparitySigma(rmsPx: number): number {
+  const wideFx = getIntrinsics(WIDE_CAMERA_FOV).fx;
+  const teleFx = getIntrinsics(TELE_CAMERA_FOV).fx;
+  return rmsPx * Math.sqrt(1 / (wideFx * wideFx) + 1 / (teleFx * teleFx));
+}
+
+function equivalentWideDisparity(depthM: number, baselineM: number): number {
+  return (getIntrinsics(WIDE_CAMERA_FOV).fx * baselineM) / depthM;
 }
 
 function getIntrinsics(fov: number): { fx: number; fy: number; cx: number; cy: number } {
