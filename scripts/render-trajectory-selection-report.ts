@@ -161,12 +161,12 @@ const COLORS = {
   slate: '#64748b',
   grid: '#e5e7eb',
   axis: '#cbd5e1',
-  passFill: '#dbeafe',
-  passStroke: '#1d4ed8',
-  warnFill: '#fef3c7',
-  warnStroke: '#b7791f',
-  failFill: '#fce7f3',
-  failStroke: '#be4b7b',
+  passFill: '#d9e4ed',
+  passStroke: '#4f6f88',
+  warnFill: '#eee5cc',
+  warnStroke: '#8a743d',
+  failFill: '#ead8dd',
+  failStroke: '#8f5f6b',
   paleBlue: '#dbeafe',
   paleGold: '#fef3c7',
   palePink: '#fce7f3',
@@ -1146,16 +1146,16 @@ function renderDecisionMatrix(options: {
   cols: string[];
   values: Array<Array<number | null>>;
 }): string {
-  const width = 990;
-  const height = 610;
-  const margin = { top: 135, right: 54, bottom: 58, left: 164 };
-  const cellW = 176;
-  const cellH = 72;
+  const width = 1040;
+  const height = 650;
+  const margin = { top: 158, right: 74, bottom: 92, left: 168 };
+  const cellW = 178;
+  const cellH = 70;
   const statusFor = (value: number | null) => {
-    if (value === null || !Number.isFinite(value)) return { fill: '#f8fafc', stroke: COLORS.axis };
-    if (value >= COURT_LENGTH) return { fill: COLORS.passFill, stroke: COLORS.passStroke };
-    if (value >= HALF_LENGTH) return { fill: COLORS.warnFill, stroke: COLORS.warnStroke };
-    return { fill: COLORS.failFill, stroke: COLORS.failStroke };
+    if (value === null || !Number.isFinite(value)) return { fill: '#f8fafc' };
+    if (value >= COURT_LENGTH) return { fill: COLORS.passFill };
+    if (value >= HALF_LENGTH) return { fill: COLORS.warnFill };
+    return { fill: COLORS.failFill };
   };
   const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
   const legendRows = [
@@ -1163,16 +1163,20 @@ function renderDecisionMatrix(options: {
     { label: `${formatNumber(HALF_LENGTH, 1)}-${formatNumber(COURT_LENGTH, 1)}`, fill: COLORS.warnFill, stroke: COLORS.warnStroke },
     { label: `<${formatNumber(HALF_LENGTH, 1)}`, fill: COLORS.failFill, stroke: COLORS.failStroke },
   ];
+  parts.push(`<text x="${margin.left}" y="92" class="axis">max usable distance (m)</text>`);
   legendRows.forEach((row, index) => {
-    const x = margin.left + index * 130;
-    parts.push(`<rect x="${x}" y="86" width="20" height="14" fill="${row.fill}" stroke="${row.stroke}" stroke-width="1.4"/>`);
-    parts.push(`<text x="${x + 28}" y="98" class="legend">${escapeXml(row.label)}</text>`);
+    const x = margin.left + 185 + index * 128;
+    parts.push(`<rect x="${x}" y="80" width="22" height="14" fill="${row.fill}"/>`);
+    parts.push(`<text x="${x + 30}" y="92" class="legend">${escapeXml(row.label)}</text>`);
   });
+  const tableWidth = options.cols.length * cellW;
+  const tableHeight = options.rows.length * cellH;
   options.cols.forEach((col, colIndex) => {
     const x = margin.left + colIndex * cellW + cellW / 2;
     parts.push(`<text x="${x}" y="${margin.top - 22}" text-anchor="middle" class="rowlabel">${escapeXml(stripUnitLabel(col))}</text>`);
   });
-  parts.push(`<text x="${margin.left + (options.cols.length * cellW) / 2}" y="${margin.top - 55}" text-anchor="middle" class="axis">RMS</text>`);
+  parts.push(`<text x="${margin.left + tableWidth / 2}" y="${margin.top - 52}" text-anchor="middle" class="axis">RMS error (px)</text>`);
+  parts.push(`<text x="${margin.left - 72}" y="${margin.top - 22}" text-anchor="middle" class="axis">baseline (cm)</text>`);
   options.rows.forEach((row, rowIndex) => {
     const y = margin.top + rowIndex * cellH;
     parts.push(`<text x="${margin.left - 18}" y="${y + cellH / 2 + 5}" text-anchor="end" class="rowlabel">${escapeXml(stripUnitLabel(row))}</text>`);
@@ -1180,11 +1184,11 @@ function renderDecisionMatrix(options: {
       const x = margin.left + colIndex * cellW;
       const value = options.values[rowIndex][colIndex];
       const status = statusFor(value);
-      parts.push(`<rect x="${x}" y="${y}" width="${cellW - 10}" height="${cellH - 10}" fill="${status.fill}" stroke="${status.stroke}" stroke-width="1.8"/>`);
-      parts.push(`<text x="${x + cellW / 2 - 5}" y="${y + 42}" text-anchor="middle" class="matrixValue">${value === null ? 'n/a' : formatNumber(value, 1)}</text>`);
+      parts.push(`<rect x="${x}" y="${y}" width="${cellW - 6}" height="${cellH - 6}" fill="${status.fill}"/>`);
+      parts.push(`<text x="${x + cellW / 2 - 3}" y="${y + 41}" text-anchor="middle" class="matrixValue">${value === null ? 'n/a' : formatNumber(value, 1)}</text>`);
     });
   });
-  parts.push(`<text x="34" y="${margin.top + (options.rows.length * cellH) / 2}" text-anchor="middle" transform="rotate(-90 34 ${margin.top + (options.rows.length * cellH) / 2})" class="axis">baseline</text>`);
+  parts.push(`<text x="${margin.left + tableWidth / 2}" y="${height - 34}" text-anchor="middle" class="note">${escapeXml('Cell value: maximum ball distance satisfying median absolute depth error <= 10 cm.')}</text>`);
   parts.push(svgFooter());
   return parts.join('\n');
 }
