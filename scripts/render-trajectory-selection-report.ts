@@ -2,7 +2,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { HALF_LENGTH, HALF_WIDTH } from '../packages/tennis-scene/src/court.ts';
+import { COURT_LENGTH, HALF_LENGTH, HALF_WIDTH } from '../packages/tennis-scene/src/court.ts';
 
 interface PlainVector {
   x: number;
@@ -129,6 +129,11 @@ interface MatrixData {
   values: Array<Array<number | null>>;
 }
 
+interface ReferenceDistance {
+  key: string;
+  valueM: number;
+}
+
 const ROOT = path.resolve('.');
 const RUNS_DIR = path.join(ROOT, 'runs/trajectory_prediction/runs');
 const FIGURE_DIR = path.join(ROOT, 'docs/trajectory_selection_figures_20260615');
@@ -203,6 +208,11 @@ const RMS_OPTIONS = [
   { label: '1px', valuePx: 1 },
 ] as const;
 
+const COURT_REFERENCE_DISTANCES: ReferenceDistance[] = [
+  { key: '11.9', valueM: HALF_LENGTH },
+  { key: '23.8', valueM: COURT_LENGTH },
+];
+
 const DEPTH_BINS = [
   { label: '2-4m', min: 2, max: 4, center: 3 },
   { label: '4-6m', min: 4, max: 6, center: 5 },
@@ -220,8 +230,8 @@ async function main(): Promise<void> {
   const datasets = await loadDatasets(run);
   const chartFiles: ChartFile[] = [];
 
-  const operatingEnvelope = makeOperatingEnvelopeData(10, [10, 15]);
-  const depthErrorBaselineRmsCm = makeDepthErrorBaselineRmsCm([10, 15]);
+  const operatingEnvelope = makeOperatingEnvelopeData(10, COURT_REFERENCE_DISTANCES);
+  const depthErrorBaselineRmsCm = makeDepthErrorBaselineRmsCm(COURT_REFERENCE_DISTANCES);
   const maxDistanceFor10cmByBaselineRmsM = makeMaxDistanceForTargetDepthErrorM(10);
   const decisionMatrix = maxDistanceFor10cmByBaselineRmsM;
   const theoreticalDepthByBaseline = makeTheoreticalDepthByBaseline();
@@ -235,25 +245,25 @@ async function main(): Promise<void> {
   chartFiles.push(await writeFigure(
     '00_selection_operating_envelope.svg',
     renderOperatingEnvelope({
-      title: 'Hardware Operating Envelope: Baseline vs RMS',
-      subtitle: 'Target: median absolute depth error <=10cm; log scale; shaded regions indicate field usability',
+      title: 'Baseline x RMS',
+      subtitle: 'target error <=10; bands: <11.9, 11.9-23.8, >=23.8',
       targetDepthErrorCm: operatingEnvelope.targetDepthErrorCm,
       requiredBaselineCmByDepth: operatingEnvelope.requiredBaselineCmByDepth,
       candidatePoints: [
-        { label: '2.8cm / 1px', baselineCm: 2.8, rmsPx: 1, status: 'fail' },
-        { label: '2.8cm / 0.001px', baselineCm: 2.8, rmsPx: 0.001, status: 'pass' },
-        { label: '20cm / 0.1px', baselineCm: 20, rmsPx: 0.1, status: 'pass' },
-        { label: '50cm / 0.1px', baselineCm: 50, rmsPx: 0.1, status: 'pass' },
+        { label: '2.8 / 1', baselineCm: 2.8, rmsPx: 1, status: 'fail' },
+        { label: '2.8 / 0.001', baselineCm: 2.8, rmsPx: 0.001, status: 'pass' },
+        { label: '20 / 0.1', baselineCm: 20, rmsPx: 0.1, status: 'warn' },
+        { label: '50 / 0.1', baselineCm: 50, rmsPx: 0.1, status: 'pass' },
       ],
     }),
-    '这张图比普通热力图更适合选型：曲线以上才满足对应距离的 <=10cm 深度误差目标，20cm/50cm 在 0.1px 下明显进入远场可用域。',
+    '这张图用标准球场尺度替代任意 15m：半场 11.9m、全场 23.8m；曲线以上才满足对应距离的 <=10cm 深度误差目标。',
   ));
 
   chartFiles.push(await writeFigure(
     '00_selection_decision_matrix.svg',
     renderDecisionMatrix({
-      title: 'Engineering Decision Matrix: Max Usable Distance',
-      subtitle: 'Max distance with median absolute depth error <=10cm; PASS >=15m, WARN 10-15m, FAIL <10m',
+      title: 'Max usable distance',
+      subtitle: 'target error <=10; colors split at 11.9 and 23.8',
       rows: decisionMatrix.rows,
       cols: decisionMatrix.cols,
       values: decisionMatrix.values,
@@ -274,31 +284,31 @@ async function main(): Promise<void> {
   ));
 
   chartFiles.push(await writeFigure(
-    '00a_baseline_rms_depth_error_10m.svg',
+    '00a_baseline_rms_depth_error_half_court.svg',
     renderHeatmap({
-      title: 'baseline × RMS 共同敏感性：10m 深度误差',
-      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；这是中场距离的硬件几何下限',
-      rows: depthErrorBaselineRmsCm['10m'].rows,
-      cols: depthErrorBaselineRmsCm['10m'].cols,
-      values: depthErrorBaselineRmsCm['10m'].values,
+      title: 'baseline × RMS 共同敏感性：11.9m 半场深度误差',
+      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；11.885m 是标准网球场半场长度',
+      rows: depthErrorBaselineRmsCm['11.9'].rows,
+      cols: depthErrorBaselineRmsCm['11.9'].cols,
+      values: depthErrorBaselineRmsCm['11.9'].values,
       valueFormat: (value) => `${formatNumber(value, value < 1 ? 2 : 1)}cm`,
       colorMode: 'lowerIsBetter',
     }),
-    '同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；同一 RMS 下 baseline 翻倍，误差约减半。',
+    '同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；半场距离下 20cm / 0.1px 已经比较稳。',
   ));
 
   chartFiles.push(await writeFigure(
-    '00b_baseline_rms_depth_error_15m.svg',
+    '00b_baseline_rms_depth_error_full_court.svg',
     renderHeatmap({
-      title: 'baseline × RMS 共同敏感性：15m 远场深度误差',
-      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；远场会按 Z^2 放大，15m 约是 10m 的 2.25 倍',
-      rows: depthErrorBaselineRmsCm['15m'].rows,
-      cols: depthErrorBaselineRmsCm['15m'].cols,
-      values: depthErrorBaselineRmsCm['15m'].values,
+      title: 'baseline × RMS 共同敏感性：23.8m 全场深度误差',
+      subtitle: '公式计算，中位绝对 Z 误差，单位 cm；23.77m 是标准网球场全长',
+      rows: depthErrorBaselineRmsCm['23.8'].rows,
+      cols: depthErrorBaselineRmsCm['23.8'].cols,
+      values: depthErrorBaselineRmsCm['23.8'].values,
       valueFormat: (value) => `${formatNumber(value, value < 1 ? 2 : 1)}cm`,
       colorMode: 'lowerIsBetter',
     }),
-    '选型不能只看近场；远场下 2.8cm baseline 只有极低 RMS 才可用，20cm/50cm 才有稳定余量。',
+    '按全场尺度看，20cm / 0.1px 接近但略低于 10cm 深度误差门槛，50cm / 0.1px 更稳。',
   ));
 
   chartFiles.push(await writeFigure(
@@ -486,17 +496,17 @@ async function writeFigure(filename: string, svg: string, takeaway: string): Pro
 
 function makeOperatingEnvelopeData(
   targetDepthErrorCm: number,
-  depthsM: number[],
+  distances: ReferenceDistance[],
 ): ChartDataExport['operatingEnvelope'] {
   const rmsPx = range(0, 120, 1).map((index) => 10 ** (-3 + (index / 120) * 3));
   return {
     targetDepthErrorCm,
     rmsPx,
-    requiredBaselineCmByDepth: Object.fromEntries(depthsM.map((depthM) => [
-      `${depthM}m`,
+    requiredBaselineCmByDepth: Object.fromEntries(distances.map((distance) => [
+      distance.key,
       rmsPx.map((rms) => ({
         x: rms,
-        y: requiredBaselineCmForMedianDepthError(depthM, targetDepthErrorCm, rms),
+        y: requiredBaselineCmForMedianDepthError(distance.valueM, targetDepthErrorCm, rms),
       })),
     ])),
   };
@@ -509,14 +519,14 @@ function requiredBaselineCmForMedianDepthError(depthM: number, targetCm: number,
   return ((NORMAL_MEDIAN_ABS * depthM * depthM * sigmaQ) / (targetCm / 100)) * 100;
 }
 
-function makeDepthErrorBaselineRmsCm(depthsM: number[]): Record<string, MatrixData> {
-  return Object.fromEntries(depthsM.map((depthM) => [
-    `${depthM}m`,
+function makeDepthErrorBaselineRmsCm(distances: ReferenceDistance[]): Record<string, MatrixData> {
+  return Object.fromEntries(distances.map((distance) => [
+    distance.key,
     {
       rows: BASELINE_OPTIONS.map((baseline) => baseline.label),
       cols: RMS_OPTIONS.map((rms) => rms.label),
       values: BASELINE_OPTIONS.map((baseline) => RMS_OPTIONS.map((rms) => (
-        theoreticalMedianAbsDepthCm(depthM, baseline.valueM, rms.valuePx)
+        theoreticalMedianAbsDepthCm(distance.valueM, baseline.valueM, rms.valuePx)
       ))),
     },
   ]));
@@ -898,7 +908,7 @@ function renderReport(run: RunSummary, figures: ChartFile[], data: ChartDataExpo
   const fyTele = getFy(TELE_FOV_DEG);
   const recommendations = [
     ['真实接球推荐', '50cm baseline + <=0.1px 综合 RMS + Weighted LS9 主算法 + RANSAC 离群点保护'],
-    ['最低可继续验证', '20cm baseline + <=0.1px 综合 RMS + 30FPS 下至少 5-9 个有效双目点'],
+    ['最低可继续验证', '20cm baseline + <=0.1px 综合 RMS；半场稳，全场 23.77m 门槛略差一点'],
     ['不推荐', '2.8cm baseline + 1px RMS；远场和近场都会被几何误差拖垮'],
     ['只适合理想验证', '2.8cm baseline + 0.001px RMS；仿真很好，但真实 YOLO/标定很难达到'],
   ];
@@ -915,6 +925,10 @@ function renderReport(run: RunSummary, figures: ChartFile[], data: ChartDataExpo
 暴露“短 baseline 必须极低 RMS”这个耦合关系；\`近/中/远场\` 矩阵能暴露预测误差主要
 集中在远场。
 
+标准网球场全长是 \`${formatNumber(COURT_LENGTH, 2)}m\`，半场长度是
+\`${formatNumber(HALF_LENGTH, 3)}m\`。本报告核心图用 \`11.9\` 和 \`23.8\` 作为半场/全场
+两个选型边界，不再使用任意的 15m 阈值。
+
 | 选型 | 建议 |
 | --- | --- |
 ${recommendations.map(([name, value]) => `| ${name} | ${value} |`).join('\n')}
@@ -922,9 +936,9 @@ ${recommendations.map(([name, value]) => `| ${name} | ${value} |`).join('\n')}
 ## 先看这四张
 
 1. \`00_selection_operating_envelope.svg\`：最重要，直接看 baseline/RMS 组合是否进入真实球场可用域。
-2. \`00_selection_decision_matrix.svg\`：最适合做硬件取舍，PASS/WARN/FAIL 加最大可用距离。
+2. \`00_selection_decision_matrix.svg\`：最适合做硬件取舍，只显示颜色和最大可用距离数字。
 3. \`08_weighted_ls_near_mid_far_heatmap.svg\`：仿真里 Weighted LS9 的近/中/远场落点误差。
-4. \`00b_baseline_rms_depth_error_15m.svg\`：远场 15m 下同一组合会被 \`Z^2\` 继续放大。
+4. \`00b_baseline_rms_depth_error_full_court.svg\`：标准全场 23.77m 下同一组合会被 \`Z^2\` 继续放大。
 
 ## 公式
 
@@ -958,11 +972,17 @@ ${figure.takeaway}
 
 ## 关键数值
 
-### 公式计算：10m 距离下的中位绝对深度误差
+### 公式计算：半场 11.885m 下的中位绝对深度误差
 
 | baseline | ${RMS_OPTIONS.map((rms) => rms.label).join(' | ')} |
 | --- | ---: | ---: | ---: | ---: |
-${BASELINE_OPTIONS.map((baseline) => `| ${baseline.label} | ${RMS_OPTIONS.map((rms) => `${formatNumber(theoreticalMedianAbsDepthCm(10, baseline.valueM, rms.valuePx), 2)}cm`).join(' | ')} |`).join('\n')}
+${BASELINE_OPTIONS.map((baseline) => `| ${baseline.label} | ${RMS_OPTIONS.map((rms) => `${formatNumber(theoreticalMedianAbsDepthCm(HALF_LENGTH, baseline.valueM, rms.valuePx), 2)}cm`).join(' | ')} |`).join('\n')}
+
+### 公式计算：全场 23.77m 下的中位绝对深度误差
+
+| baseline | ${RMS_OPTIONS.map((rms) => rms.label).join(' | ')} |
+| --- | ---: | ---: | ---: | ---: |
+${BASELINE_OPTIONS.map((baseline) => `| ${baseline.label} | ${RMS_OPTIONS.map((rms) => `${formatNumber(theoreticalMedianAbsDepthCm(COURT_LENGTH, baseline.valueM, rms.valuePx), 2)}cm`).join(' | ')} |`).join('\n')}
 
 ### 公式反解：保持 <=10cm 中位绝对深度误差的最大距离
 
@@ -1026,8 +1046,13 @@ function renderOperatingEnvelope(options: {
   const scaleX = (value: number) => margin.left + ((Math.log10(value) - Math.log10(xMin)) / (Math.log10(xMax) - Math.log10(xMin))) * plotWidth;
   const scaleY = (value: number) => margin.top + plotHeight - ((Math.log10(value) - Math.log10(yMin)) / (Math.log10(yMax) - Math.log10(yMin))) * plotHeight;
   const clampBaseline = (value: number) => clamp(value, yMin, yMax);
-  const curve10 = options.requiredBaselineCmByDepth['10m'];
-  const curve15 = options.requiredBaselineCmByDepth['15m'];
+  const distanceKeys = Object.keys(options.requiredBaselineCmByDepth).sort((a, b) => Number.parseFloat(a) - Number.parseFloat(b));
+  const halfKey = distanceKeys[0];
+  const fullKey = distanceKeys[1];
+  const halfDistanceM = Number.parseFloat(halfKey);
+  const fullDistanceM = Number.parseFloat(fullKey);
+  const curveHalf = options.requiredBaselineCmByDepth[halfKey];
+  const curveFull = options.requiredBaselineCmByDepth[fullKey];
   const curvePath = (points: LinePoint[]) => points
     .map((point, index) => `${index === 0 ? 'M' : 'L'} ${scaleX(point.x).toFixed(2)} ${scaleY(clampBaseline(point.y)).toFixed(2)}`)
     .join(' ');
@@ -1060,9 +1085,9 @@ function renderOperatingEnvelope(options: {
   const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
 
   parts.push(`<rect x="${margin.left}" y="${margin.top}" width="${plotWidth}" height="${plotHeight}" fill="#ffffff" stroke="${COLORS.axis}"/>`);
-  parts.push(`<path d="${areaBelow(curve10)}" fill="${COLORS.failFill}" opacity="0.72"/>`);
-  parts.push(`<path d="${areaBetween(curve15, curve10)}" fill="${COLORS.warnFill}" opacity="0.8"/>`);
-  parts.push(`<path d="${areaAbove(curve15)}" fill="${COLORS.passFill}" opacity="0.8"/>`);
+  parts.push(`<path d="${areaBelow(curveHalf)}" fill="${COLORS.failFill}" opacity="0.72"/>`);
+  parts.push(`<path d="${areaBetween(curveFull, curveHalf)}" fill="${COLORS.warnFill}" opacity="0.8"/>`);
+  parts.push(`<path d="${areaAbove(curveFull)}" fill="${COLORS.passFill}" opacity="0.8"/>`);
 
   for (const tick of xTicks) {
     const x = scaleX(tick);
@@ -1075,10 +1100,10 @@ function renderOperatingEnvelope(options: {
     parts.push(`<text x="${margin.left - 12}" y="${y + 4}" text-anchor="end" class="tick">${formatNumber(tick, tick < 10 ? 1 : 0)}</text>`);
   }
 
-  parts.push(`<path d="${curvePath(curve10)}" fill="none" stroke="${COLORS.slate}" stroke-width="2.4" stroke-dasharray="6 5"/>`);
-  parts.push(`<path d="${curvePath(curve15)}" fill="none" stroke="${COLORS.charcoal}" stroke-width="3"/>`);
-  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(10, options.targetDepthErrorCm, 0.032)) - 12}" class="callout">10m threshold</text>`);
-  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(15, options.targetDepthErrorCm, 0.032)) - 12}" class="callout strong">15m threshold</text>`);
+  parts.push(`<path d="${curvePath(curveHalf)}" fill="none" stroke="${COLORS.slate}" stroke-width="2.4" stroke-dasharray="6 5"/>`);
+  parts.push(`<path d="${curvePath(curveFull)}" fill="none" stroke="${COLORS.charcoal}" stroke-width="3"/>`);
+  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(halfDistanceM, options.targetDepthErrorCm, 0.032)) - 12}" class="callout">${halfKey}</text>`);
+  parts.push(`<text x="${scaleX(0.032)}" y="${scaleY(requiredBaselineCmForMedianDepthError(fullDistanceM, options.targetDepthErrorCm, 0.032)) - 12}" class="callout strong">${fullKey}</text>`);
 
   for (const point of options.candidatePoints) {
     const x = scaleX(point.rmsPx);
@@ -1090,15 +1115,15 @@ function renderOperatingEnvelope(options: {
     parts.push(`<text x="${x + dx}" y="${y + dy}" class="pointLabel">${escapeXml(point.label)}</text>`);
   }
 
-  parts.push(`<text x="${margin.left + plotWidth / 2}" y="${height - 28}" text-anchor="middle" class="axis">Detection / calibration RMS (px, log)</text>`);
-  parts.push(`<text x="30" y="${margin.top + plotHeight / 2}" text-anchor="middle" transform="rotate(-90 30 ${margin.top + plotHeight / 2})" class="axis">baseline (cm, log)</text>`);
+  parts.push(`<text x="${margin.left + plotWidth / 2}" y="${height - 28}" text-anchor="middle" class="axis">RMS</text>`);
+  parts.push(`<text x="30" y="${margin.top + plotHeight / 2}" text-anchor="middle" transform="rotate(-90 30 ${margin.top + plotHeight / 2})" class="axis">baseline</text>`);
 
   const legendX = margin.left + plotWidth + 28;
   const legendY = margin.top + 4;
   const legendRows = [
-    { label: 'PASS: 15m <=10cm', fill: COLORS.passFill, stroke: COLORS.passStroke },
-    { label: 'WARN: 10m only', fill: COLORS.warnFill, stroke: COLORS.warnStroke },
-    { label: 'FAIL: below 10m', fill: COLORS.failFill, stroke: COLORS.failStroke },
+    { label: `>=${fullKey}`, fill: COLORS.passFill, stroke: COLORS.passStroke },
+    { label: `${halfKey}-${fullKey}`, fill: COLORS.warnFill, stroke: COLORS.warnStroke },
+    { label: `<${halfKey}`, fill: COLORS.failFill, stroke: COLORS.failStroke },
   ];
   legendRows.forEach((row, index) => {
     const y = legendY + index * 32;
@@ -1106,10 +1131,9 @@ function renderOperatingEnvelope(options: {
     parts.push(`<text x="${legendX + 32}" y="${y + 12}" class="legend">${escapeXml(row.label)}</text>`);
   });
   parts.push(`<line x1="${legendX}" y1="${legendY + 114}" x2="${legendX + 28}" y2="${legendY + 114}" stroke="${COLORS.charcoal}" stroke-width="3"/>`);
-  parts.push(`<text x="${legendX + 38}" y="${legendY + 119}" class="legend">15m required baseline</text>`);
+  parts.push(`<text x="${legendX + 38}" y="${legendY + 119}" class="legend">${fullKey}</text>`);
   parts.push(`<line x1="${legendX}" y1="${legendY + 145}" x2="${legendX + 28}" y2="${legendY + 145}" stroke="${COLORS.slate}" stroke-width="2.4" stroke-dasharray="6 5"/>`);
-  parts.push(`<text x="${legendX + 38}" y="${legendY + 150}" class="legend">10m required baseline</text>`);
-  parts.push(`<text x="${legendX}" y="${legendY + 208}" class="note">Above 15m line = real-court margin.</text>`);
+  parts.push(`<text x="${legendX + 38}" y="${legendY + 150}" class="legend">${halfKey}</text>`);
 
   parts.push(svgFooter());
   return parts.join('\n');
@@ -1122,47 +1146,45 @@ function renderDecisionMatrix(options: {
   cols: string[];
   values: Array<Array<number | null>>;
 }): string {
-  const width = 1060;
-  const height = 650;
+  const width = 990;
+  const height = 610;
   const margin = { top: 135, right: 54, bottom: 58, left: 164 };
-  const cellW = 196;
-  const cellH = 78;
+  const cellW = 176;
+  const cellH = 72;
   const statusFor = (value: number | null) => {
-    if (value === null || !Number.isFinite(value)) return { label: 'N/A', fill: '#f8fafc', stroke: COLORS.axis };
-    if (value >= 15) return { label: 'PASS', fill: COLORS.passFill, stroke: COLORS.passStroke };
-    if (value >= 10) return { label: 'WARN', fill: COLORS.warnFill, stroke: COLORS.warnStroke };
-    return { label: 'FAIL', fill: COLORS.failFill, stroke: COLORS.failStroke };
+    if (value === null || !Number.isFinite(value)) return { fill: '#f8fafc', stroke: COLORS.axis };
+    if (value >= COURT_LENGTH) return { fill: COLORS.passFill, stroke: COLORS.passStroke };
+    if (value >= HALF_LENGTH) return { fill: COLORS.warnFill, stroke: COLORS.warnStroke };
+    return { fill: COLORS.failFill, stroke: COLORS.failStroke };
   };
   const parts = [svgHeader(width, height), chartTitle(options.title, options.subtitle)];
   const legendRows = [
-    { label: 'PASS >=15m', fill: COLORS.passFill, stroke: COLORS.passStroke },
-    { label: 'WARN 10-15m', fill: COLORS.warnFill, stroke: COLORS.warnStroke },
-    { label: 'FAIL <10m', fill: COLORS.failFill, stroke: COLORS.failStroke },
+    { label: `>=${formatNumber(COURT_LENGTH, 1)}`, fill: COLORS.passFill, stroke: COLORS.passStroke },
+    { label: `${formatNumber(HALF_LENGTH, 1)}-${formatNumber(COURT_LENGTH, 1)}`, fill: COLORS.warnFill, stroke: COLORS.warnStroke },
+    { label: `<${formatNumber(HALF_LENGTH, 1)}`, fill: COLORS.failFill, stroke: COLORS.failStroke },
   ];
   legendRows.forEach((row, index) => {
-    const x = margin.left + index * 150;
+    const x = margin.left + index * 130;
     parts.push(`<rect x="${x}" y="86" width="20" height="14" fill="${row.fill}" stroke="${row.stroke}" stroke-width="1.4"/>`);
     parts.push(`<text x="${x + 28}" y="98" class="legend">${escapeXml(row.label)}</text>`);
   });
   options.cols.forEach((col, colIndex) => {
     const x = margin.left + colIndex * cellW + cellW / 2;
-    parts.push(`<text x="${x}" y="${margin.top - 22}" text-anchor="middle" class="rowlabel">${escapeXml(col)}</text>`);
+    parts.push(`<text x="${x}" y="${margin.top - 22}" text-anchor="middle" class="rowlabel">${escapeXml(stripUnitLabel(col))}</text>`);
   });
-  parts.push(`<text x="${margin.left + (options.cols.length * cellW) / 2}" y="${margin.top - 55}" text-anchor="middle" class="axis">Detection / calibration RMS</text>`);
+  parts.push(`<text x="${margin.left + (options.cols.length * cellW) / 2}" y="${margin.top - 55}" text-anchor="middle" class="axis">RMS</text>`);
   options.rows.forEach((row, rowIndex) => {
     const y = margin.top + rowIndex * cellH;
-    parts.push(`<text x="${margin.left - 18}" y="${y + cellH / 2 + 5}" text-anchor="end" class="rowlabel">${escapeXml(row)}</text>`);
+    parts.push(`<text x="${margin.left - 18}" y="${y + cellH / 2 + 5}" text-anchor="end" class="rowlabel">${escapeXml(stripUnitLabel(row))}</text>`);
     options.cols.forEach((_col, colIndex) => {
       const x = margin.left + colIndex * cellW;
       const value = options.values[rowIndex][colIndex];
       const status = statusFor(value);
       parts.push(`<rect x="${x}" y="${y}" width="${cellW - 10}" height="${cellH - 10}" fill="${status.fill}" stroke="${status.stroke}" stroke-width="1.8"/>`);
-      parts.push(`<text x="${x + 16}" y="${y + 24}" class="matrixStatus" style="fill:${status.stroke}">${status.label}</text>`);
-      parts.push(`<text x="${x + cellW - 28}" y="${y + 48}" text-anchor="end" class="matrixValue">${value === null ? 'n/a' : `${formatNumber(value, 1)}m`}</text>`);
+      parts.push(`<text x="${x + cellW / 2 - 5}" y="${y + 42}" text-anchor="middle" class="matrixValue">${value === null ? 'n/a' : formatNumber(value, 1)}</text>`);
     });
   });
   parts.push(`<text x="34" y="${margin.top + (options.rows.length * cellH) / 2}" text-anchor="middle" transform="rotate(-90 34 ${margin.top + (options.rows.length * cellH) / 2})" class="axis">baseline</text>`);
-  parts.push(`<text x="${margin.left}" y="${height - 22}" class="note">${escapeXml('Metric: max distance where formula median absolute depth error stays <=10cm. Use as geometry gate before algorithm selection.')}</text>`);
   parts.push(svgFooter());
   return parts.join('\n');
 }
@@ -1503,6 +1525,10 @@ function formatRmsTick(value: number): string {
   if (value >= 0.1) return '0.1';
   if (value >= 0.01) return '0.01';
   return '0.001';
+}
+
+function stripUnitLabel(value: string): string {
+  return value.replace(/cm|px/g, '');
 }
 
 function formatNumber(value: number, digits = 2): string {

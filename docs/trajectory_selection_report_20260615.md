@@ -10,19 +10,23 @@
 暴露“短 baseline 必须极低 RMS”这个耦合关系；`近/中/远场` 矩阵能暴露预测误差主要
 集中在远场。
 
+标准网球场全长是 `23.77m`，半场长度是
+`11.885m`。本报告核心图用 `11.9` 和 `23.8` 作为半场/全场
+两个选型边界，不再使用任意的 15m 阈值。
+
 | 选型 | 建议 |
 | --- | --- |
 | 真实接球推荐 | 50cm baseline + <=0.1px 综合 RMS + Weighted LS9 主算法 + RANSAC 离群点保护 |
-| 最低可继续验证 | 20cm baseline + <=0.1px 综合 RMS + 30FPS 下至少 5-9 个有效双目点 |
+| 最低可继续验证 | 20cm baseline + <=0.1px 综合 RMS；半场稳，全场 23.77m 门槛略差一点 |
 | 不推荐 | 2.8cm baseline + 1px RMS；远场和近场都会被几何误差拖垮 |
 | 只适合理想验证 | 2.8cm baseline + 0.001px RMS；仿真很好，但真实 YOLO/标定很难达到 |
 
 ## 先看这四张
 
 1. `00_selection_operating_envelope.svg`：最重要，直接看 baseline/RMS 组合是否进入真实球场可用域。
-2. `00_selection_decision_matrix.svg`：最适合做硬件取舍，PASS/WARN/FAIL 加最大可用距离。
+2. `00_selection_decision_matrix.svg`：最适合做硬件取舍，只显示颜色和最大可用距离数字。
 3. `08_weighted_ls_near_mid_far_heatmap.svg`：仿真里 Weighted LS9 的近/中/远场落点误差。
-4. `00b_baseline_rms_depth_error_15m.svg`：远场 15m 下同一组合会被 `Z^2` 继续放大。
+4. `00b_baseline_rms_depth_error_full_court.svg`：标准全场 23.77m 下同一组合会被 `Z^2` 继续放大。
 
 ## 公式
 
@@ -47,15 +51,15 @@ p90_abs_Z ~= 1.64485 * sigma_Z
 
 ## 图表
 
-### Hardware Operating Envelope: Baseline vs RMS
+### Baseline x RMS
 
-![Hardware Operating Envelope: Baseline vs RMS](trajectory_selection_figures_20260615/00_selection_operating_envelope.svg)
+![Baseline x RMS](trajectory_selection_figures_20260615/00_selection_operating_envelope.svg)
 
-这张图比普通热力图更适合选型：曲线以上才满足对应距离的 <=10cm 深度误差目标，20cm/50cm 在 0.1px 下明显进入远场可用域。
+这张图用标准球场尺度替代任意 15m：半场 11.9m、全场 23.8m；曲线以上才满足对应距离的 <=10cm 深度误差目标。
 
-### Engineering Decision Matrix: Max Usable Distance
+### Max usable distance
 
-![Engineering Decision Matrix: Max Usable Distance](trajectory_selection_figures_20260615/00_selection_decision_matrix.svg)
+![Max usable distance](trajectory_selection_figures_20260615/00_selection_decision_matrix.svg)
 
 决策矩阵直接给结论：2.8cm / 0.1px 只能到 8.3m，20cm / 0.1px 可到 22.2m，50cm / 0.1px 可到 35.2m。
 
@@ -65,17 +69,17 @@ p90_abs_Z ~= 1.64485 * sigma_Z
 
 近场通常明显收敛；选型时要按远场和中场能否稳定给 ROS/Gazebo 提前量来判断。
 
-### baseline × RMS 共同敏感性：10m 深度误差
+### baseline × RMS 共同敏感性：11.9m 半场深度误差
 
-![baseline × RMS 共同敏感性：10m 深度误差](trajectory_selection_figures_20260615/00a_baseline_rms_depth_error_10m.svg)
+![baseline × RMS 共同敏感性：11.9m 半场深度误差](trajectory_selection_figures_20260615/00a_baseline_rms_depth_error_half_court.svg)
 
-同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；同一 RMS 下 baseline 翻倍，误差约减半。
+同一 baseline 下 RMS 每差 10 倍，深度误差也差 10 倍；半场距离下 20cm / 0.1px 已经比较稳。
 
-### baseline × RMS 共同敏感性：15m 远场深度误差
+### baseline × RMS 共同敏感性：23.8m 全场深度误差
 
-![baseline × RMS 共同敏感性：15m 远场深度误差](trajectory_selection_figures_20260615/00b_baseline_rms_depth_error_15m.svg)
+![baseline × RMS 共同敏感性：23.8m 全场深度误差](trajectory_selection_figures_20260615/00b_baseline_rms_depth_error_full_court.svg)
 
-选型不能只看近场；远场下 2.8cm baseline 只有极低 RMS 才可用，20cm/50cm 才有稳定余量。
+按全场尺度看，20cm / 0.1px 接近但略低于 10cm 深度误差门槛，50cm / 0.1px 更稳。
 
 ### baseline × RMS：保持 <=10cm 深度误差的最大距离
 
@@ -128,15 +132,25 @@ Weighted LS9 可在约 0.13s 出弱置信预测，RANSAC12 约 0.17s；等满窗
 
 ## 关键数值
 
-### 公式计算：10m 距离下的中位绝对深度误差
+### 公式计算：半场 11.885m 下的中位绝对深度误差
 
 | baseline | 0.001px | 0.01px | 0.1px | 1px |
 | --- | ---: | ---: | ---: | ---: |
-| 2.8cm | 0.14cm | 1.45cm | 14.45cm | 144.52cm |
-| 5cm | 0.08cm | 0.81cm | 8.09cm | 80.93cm |
-| 10cm | 0.04cm | 0.40cm | 4.05cm | 40.47cm |
-| 20cm | 0.02cm | 0.20cm | 2.02cm | 20.23cm |
-| 50cm | 0.01cm | 0.08cm | 0.81cm | 8.09cm |
+| 2.8cm | 0.20cm | 2.04cm | 20.41cm | 204.14cm |
+| 5cm | 0.11cm | 1.14cm | 11.43cm | 114.32cm |
+| 10cm | 0.06cm | 0.57cm | 5.72cm | 57.16cm |
+| 20cm | 0.03cm | 0.29cm | 2.86cm | 28.58cm |
+| 50cm | 0.01cm | 0.11cm | 1.14cm | 11.43cm |
+
+### 公式计算：全场 23.77m 下的中位绝对深度误差
+
+| baseline | 0.001px | 0.01px | 0.1px | 1px |
+| --- | ---: | ---: | ---: | ---: |
+| 2.8cm | 0.82cm | 8.17cm | 81.66cm | 816.58cm |
+| 5cm | 0.46cm | 4.57cm | 45.73cm | 457.28cm |
+| 10cm | 0.23cm | 2.29cm | 22.86cm | 228.64cm |
+| 20cm | 0.11cm | 1.14cm | 11.43cm | 114.32cm |
+| 50cm | 0.05cm | 0.46cm | 4.57cm | 45.73cm |
 
 ### 公式反解：保持 <=10cm 中位绝对深度误差的最大距离
 
