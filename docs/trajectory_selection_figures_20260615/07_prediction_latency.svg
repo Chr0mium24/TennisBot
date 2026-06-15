@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="500" viewBox="0 0 900 500" role="img">
+<style>
+  text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2937; }
+  .title { font-size: 24px; font-weight: 760; }
+  .subtitle { font-size: 13px; fill: #64748b; }
+  .axis { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .tick { font-size: 11px; fill: #64748b; font-variant-numeric: tabular-nums; }
+  .small { font-size: 11px; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 12px; fill: #1f2937; }
+  .rowlabel { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .heat { font-size: 14px; font-weight: 750; fill: #1f2937; font-variant-numeric: tabular-nums; }
+</style>
+<rect x="0" y="0" width="900" height="500" fill="#ffffff"/>
+<text x="36" y="42" class="title">预测轨迹首次输出延迟</text>
+<text x="36" y="66" class="subtitle">30FPS 下按有效双目帧数估计；实验中位值与理论帧数一致</text>
+<line x1="250" y1="88" x2="250" y2="371" stroke="#e5e7eb"/>
+<text x="250" y="399" text-anchor="middle" class="tick">0</text>
+<line x1="383.33333333333337" y1="88" x2="383.33333333333337" y2="371" stroke="#e5e7eb"/>
+<text x="383.33333333333337" y="399" text-anchor="middle" class="tick">0.1</text>
+<line x1="516.6666666666667" y1="88" x2="516.6666666666667" y2="371" stroke="#e5e7eb"/>
+<text x="516.6666666666667" y="399" text-anchor="middle" class="tick">0.2</text>
+<line x1="650" y1="88" x2="650" y2="371" stroke="#e5e7eb"/>
+<text x="650" y="399" text-anchor="middle" class="tick">0.3</text>
+<line x1="783.3333333333334" y1="88" x2="783.3333333333334" y2="371" stroke="#e5e7eb"/>
+<text x="783.3333333333334" y="399" text-anchor="middle" class="tick">0.4</text>
+<text x="234" y="118" text-anchor="end" class="rowlabel">Two-frame: 2帧</text>
+<rect x="250" y="102" width="44.44400000000002" height="24" fill="#2463eb" opacity="0.88"/>
+<text x="302.444" y="119" class="small">0.033s</text>
+<text x="234" y="173" text-anchor="end" class="rowlabel">Weighted LS9: 5帧起算</text>
+<rect x="250" y="157" width="177.77733333333333" height="24" fill="#2463eb" opacity="0.88"/>
+<text x="435.77733333333333" y="174" class="small">0.133s</text>
+<text x="234" y="228" text-anchor="end" class="rowlabel">RANSAC12: 6帧起算</text>
+<rect x="250" y="212" width="222.22266666666667" height="24" fill="#2463eb" opacity="0.88"/>
+<text x="480.22266666666667" y="229" class="small">0.167s</text>
+<text x="234" y="283" text-anchor="end" class="rowlabel">Weighted LS9: 等满9帧</text>
+<rect x="250" y="267" width="355.55555555555554" height="24" fill="#2463eb" opacity="0.88"/>
+<text x="613.5555555555555" y="284" class="small">0.267s</text>
+<text x="234" y="338" text-anchor="end" class="rowlabel">RANSAC12: 等满12帧</text>
+<rect x="250" y="322" width="488.8888888888889" height="24" fill="#2463eb" opacity="0.88"/>
+<text x="746.8888888888889" y="339" class="small">0.367s</text>
+<text x="530" y="476" text-anchor="middle" class="axis">首次预测时间 (s)</text>
+</svg>
