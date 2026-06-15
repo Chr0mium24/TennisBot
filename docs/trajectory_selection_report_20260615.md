@@ -49,6 +49,9 @@ p90_abs_Z ~= 1.64485 * sigma_Z
 | wide fx / fy | 1,728.8 / 1,728.8 px |
 | tele fx / fy | 6,280.0 / 6,280.0 px |
 
+如果需要把单目 RMS、baseline 误差、外参角度误差和时间同步误差拆开看，见
+[双目深度误差公式说明](stereo_error_math_intro_20260615.md)。
+
 ## 图表
 
 ### Baseline x RMS
