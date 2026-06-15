@@ -3,7 +3,11 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "tennis-web-sim-seed",
+      "name": "tennis-web-sim",
+      "devDependencies": {
+        "@types/three": "^0.176.0",
+        "three": "^0.176.0",
+      },
     },
     "apps/board-embed": {
       "name": "@tennisbot/board-embed",
@@ -587,12 +591,12 @@
 
     "tunnel-rat/zustand": ["zustand@4.5.7", "", { "dependencies": { "use-sync-external-store": "^1.2.2" }, "peerDependencies": { "@types/react": ">=16.8", "immer": ">=9.0.6", "react": ">=16.8" }, "optionalPeers": ["@types/react", "immer", "react"] }, "sha512-CHOUy7mu3lbD6o6LJLfllpjkzhHXSBlX8B9+qPddUsIfeF5S/UZ5q0kmCsnRqT1UHFQZchNFDDzMbQsuesHWlw=="],
 
-    "@tennisbot/board-embed/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/board-embed/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
-    "@tennisbot/board-embed/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/board-embed/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
-    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-ros/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
 
-    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", {}],
+    "@tennisbot/sim-tennisweb/@tennisbot/tennis-scene/@tennisbot/tennis-contracts": ["@tennisbot/tennis-contracts@file:packages/tennis-contracts", { "devDependencies": { "typescript": "^6.0.3" } }],
   }
 }
