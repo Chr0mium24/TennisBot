@@ -76,25 +76,29 @@
       }
 
       .spacer {
-        @apply min-w-3 flex-1;
+        @apply min-w-0 flex-1;
       }
 
       .meta {
-        @apply flex min-w-0 shrink items-center gap-3 whitespace-nowrap text-stone-500;
+        @apply flex min-w-0 items-center justify-end gap-3 overflow-hidden whitespace-nowrap text-stone-500;
+        flex: 1 1 360px;
+        max-width: min(42vw, 760px);
       }
 
       .count {
-        @apply min-w-20 text-right font-medium text-stone-900 tabular-nums;
+        @apply min-w-20 shrink-0 text-right font-medium text-stone-900 tabular-nums;
       }
 
       .filename {
-        @apply overflow-hidden text-ellipsis text-stone-900;
-        max-width: min(48vw, 720px);
+        @apply min-w-0 overflow-hidden text-ellipsis text-stone-900;
+        flex: 1 1 0;
+        max-width: min(28vw, 500px);
       }
 
       .status {
-        @apply overflow-hidden text-ellipsis;
-        max-width: min(34vw, 520px);
+        @apply min-w-0 overflow-hidden text-ellipsis;
+        flex: 0 1 220px;
+        max-width: min(18vw, 280px);
       }
 
       .workspace {
@@ -241,7 +245,7 @@
 
       .filename,
       .status {
-        max-width: 36vw;
+        max-width: 28vw;
       }
 
       .tool-button,
@@ -2050,7 +2054,7 @@
               result.previous_status,
               result.label_status || labelStatusFromYoloText(text)
             );
-            setStatus(`Saved ${labelPathFor(entry)}`);
+            setStatus("Saved");
             return true;
           }
           if (!await ensureWritable()) {
@@ -2061,7 +2065,7 @@
           const writable = await handle.createWritable();
           await writable.write(text);
           await writable.close();
-          setStatus(`Saved ${labelPathFor(entry)}`);
+          setStatus("Saved");
           return true;
         } catch (error) {
           console.error(error);
