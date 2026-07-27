@@ -6,7 +6,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from .detect_gui import DEFAULT_MODEL, YoloDetector, draw_detections, put
+from .detect_gui import DEFAULT_MODEL, Detection, YoloDetector, draw_detections, put
 
 
 def add_detect_video_parser(subparsers: argparse._SubParsersAction[argparse.ArgumentParser]) -> None:
@@ -29,6 +29,12 @@ def add_detect_video_parser(subparsers: argparse._SubParsersAction[argparse.Argu
     parser.add_argument("--tile-width", type=int, default=2048, help="tiled 推理切片宽度")
     parser.add_argument("--tile-height", type=int, default=1216, help="tiled 推理切片高度")
     parser.add_argument("--tile-overlap", type=int, default=160, help="切片重叠像素")
+    parser.add_argument(
+        "--active-y-margin-ratio",
+        type=float,
+        default=0.0,
+        help="上下各忽略多少比例高度；0.2 表示只检测中间 60%%，水平保持全宽",
+    )
     parser.add_argument("--fourcc", default="mp4v", help="输出视频 FOURCC")
     parser.add_argument("--limit-frames", type=int, default=0, help="最多处理多少帧；0 表示全部")
     parser.add_argument("--stride", type=int, default=1, help="每隔多少帧跑一次 YOLO；跳过帧复用最近检测框")
@@ -60,6 +66,7 @@ def _cmd_detect_video(args: argparse.Namespace) -> int:
         print(f"output={output}")
         print(f"model={model}")
         print(f"tile={args.tile} imgsz={args.imgsz} stride={args.stride}")
+        print(f"active_y_margin_ratio={args.active_y_margin_ratio:g}")
         print(f"fourcc={args.fourcc} overwrite={args.overwrite}")
         return 0
 
@@ -90,6 +97,7 @@ def _cmd_detect_video(args: argparse.Namespace) -> int:
         fps = capture.get(cv2.CAP_PROP_FPS)
         if fps <= 0.0:
             fps = 30.0
+        active_y1, active_y2 = active_y_bounds(height, args.active_y_margin_ratio)
         writer = cv2.VideoWriter(
             str(output),
             cv2.VideoWriter_fourcc(*args.fourcc),
@@ -118,7 +126,11 @@ def _cmd_detect_video(args: argparse.Namespace) -> int:
         frame_index = 0
         while frame is not None:
             if frame_index % args.stride == 0 or not last_detections:
-                last_detections = detector.detect([frame])[0]
+                detection_frame = frame[active_y1:active_y2, :].copy()
+                last_detections = offset_detections(
+                    detector.detect([detection_frame])[0],
+                    y_offset=active_y1,
+                )
                 detection_runs += 1
             total_detections += len(last_detections)
 
@@ -169,6 +181,8 @@ def validate_args(args: argparse.Namespace, output: Path) -> None:
         raise ValueError("--limit-frames must be non-negative")
     if args.tile_overlap < 0:
         raise ValueError("--tile-overlap must be non-negative")
+    if not 0.0 <= args.active_y_margin_ratio < 0.5:
+        raise ValueError("--active-y-margin-ratio must be in [0, 0.5)")
     if len(args.fourcc) != 4:
         raise ValueError("--fourcc must contain exactly four characters, for example mp4v")
     if args.dry_run:
@@ -190,6 +204,29 @@ def validate_args(args: argparse.Namespace, output: Path) -> None:
 def read_frame(capture: Any) -> Any | None:
     ok, frame = capture.read()
     return frame if ok else None
+
+
+def active_y_bounds(height: int, margin_ratio: float) -> tuple[int, int]:
+    margin = int(round(height * margin_ratio))
+    y1 = min(max(0, margin), height - 1)
+    y2 = max(y1 + 1, height - margin)
+    return y1, min(height, y2)
+
+
+def offset_detections(detections: list[Detection], *, y_offset: int) -> list[Detection]:
+    if y_offset == 0:
+        return detections
+    return [
+        Detection(
+            x1=detection.x1,
+            y1=detection.y1 + y_offset,
+            x2=detection.x2,
+            y2=detection.y2 + y_offset,
+            confidence=detection.confidence,
+            class_id=detection.class_id,
+        )
+        for detection in detections
+    ]
 
 
 def draw_status_overlay(

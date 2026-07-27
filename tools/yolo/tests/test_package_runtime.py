@@ -15,6 +15,8 @@ from tennisbot_yolo.package import (
     verify_model_package,
 )
 from tennisbot_yolo.cli import resolve_cli_path
+from tennisbot_yolo.detect_gui import Detection
+from tennisbot_yolo.detect_video import active_y_bounds, offset_detections
 
 
 def read_json(path: Path) -> dict:
@@ -128,6 +130,8 @@ def test_detect_video_dry_run_does_not_require_model_or_detector_dependencies(tm
         "960",
         "--stride",
         "2",
+        "--active-y-margin-ratio",
+        "0.2",
     )
 
     assert result.returncode == 0
@@ -135,6 +139,21 @@ def test_detect_video_dry_run_does_not_require_model_or_detector_dependencies(tm
     assert f"source={source}" in result.stdout
     assert f"output={output}" in result.stdout
     assert "tile=True imgsz=960 stride=2" in result.stdout
+    assert "active_y_margin_ratio=0.2" in result.stdout
+
+
+def test_detect_video_active_y_bounds_and_offsets() -> None:
+    assert active_y_bounds(2160, 0.2) == (432, 1728)
+    assert active_y_bounds(2160, 0.0) == (0, 2160)
+
+    detections = [
+        Detection(x1=10.0, y1=20.0, x2=30.0, y2=40.0, confidence=0.75, class_id=0)
+    ]
+    shifted = offset_detections(detections, y_offset=432)
+
+    assert shifted == [
+        Detection(x1=10.0, y1=452.0, x2=30.0, y2=472.0, confidence=0.75, class_id=0)
+    ]
 
 
 def test_benchmark_roi_sample_dry_run_does_not_require_model_or_detector_dependencies(tmp_path: Path) -> None:
