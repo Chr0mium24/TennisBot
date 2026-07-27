@@ -267,6 +267,7 @@
     <button id="save" class="tool-button" type="button" title="Save current label">Save</button>
     <button id="clear" class="tool-button tool-button-danger" type="button" title="Clear current label">Clear</button>
     <button id="exclude" class="tool-button" type="button" title="Toggle unusable sample (X)">X</button>
+    <button id="autoNext" class="tool-button" type="button" title="Toggle automatic next image after drawing a box">Auto Next</button>
     <button id="autoDetect" class="tool-button" type="button" title="Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)">Auto</button>
     <button id="modelDetect" class="tool-button" type="button" title="Model annotate current view and go next (M)">Model</button>
     <button id="panMode" class="tool-button" type="button" title="Toggle one-finger pan mode">Pan</button>
@@ -304,6 +305,7 @@
       const RECT_STRETCH_MIN_SCREEN = 18;
       const SELECTION_STORAGE_KEY = "tennis-yolo-selection";
       const AUTO_STORAGE_KEY = "tennis-yolo-auto-annotate";
+      const AUTO_NEXT_STORAGE_KEY = "tennis-yolo-auto-next";
       const SIDEBAR_STORAGE_KEY = "tennis-yolo-sidebar-open";
       const AUTO_MAX_DIM = 1280;
       const AUTO_MOTION_RADIUS = 2;
@@ -321,6 +323,7 @@
         save: document.getElementById("save"),
         clear: document.getElementById("clear"),
         exclude: document.getElementById("exclude"),
+        autoNext: document.getElementById("autoNext"),
         autoDetect: document.getElementById("autoDetect"),
         modelDetect: document.getElementById("modelDetect"),
         panMode: document.getElementById("panMode"),
@@ -349,6 +352,7 @@
       let box = null;
       let drag = null;
       let isSpaceDown = false;
+      let autoNextEnabled = readAutoNextEnabled();
       let autoAnnotateEnabled = readAutoAnnotateEnabled();
       let sidebarOpen = readSidebarOpen();
       let panModeEnabled = false;
@@ -443,6 +447,22 @@
         }
       }
 
+      function readAutoNextEnabled() {
+        try {
+          return window.localStorage.getItem(AUTO_NEXT_STORAGE_KEY) !== "0";
+        } catch (error) {
+          return true;
+        }
+      }
+
+      function writeAutoNextEnabled(enabled) {
+        try {
+          window.localStorage.setItem(AUTO_NEXT_STORAGE_KEY, enabled ? "1" : "0");
+        } catch (error) {
+          // Local storage can be unavailable in restrictive browser modes.
+        }
+      }
+
       function defaultSidebarOpen() {
         return !window.matchMedia("(max-width: 760px)").matches;
       }
@@ -476,6 +496,14 @@
         buttons.autoDetect.title = autoAnnotateEnabled
           ? "Auto annotation is on: motion difference + HSV on new images (T); center current box or candidate (C)"
           : "Auto annotate new images from motion difference and HSV (T); center current box or candidate (C)";
+      }
+
+      function updateAutoNextButton() {
+        buttons.autoNext.classList.toggle("tool-button-active", autoNextEnabled);
+        buttons.autoNext.textContent = autoNextEnabled ? "Next On" : "Next Off";
+        buttons.autoNext.title = autoNextEnabled
+          ? "Drawing a box saves and automatically loads the next image"
+          : "Drawing a box saves and stays on the current image";
       }
 
       function updateSidebarButton() {
@@ -520,6 +548,13 @@
         }
         setStatus("Auto annotation on");
         await autoAnnotateCurrent("toggle");
+      }
+
+      function toggleAutoNext() {
+        autoNextEnabled = !autoNextEnabled;
+        writeAutoNextEnabled(autoNextEnabled);
+        updateUi();
+        setStatus(autoNextEnabled ? "Auto next on" : "Auto next off");
       }
 
       function isFileSystemAccessReady() {
@@ -934,10 +969,12 @@
         buttons.save.disabled = currentIndex < 0 || !labelsAreWritable();
         buttons.clear.disabled = currentIndex < 0 || !labelsAreWritable();
         buttons.exclude.disabled = currentIndex < 0 || !backendMode;
+        buttons.autoNext.disabled = currentIndex < 0;
         buttons.autoDetect.disabled = !currentImage;
         buttons.modelDetect.disabled = !currentImage || !backendMode;
         updateSidebarButton();
         updateExcludeButton();
+        updateAutoNextButton();
         updateAutoAnnotateButton();
         updatePanModeButton();
         buttons.zoomOut.disabled = !currentImage || viewport.zoom <= MIN_ZOOM;
@@ -2470,8 +2507,10 @@
         render();
         if (finishedType === "draw") {
           const saved = await saveCurrent();
-          if (saved) {
+          if (saved && autoNextEnabled) {
             await go(1);
+          } else if (saved) {
+            setStatus("Saved; auto next off");
           }
         } else {
           await saveCurrent();
@@ -2536,6 +2575,7 @@
       buttons.exclude.addEventListener("click", () => {
         toggleExcluded();
       });
+      buttons.autoNext.addEventListener("click", toggleAutoNext);
 
       document.addEventListener("keydown", async (event) => {
         if (isEditableTarget(event.target)) {
