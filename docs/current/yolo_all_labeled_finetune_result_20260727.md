@@ -82,6 +82,8 @@ Best epoch by `mAP50-95` in `results.csv` was epoch 10.
 Test video:
 `/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2.mkv`
 
+### Confidence 0.20
+
 Output video:
 `/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2_all_labeled_finetune_conf020_yolo_boxes.mp4`
 
@@ -111,6 +113,37 @@ That frame still contains one visible low-confidence false positive, but the
 overall box rate is much lower than the previous checkpoints on this same cam2
 video.
 
+### Confidence 0.10
+
+Output video:
+`/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2_all_labeled_finetune_conf010_yolo_boxes.mp4`
+
+Inference config:
+
+- Model: all-labeled fine-tune `best.pt`
+- Confidence: `0.1`
+- Tiled inference: enabled
+- CUDA device: `0`
+
+Output stats:
+
+| item | value |
+| --- | ---: |
+| frames | 469 |
+| detection runs | 469 |
+| average detections/frame | 0.437 |
+| elapsed seconds | 45.12 |
+| output width | 3840 |
+| output height | 2160 |
+| output fps | 30 |
+| output duration seconds | 15.634 |
+| output size bytes | 77153756 |
+
+Spot check frame at 8 seconds rendered correctly at 4K with detection overlay.
+The sampled frame still showed one detection box. Lowering confidence from
+`0.20` to `0.10` increased the same-video average box rate from `0.313` to
+`0.437` detections/frame.
+
 ## Comparison
 
 Previous same-video `conf=0.2` readouts:
@@ -119,7 +152,8 @@ Previous same-video `conf=0.2` readouts:
 | --- | ---: | --- |
 | `132519/cam1` 10-epoch checkpoint | 3.418 | higher false-positive box rate on cam2 |
 | targeted `neg10` checkpoint | 2.725 | reduced boxes but worse validation metrics |
-| all-labeled checkpoint from this run | 0.313 | best validation and lowest same-video box rate so far |
+| all-labeled checkpoint from this run, `conf=0.20` | 0.313 | best validation and lowest same-video box rate so far |
+| all-labeled checkpoint from this run, `conf=0.10` | 0.437 | slightly more permissive readout with still-low same-video box rate |
 
 The new all-labeled fine-tune is the strongest readout so far for this dataset
 state. It should still be reviewed on positive flight clips before replacing the
