@@ -34,6 +34,10 @@ class Detection:
     def area(self) -> float:
         return max(0.0, self.x2 - self.x1) * max(0.0, self.y2 - self.y1)
 
+    @property
+    def conf(self) -> float:
+        return self.confidence
+
 
 class YoloDetector:
     def __init__(

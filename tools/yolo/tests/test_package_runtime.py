@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import subprocess
@@ -16,7 +17,7 @@ from tennisbot_yolo.package import (
 )
 from tennisbot_yolo.cli import resolve_cli_path
 from tennisbot_yolo.detect_gui import Detection
-from tennisbot_yolo.detect_video import active_y_bounds, offset_detections
+from tennisbot_yolo.detect_video import active_y_bounds, build_roi_track_config, offset_detections
 
 
 def read_json(path: Path) -> dict:
@@ -140,6 +141,35 @@ def test_detect_video_dry_run_does_not_require_model_or_detector_dependencies(tm
     assert f"output={output}" in result.stdout
     assert "tile=True imgsz=960 stride=2" in result.stdout
     assert "active_y_margin_ratio=0.2" in result.stdout
+    assert "track_roi=False" in result.stdout
+
+
+def test_detect_video_track_roi_dry_run_does_not_require_model_or_detector_dependencies(tmp_path: Path) -> None:
+    source = tmp_path / "input.mp4"
+    output = tmp_path / "input_boxes.mp4"
+
+    result = run_cli(
+        "detect-video",
+        str(source),
+        "--dry-run",
+        "--output",
+        str(output),
+        "--tile",
+        "--imgsz",
+        "1024",
+        "--tile-width",
+        "1024",
+        "--tile-height",
+        "576",
+        "--track-roi",
+        "--roi-expanded-width",
+        "1280",
+        "--roi-expanded-height",
+        "720",
+    )
+
+    assert result.returncode == 0
+    assert "track_roi=True roi=1024x576 expanded=1280x720 roi_imgsz=1024" in result.stdout
 
 
 def test_detect_video_active_y_bounds_and_offsets() -> None:
@@ -154,6 +184,42 @@ def test_detect_video_active_y_bounds_and_offsets() -> None:
     assert shifted == [
         Detection(x1=10.0, y1=452.0, x2=30.0, y2=472.0, confidence=0.75, class_id=0)
     ]
+    shifted_xy = offset_detections(detections, x_offset=100, y_offset=432)
+
+    assert shifted_xy == [
+        Detection(x1=110.0, y1=452.0, x2=130.0, y2=472.0, confidence=0.75, class_id=0)
+    ]
+    assert detections[0].conf == 0.75
+
+
+def test_detect_video_roi_track_config_defaults_to_tile_profile() -> None:
+    parser = argparse.ArgumentParser()
+    subparsers = parser.add_subparsers()
+    from tennisbot_yolo.detect_video import add_detect_video_parser
+
+    add_detect_video_parser(subparsers)
+    args = parser.parse_args(
+        [
+            "detect-video",
+            "/tmp/input.mp4",
+            "--dry-run",
+            "--tile-width",
+            "1024",
+            "--tile-height",
+            "576",
+            "--imgsz",
+            "960",
+            "--track-roi",
+        ]
+    )
+
+    config = build_roi_track_config(args)
+
+    assert config.roi_width == 1024
+    assert config.roi_height == 576
+    assert config.roi_imgsz == 960
+    assert config.expanded_width == 1365
+    assert config.expanded_height == 768
 
 
 def test_benchmark_roi_sample_dry_run_does_not_require_model_or_detector_dependencies(tmp_path: Path) -> None:
