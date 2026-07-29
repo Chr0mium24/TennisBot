@@ -277,6 +277,35 @@ events.ndjson      运行事件和错误
 这些文件用于复盘：能同时对齐双路视频、底盘位置、YOLO 结果、双目三角化结果
 和最终 `/target/raw`。
 
+## 先录制再分析
+
+当实时推理跟不上相机帧率、只需要验证视觉算法而不执行接球时，可以先完整录制
+一段双目视频，录完后再逐帧运行 YOLO 和双目三角化：
+
+```bash
+uv run scripts/vision-diagnostic.py capture-analyze \
+  --duration 5 \
+  --session vision_check01
+```
+
+采集阶段使用 ffmpeg 直接复制相机 MJPEG 流，不运行 YOLO，也不启动
+`target_manager`。分析阶段默认处理每个左右帧序号对，并生成：
+
+```text
+runs/vision-diagnostic/vision_check01/
+  pipeline.json
+  capture/<recording-session>/       原始双目 MKV 和采集时间戳
+  analysis/result/
+    replay.ndjson                    每帧检测、三角化和候选拒绝原因
+    triangulation.ndjson             成功三角化的相机坐标点
+    trajectory.ndjson                离线诊断轨迹
+    overlay.mp4                      检测与三角化叠加视频
+    summary.json                     整体检测率、匹配率、耗时和深度统计
+```
+
+该命令只做离线视觉诊断，不发布 `/target/raw`，不能视为真实 ROS/底盘接球
+闭环验证。使用 `--dry-run` 可以只检查两阶段命令，不打开相机。
+
 ## 手动分开启动
 
 不用 launcher 也可以分两个终端手动跑。

@@ -210,6 +210,7 @@ def run_offline_stereo_replay(args: Any) -> int:
 
         sink = None
         session_dir = None
+        replay_file = None
         trajectory_file = None
         if args.record:
             sink = TestRecordingSink(
@@ -222,6 +223,7 @@ def run_offline_stereo_replay(args: Any) -> int:
                 test_kind="replay",
             )
             session_dir = sink.session_dir
+            replay_file = (session_dir / "replay.ndjson").open("a", encoding="utf-8", buffering=1)
             if args.predict_trajectory:
                 trajectory_file = (session_dir / "trajectory.ndjson").open("a", encoding="utf-8", buffering=1)
 
@@ -253,6 +255,8 @@ def run_offline_stereo_replay(args: Any) -> int:
             record = replay_payload(pair, left_detections, right_detections, match, matcher.last_diagnostics, latency_ms, prediction)
             summary.add(record, match, latency_ms)
             records.append(record)
+            if replay_file is not None:
+                replay_file.write(json.dumps(record, sort_keys=True) + "\n")
 
             overlay = None
             if args.gui or args.record_overlay:
@@ -324,6 +328,8 @@ def run_offline_stereo_replay(args: Any) -> int:
         left_cap.release()
         right_cap.release()
         cv2.destroyAllWindows()
+        if "replay_file" in locals() and replay_file is not None:
+            replay_file.close()
         if "trajectory_file" in locals() and trajectory_file is not None:
             trajectory_file.close()
         if "sink" in locals() and sink is not None:
@@ -496,6 +502,7 @@ def summary_payload(
         "model": str(args.model),
         "session_dir": None if session_dir is None else str(session_dir),
         "overlay_video": None if session_dir is None or not args.record_overlay else str(session_dir / "overlay.mp4"),
+        "per_frame_diagnostics": None if session_dir is None else str(session_dir / "replay.ndjson"),
         "frame_start": args.frame_start,
         "frame_end": args.frame_end,
         "frame_end_inclusive": True,
