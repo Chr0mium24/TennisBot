@@ -9,12 +9,22 @@ from tennisbot_vision_runtime.geometry import (
     apply_transform,
     camera_point_to_field,
     mat_vec_mul,
+    replay_frame_stamp_ns,
     rpy_matrix,
 )
 from tennisbot_vision_runtime.trajectory import BallObservation, TrajectoryPrediction, predict_target
 
 
 class CoordinateFrameParityTest(unittest.TestCase):
+    def test_video_replay_uses_source_frame_timeline(self) -> None:
+        start_ns = 1_750_000_000_000_000_000
+
+        self.assertEqual(replay_frame_stamp_ns(start_ns, 0, 30.0), start_ns)
+        self.assertEqual(
+            replay_frame_stamp_ns(start_ns, 30, 30.0),
+            start_ns + 1_000_000_000,
+        )
+
     def test_field_algorithm_matches_legacy_cartesian_algorithm_after_frame_conversion(self) -> None:
         chassis_from_camera = Transform3D(
             translation_m=(0.12, -0.03, 0.64),

@@ -21,11 +21,15 @@ from rclpy.node import Node
 from rclpy.qos import HistoryPolicy, QoSProfile, ReliabilityPolicy
 from target_msgs.msg import ChassisPosition, RawTarget
 
-from .geometry import PoseSample, Transform3D, camera_point_to_field
+from .geometry import PoseSample, Transform3D, camera_point_to_field, replay_frame_stamp_ns
 from .trajectory import BallObservation, predict_target, seconds_to_duration
 
 
 NANOSECONDS_PER_SECOND = 1_000_000_000
+
+
+class EndOfStereoInput(RuntimeError):
+    pass
 
 
 def finite_float(value: object, *, name: str) -> float:
@@ -110,6 +114,8 @@ class VisionRuntimeNode(Node):
         self.declare_parameter("runtime_log_video_fourcc", "mp4v")
         self.declare_parameter("allow_missing_yaw", False)
         self.declare_parameter("fallback_yaw_rad", 0.0)
+        self.declare_parameter("video_replay", False)
+        self.declare_parameter("freeze_chassis_pose", False)
 
         self._enable_camera = bool(self.get_parameter("enable_camera").value)
         self._dry_run = bool(self.get_parameter("dry_run").value)
@@ -136,6 +142,9 @@ class VisionRuntimeNode(Node):
         self._max_abs_target_y = self._positive("max_abs_target_y")
         self._allow_missing_yaw = bool(self.get_parameter("allow_missing_yaw").value)
         self._fallback_yaw_rad = float(self.get_parameter("fallback_yaw_rad").value)
+        self._video_replay = bool(self.get_parameter("video_replay").value)
+        self._freeze_chassis_pose = bool(self.get_parameter("freeze_chassis_pose").value)
+        self._frozen_chassis_pose: PoseSample | None = None
         self._camera_transform = Transform3D(
             translation_m=self._float_vector("camera_translation_m", length=3),
             rotation_rpy_rad=self._float_vector("camera_rotation_rpy_rad", length=3),
@@ -195,6 +204,8 @@ class VisionRuntimeNode(Node):
                 "fallback_yaw_rad": self._fallback_yaw_rad,
                 "initial_task_id": self._task_id,
                 "single_task_mode": self._single_task_mode,
+                "video_replay": self._video_replay,
+                "freeze_chassis_pose": self._freeze_chassis_pose,
                 "raw_target_topic": str(self.get_parameter("raw_target_topic").value),
             },
         )
@@ -255,10 +266,29 @@ class VisionRuntimeNode(Node):
             except Exception as exc:  # noqa: BLE001 - keep ROS node alive after setup failures.
                 self._camera_failed = True
                 self.get_logger().error(f"camera runtime setup failed: {exc}")
+                self._runtime_logger.record_event(
+                    "camera_runtime_setup_failed",
+                    {"reason": str(exc)},
+                )
+                if self._video_replay and self._single_task_mode:
+                    self._complete_single_task(
+                        "camera_runtime_setup_failed",
+                        self.get_clock().now().nanoseconds,
+                    )
                 return
 
         try:
             sample = self._runtime.read_sample(self.get_clock().now)
+        except EndOfStereoInput as exc:
+            self._runtime_logger.record_event(
+                "video_replay_complete",
+                {
+                    "reason": str(exc),
+                    "last_observation_ns": self._last_observation_ns,
+                },
+            )
+            self._complete_single_task("video_replay_complete", self.get_clock().now().nanoseconds)
+            return
         except Exception as exc:  # noqa: BLE001 - camera/runtime exceptions are external IO failures.
             self.get_logger().warning(f"dropped stereo frame: {exc}")
             self._runtime_logger.record_event("dropped_stereo_frame", {"reason": str(exc)})
@@ -266,7 +296,17 @@ class VisionRuntimeNode(Node):
             return
 
         capture_ns = sample.capture_ns
-        pose, closest_pose, pose_delta_ns = self._closest_pose_with_delta(capture_ns)
+        if self._freeze_chassis_pose and self._frozen_chassis_pose is not None:
+            pose = self._frozen_chassis_pose
+            closest_pose = pose
+            pose_delta_ns = pose.stamp_ns - capture_ns
+        else:
+            pose_lookup_ns = (
+                self.get_clock().now().nanoseconds
+                if self._video_replay and self._freeze_chassis_pose
+                else capture_ns
+            )
+            pose, closest_pose, pose_delta_ns = self._closest_pose_with_delta(pose_lookup_ns)
         if pose is None:
             if self._allow_missing_yaw:
                 pose = PoseSample(
@@ -298,6 +338,12 @@ class VisionRuntimeNode(Node):
                 )
                 self._log_waiting("dropping frame without a recent chassis pose")
                 return
+        if self._freeze_chassis_pose and self._frozen_chassis_pose is None:
+            self._frozen_chassis_pose = pose
+            self._runtime_logger.record_event(
+                "chassis_pose_frozen",
+                {"field_pose": pose_to_dict(pose)},
+            )
 
         field_point = camera_point_to_field(
             sample.point_camera_m,
@@ -353,7 +399,11 @@ class VisionRuntimeNode(Node):
             return
 
         msg = RawTarget()
-        msg.capture_stamp = sample.capture_stamp
+        msg.capture_stamp = (
+            self.get_clock().now().to_msg()
+            if self._video_replay
+            else sample.capture_stamp
+        )
         msg.task_id = self._task_id
         msg.sequence_id = self._sequence_id
         msg.target_x = prediction.target_x
@@ -467,6 +517,13 @@ def duration_to_nanoseconds(duration: Any) -> int:
 
 def time_to_nanoseconds(stamp: Time) -> int:
     return int(stamp.sec) * NANOSECONDS_PER_SECOND + int(stamp.nanosec)
+
+
+def nanoseconds_to_time(stamp_ns: int) -> Time:
+    stamp = Time()
+    stamp.sec = int(stamp_ns // NANOSECONDS_PER_SECOND)
+    stamp.nanosec = int(stamp_ns % NANOSECONDS_PER_SECOND)
+    return stamp
 
 
 def stamp_to_dict(stamp: Time) -> dict[str, int]:
@@ -629,6 +686,8 @@ class RuntimeRunLogger:
                 "chassis_position_frame": "field",
                 "initial_task_id": int(node.get_parameter("initial_task_id").value),
                 "single_task_mode": bool(node.get_parameter("single_task_mode").value),
+                "video_replay": bool(node.get_parameter("video_replay").value),
+                "freeze_chassis_pose": bool(node.get_parameter("freeze_chassis_pose").value),
             },
             "files": {
                 "left_video": "left.mp4",
@@ -659,6 +718,10 @@ class RuntimeRunLogger:
         if self.session_dir is None:
             raise RuntimeError("runtime log session directory is not available")
         return (self.session_dir / name).open("a", encoding="utf-8", buffering=1)
+
+    @property
+    def next_frame_id(self) -> int:
+        return self._frame_id
 
     def record_frame(
         self,
@@ -841,6 +904,8 @@ class CameraRuntime:
         calibration_package: Path,
         width: int,
         height: int,
+        video_replay: bool,
+        source_fps: float,
     ) -> None:
         self.cv2 = cv2_module
         self.left_capture = left_capture
@@ -852,6 +917,9 @@ class CameraRuntime:
         self.calibration_package = calibration_package
         self.width = width
         self.height = height
+        self.video_replay = video_replay
+        self.source_fps = source_fps
+        self._replay_start_ns: int | None = None
 
     @classmethod
     def from_node(cls, node: VisionRuntimeNode) -> CameraRuntime:
@@ -864,6 +932,7 @@ class CameraRuntime:
         height = int(node.get_parameter("height").value)
         fps = finite_float(node.get_parameter("fps").value, name="fps")
         fourcc = str(node.get_parameter("fourcc").value)
+        video_replay = bool(node.get_parameter("video_replay").value)
         if width <= 0 or height <= 0 or fps <= 0.0:
             raise ValueError("camera width, height, and fps must be positive")
         if len(fourcc) != 4:
@@ -938,6 +1007,7 @@ class CameraRuntime:
             height,
             fps,
             fourcc,
+            video_replay=video_replay,
         )
         right = open_capture(
             cv2,
@@ -946,10 +1016,15 @@ class CameraRuntime:
             height,
             fps,
             fourcc,
+            video_replay=video_replay,
         )
-        for _ in range(max(0, int(node.get_parameter("warmup_frames").value))):
-            left.read()
-            right.read()
+        if not video_replay:
+            for _ in range(max(0, int(node.get_parameter("warmup_frames").value))):
+                left.read()
+                right.read()
+        source_fps = float(left.get(cv2.CAP_PROP_FPS) or fps) if video_replay else fps
+        if source_fps <= 0.0:
+            source_fps = fps
 
         node.get_logger().info(
             "camera runtime opened: left=%s right=%s %dx%d@%.1f detector=%s roi_tracking=%s"
@@ -974,22 +1049,42 @@ class CameraRuntime:
             calibration_package=calibration_package,
             width=width,
             height=height,
+            video_replay=video_replay,
+            source_fps=source_fps,
         )
 
     def read_sample(self, stamp_factory: Callable[[], Any]) -> StereoSample:
         left_ok, left_frame = self.left_capture.read()
         right_ok, right_frame = self.right_capture.read()
-        capture_time = stamp_factory()
         if not left_ok or not right_ok:
+            if self.video_replay:
+                raise EndOfStereoInput(
+                    f"video replay ended: left_ok={left_ok} right_ok={right_ok}"
+                )
             raise RuntimeError(f"camera read failed: left_ok={left_ok} right_ok={right_ok}")
         if left_frame.shape[:2] != right_frame.shape[:2]:
             raise RuntimeError(
                 f"stereo frame sizes differ: left={left_frame.shape[:2]} right={right_frame.shape[:2]}"
             )
 
+        capture_time = stamp_factory()
+        frame_sequence = self.logger.next_frame_id
+        if self.video_replay:
+            if self._replay_start_ns is None:
+                self._replay_start_ns = int(capture_time.nanoseconds)
+            capture_ns = replay_frame_stamp_ns(
+                self._replay_start_ns,
+                frame_sequence,
+                self.source_fps,
+            )
+            capture_stamp = nanoseconds_to_time(capture_ns)
+        else:
+            capture_ns = int(capture_time.nanoseconds)
+            capture_stamp = capture_time.to_msg()
+
         frame_id = self.logger.record_frame(
             cv2_module=self.cv2,
-            capture_stamp=capture_time.to_msg(),
+            capture_stamp=capture_stamp,
             left_frame=left_frame,
             right_frame=right_frame,
         )
@@ -1014,7 +1109,7 @@ class CameraRuntime:
             tracking_status = get_tracking_status()
         self.logger.record_yolo(
             frame_id=frame_id,
-            capture_stamp=capture_time.to_msg(),
+            capture_stamp=capture_stamp,
             left_detections=left_detections,
             right_detections=right_detections,
             match=match,
@@ -1026,8 +1121,8 @@ class CameraRuntime:
         point = match.point_3d_m
         return StereoSample(
             frame_id=frame_id,
-            capture_stamp=capture_time.to_msg(),
-            capture_ns=int(capture_time.nanoseconds),
+            capture_stamp=capture_stamp,
+            capture_ns=capture_ns,
             point_camera_m=(float(point[0]), float(point[1]), float(point[2])),
             confidence=float(match.confidence),
         )
@@ -1040,11 +1135,20 @@ def open_capture(
     height: int,
     fps: float,
     fourcc: str,
+    *,
+    video_replay: bool = False,
 ) -> Any:
     source: int | str = int(device) if device.isdecimal() else device
-    capture = cv2_module.VideoCapture(source, cv2_module.CAP_V4L2)
+    capture = (
+        cv2_module.VideoCapture(source)
+        if video_replay
+        else cv2_module.VideoCapture(source, cv2_module.CAP_V4L2)
+    )
     if not capture.isOpened():
-        raise RuntimeError(f"cannot open camera device: {device}")
+        kind = "video file" if video_replay else "camera device"
+        raise RuntimeError(f"cannot open {kind}: {device}")
+    if video_replay:
+        return capture
     capture.set(cv2_module.CAP_PROP_FOURCC, cv2_module.VideoWriter_fourcc(*fourcc))
     capture.set(cv2_module.CAP_PROP_FRAME_WIDTH, width)
     capture.set(cv2_module.CAP_PROP_FRAME_HEIGHT, height)

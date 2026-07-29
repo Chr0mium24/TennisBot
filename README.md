@@ -50,7 +50,13 @@ processes:
 uv run scripts/vision-runtime.py run
 uv run scripts/vision-runtime.py run --record --session test01 --tile
 uv run scripts/vision-runtime.py task --task-id 42 --session catch42 --tile
+uv run scripts/vision-runtime.py capture-task --task-id 42 --capture-duration 5 --session control01
 ```
+
+`capture-task` records while the chassis remains stationary, then starts the
+real vision runtime and external target manager against the recorded clip. It
+controls the real chassis after capture, but does not validate real-time
+catching latency.
 
 Inspect the runtime topics:
 

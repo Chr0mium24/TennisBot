@@ -277,34 +277,49 @@ events.ndjson      运行事件和错误
 这些文件用于复盘：能同时对齐双路视频、底盘位置、YOLO 结果、双目三角化结果
 和最终 `/target/raw`。
 
-## 先录制再分析
+## 原地录制后控制底盘
 
-当实时推理跟不上相机帧率、只需要验证视觉算法而不执行接球时，可以先完整录制
-一段双目视频，录完后再逐帧运行 YOLO 和双目三角化：
+当实时推理跟不上相机帧率，但需要验证正式视觉算法最终能否通过 ROS 控制真实
+底盘时，使用 `capture-task`：
 
 ```bash
-uv run scripts/vision-diagnostic.py capture-analyze \
-  --duration 5 \
-  --session vision_check01
+uv run scripts/vision-runtime.py capture-task \
+  --task-id 42 \
+  --capture-duration 5 \
+  --session control_check01
 ```
 
-采集阶段使用 ffmpeg 直接复制相机 MJPEG 流，不运行 YOLO，也不启动
-`target_manager`。分析阶段默认处理每个左右帧序号对，并生成：
+执行顺序：
 
 ```text
-runs/vision-diagnostic/vision_check01/
-  pipeline.json
-  capture/<recording-session>/       原始双目 MKV 和采集时间戳
-  analysis/result/
-    replay.ndjson                    每帧检测、三角化和候选拒绝原因
-    triangulation.ndjson             成功三角化的相机坐标点
-    trajectory.ndjson                离线诊断轨迹
-    overlay.mp4                      检测与三角化叠加视频
-    summary.json                     整体检测率、匹配率、耗时和深度统计
+底盘保持原地
+  -> 双目相机以原始帧率录制 5 秒
+  -> 关闭相机录制
+  -> 启动真实 target_manager
+  -> 录像进入正式 vision_runtime
+  -> YOLO / ROI / 双目三角化 / field 坐标 / 正式轨迹预测
+  -> 发布 /target/raw
+  -> /target/managed
+  -> 真实底盘控制链路
 ```
 
-该命令只做离线视觉诊断，不发布 `/target/raw`，不能视为真实 ROS/底盘接球
-闭环验证。使用 `--dry-run` 可以只检查两阶段命令，不打开相机。
+回放会使用录像帧率构造视觉轨迹时间轴，并在第一帧有效观测时冻结当时收到的
+真实底盘 field pose。这样底盘响应早期目标后，后续旧画面不会错误套用已经变化
+的底盘位姿。发布 `/target/raw` 时使用当前 ROS 时间，避免仅因离线处理较慢而被
+外部管理器当作过期消息。
+
+该模式会真实控制底盘。开始前必须确认底盘原地静止、控制后端正在发布
+`/robot/chassis_position`、运动区域无人且急停可用。它验证真实视觉到控制链路，
+但由于球早已落地，不能视为实时接球验证。
+
+运行记录保存在：
+
+```text
+runs/vision-runtime/control_check01/
+  capture/               原始双目录像
+  runtime/               正式运行时逐帧日志
+  capture_task.json      本次录制和控制任务清单
+```
 
 ## 手动分开启动
 

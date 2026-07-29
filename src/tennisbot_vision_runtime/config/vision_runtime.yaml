@@ -8,6 +8,10 @@ vision_runtime:
     runtime_rate_hz: 30.0
     enable_camera: true
     dry_run: false
+    # capture-task sets these for delayed processing of a recorded clip.
+    # Normal live-camera runtime keeps both false.
+    video_replay: false
+    freeze_chassis_pose: false
 
     # Runtime stereo tool import path. In the repo workspace this points to the
     # existing OpenCV stereo code; deployments can override it or install the

@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+import json
 import os
 import signal
 import subprocess
 import sys
 import threading
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from datetime import datetime
 from pathlib import Path
 
 from process_utils import REPO_ROOT, display_command, parse_devices, process_env, require_value, shell_quote
@@ -43,6 +45,10 @@ class Options:
     yolo_device: str | None = None
     allow_missing_yaw: bool = False
     fallback_yaw: str | None = None
+    capture_duration: float = 5.0
+    video_replay: bool = False
+    freeze_chassis_pose: bool = False
+    skip_camera_controls: bool = False
     extra_params: list[str] = field(default_factory=list)
 
 
@@ -62,23 +68,31 @@ def main(argv: list[str]) -> int:
 
 
 def run(options: Options) -> int:
+    if options.command == "capture-task":
+        return run_capture_task(options)
+    return run_runtime(options)
+
+
+def run_runtime(options: Options) -> int:
     vision_runtime = wrap_ros_command(build_vision_runtime_command(options), options)
     manager_command = build_manager_command(options)
     manager = None if manager_command is None else wrap_ros_command(manager_command, options)
     devices = camera_devices(options)
 
     if options.dry_run:
-        print(display_command(["uv", "run", "scripts/camera.py", "controls", "apply", "stereo", "--profile", "runtime", "--dry-run"]))
+        if not options.skip_camera_controls:
+            print(display_command(["uv", "run", "scripts/camera.py", "controls", "apply", "stereo", "--profile", "runtime", "--dry-run"]))
         if manager is not None:
             print(display_command(manager))
         print(display_command(vision_runtime))
         return 0
 
-    if options.devices or options.left_device or options.right_device:
-        print("warning: runtime device overrides do not change canonical camera control targets", file=sys.stderr)
-    controls_code = run_camera_controls()
-    if controls_code != 0:
-        return controls_code
+    if not options.skip_camera_controls:
+        if options.devices or options.left_device or options.right_device:
+            print("warning: runtime device overrides do not change canonical camera control targets", file=sys.stderr)
+        controls_code = run_camera_controls()
+        if controls_code != 0:
+            return controls_code
 
     procs: list[subprocess.Popen[bytes]] = []
     if manager is not None:
@@ -102,6 +116,135 @@ def run(options: Options) -> int:
         restore_signals(previous_handlers)
 
 
+def run_capture_task(options: Options) -> int:
+    session = options.session or "capture_task_" + datetime.now().strftime("%Y%m%d_%H%M%S")
+    root = (REPO_ROOT / options.log_root).resolve() if not Path(options.log_root).is_absolute() else Path(options.log_root)
+    session_root = root / session
+    capture_root = session_root / "capture"
+    if session_root.exists() and not options.dry_run:
+        raise RuntimeError(f"capture-task session already exists: {session_root}")
+
+    left_device, right_device = camera_devices(options)
+    capture_command = [
+        "uv",
+        "run",
+        "scripts/record.py",
+        "stereo",
+        "--duration",
+        format(options.capture_duration, "g"),
+        "--out-root",
+        str(capture_root),
+        "--devices",
+        f"{left_device},{right_device}",
+        "--no-preview",
+        "--parallel",
+        "--soft-sync",
+    ]
+    if options.dry_run:
+        print(display_command([*capture_command, "--dry-run"]))
+        placeholder = capture_root / "<recording-session>"
+        replay_options = capture_task_runtime_options(
+            options,
+            session_root=session_root,
+            left_video=placeholder / "<left-video>.mkv",
+            right_video=placeholder / "<right-video>.mkv",
+        )
+        return run_runtime(replay_options)
+
+    capture_code = subprocess.run(
+        capture_command,
+        cwd=REPO_ROOT,
+        env=process_env(),
+        check=False,
+    ).returncode
+    if capture_code != 0:
+        return capture_code
+
+    recording = find_single_recording(capture_root)
+    left_video, right_video = recording_videos(recording)
+    replay_options = capture_task_runtime_options(
+        options,
+        session_root=session_root,
+        left_video=left_video,
+        right_video=right_video,
+    )
+    runtime_code = run_runtime(replay_options)
+    manifest = {
+        "schema_version": "tennisbot.capture_task.v1",
+        "created_at_local": datetime.now().isoformat(timespec="seconds"),
+        "real_chassis_control": True,
+        "real_time_catching_validation": False,
+        "capture_duration_s": options.capture_duration,
+        "recording": str(recording),
+        "runtime_log": str(session_root / "runtime"),
+        "left_video": str(left_video),
+        "right_video": str(right_video),
+        "runtime_exit_code": runtime_code,
+    }
+    (session_root / "capture_task.json").write_text(
+        json.dumps(manifest, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    return runtime_code
+
+
+def capture_task_runtime_options(
+    options: Options,
+    *,
+    session_root: Path,
+    left_video: Path,
+    right_video: Path,
+) -> Options:
+    return replace(
+        options,
+        command="task",
+        record=True,
+        single_task=True,
+        log_root=str(session_root),
+        session="runtime",
+        video=False,
+        devices=None,
+        left_device=str(left_video),
+        right_device=str(right_video),
+        video_replay=True,
+        freeze_chassis_pose=True,
+        skip_camera_controls=True,
+        allow_missing_yaw=False,
+        fallback_yaw=None,
+    )
+
+
+def find_single_recording(capture_root: Path) -> Path:
+    sessions = sorted(path.parent for path in capture_root.glob("*/session.json"))
+    if len(sessions) != 1:
+        raise RuntimeError(f"expected one recording under {capture_root}, found {len(sessions)}")
+    return sessions[0]
+
+
+def recording_videos(recording: Path) -> tuple[Path, Path]:
+    payload = json.loads((recording / "session.json").read_text(encoding="utf-8"))
+    streams = payload.get("streams")
+    if not isinstance(streams, dict):
+        raise RuntimeError(f"recording has no streams mapping: {recording}")
+    return (
+        resolve_recorded_stream(recording, streams.get("cam1")),
+        resolve_recorded_stream(recording, streams.get("cam2")),
+    )
+
+
+def resolve_recorded_stream(recording: Path, value: object) -> Path:
+    if isinstance(value, dict):
+        value = next((value[key] for key in ("file", "path", "output") if key in value), None)
+    if not isinstance(value, str):
+        raise RuntimeError(f"invalid recording stream entry: {value!r}")
+    path = Path(value)
+    if not path.is_absolute():
+        path = recording / path
+    if not path.is_file():
+        raise RuntimeError(f"recorded stream does not exist: {path}")
+    return path
+
+
 def build_vision_runtime_command(options: Options) -> list[str]:
     params: list[str] = []
     add_param(params, "runtime_log_enabled", bool_value(options.record))
@@ -113,6 +256,8 @@ def build_vision_runtime_command(options: Options) -> list[str]:
     add_param(params, "runtime_log_events", bool_value(options.event_log))
     add_param(params, "single_task_mode", bool_value(options.single_task))
     add_param(params, "single_task_shutdown_on_complete", bool_value(options.single_task))
+    add_param(params, "video_replay", bool_value(options.video_replay))
+    add_param(params, "freeze_chassis_pose", bool_value(options.freeze_chassis_pose))
     if options.session is not None:
         add_param(params, "runtime_log_session", options.session)
     if options.task_id is not None:
@@ -178,13 +323,13 @@ def camera_devices(options: Options) -> tuple[str, str]:
 
 def parse_options(args: list[str]) -> Options:
     command = args[0]
-    if command not in {"run", "task"}:
+    if command not in {"run", "task", "capture-task"}:
         raise ValueError(f"Unknown command: {command}")
 
     options = Options(
         command=command,
-        record=command == "task",
-        single_task=command == "task",
+        record=command in {"task", "capture-task"},
+        single_task=command in {"task", "capture-task"},
         setup_files=default_setup_files(),
     )
 
@@ -274,6 +419,9 @@ def parse_options(args: list[str]) -> Options:
         elif arg == "--fallback-yaw":
             index += 1
             options.fallback_yaw = require_value(args, index, arg)
+        elif arg == "--capture-duration":
+            index += 1
+            options.capture_duration = float(require_value(args, index, arg))
         elif arg == "--param":
             index += 1
             options.extra_params.append(require_value(args, index, arg))
@@ -281,8 +429,10 @@ def parse_options(args: list[str]) -> Options:
             raise ValueError(f"Unknown option: {arg}")
         index += 1
 
-    if options.command == "task" and options.task_id is None:
-        raise ValueError("task command requires --task-id")
+    if options.command in {"task", "capture-task"} and options.task_id is None:
+        raise ValueError(f"{options.command} command requires --task-id")
+    if options.capture_duration <= 0.0:
+        raise ValueError("--capture-duration must be positive")
     return options
 
 
@@ -372,16 +522,19 @@ def print_usage() -> None:
         """用法:
   uv run scripts/vision-runtime.py run [options]
   uv run scripts/vision-runtime.py task --task-id <id> [options]
+  uv run scripts/vision-runtime.py capture-task --task-id <id> [options]
 
 主链路入口:
   run   启动 vision runtime，可选启动外部 target_manager，可选记录运行日志
   task  用指定 task_id 启动单次任务，默认开启日志，任务结束后 vision runtime 节点退出
+  capture-task  底盘原地录制双目视频，随后通过正式 ROS/target_manager 链路控制
 
 常用命令:
   uv run scripts/vision-runtime.py run
   uv run scripts/vision-runtime.py run --record --session test01 --tile
   uv run scripts/vision-runtime.py task --task-id 42 --session catch42 --tile
   uv run scripts/vision-runtime.py task --task-id 42 --no-video
+  uv run scripts/vision-runtime.py capture-task --task-id 42 --capture-duration 5 --session control01
   uv run scripts/vision-runtime.py run --dry-run --record --devices /dev/video0,/dev/video2
   uv run scripts/vision-runtime.py run --allow-missing-yaw --fallback-yaw 0.0
 
@@ -394,6 +547,7 @@ def print_usage() -> None:
   --no-yolo-log                       不写 frames/detections/observations
   --no-target-log                     不写 targets.ndjson
   --task-id <id>                      初始或单次任务 task_id
+  --capture-duration <seconds>         capture-task 原地录制时长，默认 5 秒
   --single-task / --continuous        单任务或连续任务模式
   --with-manager / --no-manager       是否同时启动外部 target_manager，默认启动
   --auto-source / --no-auto-source    是否自动 source ROS/control/local setup，默认开启
@@ -407,6 +561,8 @@ def print_usage() -> None:
 
 说明:
   启动相机前会对左右设备应用固定 V4L2 控制：手动曝光、白平衡、增益、锐度等。
+  capture-task 录制完成后才启动 vision runtime 和 target_manager；它会真实控制底盘，
+  但忽略处理延迟，因此只验证视觉到控制链路，不验证实时接球。
   运行阶段默认自动 source ROS、控制工作区和本仓库 install；构建阶段仍需 source 后 colcon build。
   默认 setup 可用 ROS_SETUP、TENNISBOT_CONTROL_SETUP、TENNISBOT_LOCAL_SETUP 环境变量覆盖。
   日志目录包含 session.json、left.mp4、right.mp4、frames.ndjson、chassis.ndjson、

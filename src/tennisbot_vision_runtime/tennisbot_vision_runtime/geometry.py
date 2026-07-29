@@ -28,6 +28,14 @@ class FieldPoint:
     z: float
 
 
+def replay_frame_stamp_ns(start_ns: int, frame_index: int, fps: float) -> int:
+    if frame_index < 0:
+        raise ValueError("frame_index must be nonnegative")
+    if fps <= 0.0:
+        raise ValueError("fps must be positive")
+    return int(start_ns + round(frame_index * 1_000_000_000 / fps))
+
+
 def camera_point_to_field(
     camera_point_m: tuple[float, float, float],
     *,
