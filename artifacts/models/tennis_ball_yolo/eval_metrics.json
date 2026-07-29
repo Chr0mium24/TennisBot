@@ -1,35 +1,36 @@
 {
   "dataset": {
-    "name": "final_raw_benchmark_v1_20260708",
-    "images": 381,
-    "auto_exposure_images": 72,
-    "fixed_exposure_images": 309,
-    "small_bucket_images": 112,
-    "medium_bucket_images": 35,
-    "large_bucket_images": 142,
-    "empty_images": 92
+    "name": "bright_4k_all_labeled_20260727",
+    "images": 1704,
+    "positive_images": 516,
+    "empty_negative_images": 1188,
+    "boxes": 516
   },
   "model": {
-    "name": "final_trainpool_tiny_fixed_cp",
-    "source_weights": "tools/yolo/workspace/runs/training/final_trainpool_tiny_fixed_cp_imgsz960_batch32_20260708/weights/best.pt",
-    "base_weights": "tools/yolo/workspace/runs/training/final_trainpool_roi_full_imgsz960_batch32_20260708/weights/best.pt",
-    "runtime_strategy": "full-frame acquire at imgsz1536, stereo-match-driven single ROI tracking at 1024x576 imgsz960",
-    "confidence_threshold": 0.05,
-    "iou_threshold": 0.5,
-    "full_frame_imgsz": 1536,
-    "roi_imgsz": 960,
-    "roi_size": {
-      "width": 1024,
-      "height": 576
+    "name": "continue_10epoch_imgsz1536_batch2_lr5e5_nowarmup_noaug",
+    "source_weights": "tools/yolo/workspace/runs/finetune_all_labeled_bright_continue_20260727/continue_10epoch_imgsz1536_batch2_lr5e5_nowarmup_noaug/weights/best.pt",
+    "starting_weights": "tools/yolo/workspace/runs/finetune_all_labeled_bright_20260727/train_10epoch_imgsz1536_batch2_noaug/weights/best.pt",
+    "training_imgsz": 1536,
+    "continuation_epochs": 10,
+    "validation": {
+      "precision": 0.64648,
+      "recall": 0.75,
+      "map50": 0.69293,
+      "map50_95": 0.30523
     },
-    "overall_recall": 0.616,
-    "overall_precision": 0.459,
-    "fixed_exposure_recall": 0.511,
-    "small_bucket_recall": 0.08,
-    "estimated_stereo_fps": 80.09
+    "runtime_strategy": "full-frame acquire at imgsz1536, stereo-match-driven single ROI tracking at 1024x576 imgsz960",
+    "runtime_confidence_threshold": 0.05,
+    "runtime_iou_threshold": 0.5
+  },
+  "video_readout": {
+    "recording": "20260723_132443_video2",
+    "tiled_inference": true,
+    "confidence_0_10_average_detections_per_frame": 0.422,
+    "confidence_0_20_average_detections_per_frame": 0.284
   },
   "notes": [
-    "The promoted checkpoint is the best current deployable full-frame recall result on the frozen final raw benchmark.",
-    "Small fixed-exposure balls remain the known weak case; this promotion does not claim the final recall target is solved."
+    "Promoted for the current bright-camera runtime environment after training with all available labels and empty negatives.",
+    "Validation and video detection counts do not prove stereo false-positive safety or real chassis behavior.",
+    "A geometrically consistent repeated false positive can still pass stereo matching and trajectory prediction."
   ]
 }

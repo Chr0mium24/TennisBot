@@ -1,118 +1,120 @@
-# YOLO Tiny Fixed Copy-Paste Training Result - 2026-07-08
+# YOLO All Labeled Continue Fine-Tune Result 20260727
 
-## Scope
+## Summary
 
-This records the tiny fixed-exposure copy-paste training pass and its frozen
-final raw benchmark results. It does not validate stereo triangulation,
-trajectory prediction, real ROS/chassis, or chassis control.
+Continued fine-tuning from the all-labeled bright 4K checkpoint for 10 more
+epochs. The best checkpoint moved only slightly, but validation improved over
+the previous all-labeled run while keeping recall at `0.75`.
 
-## Dataset
+- Best checkpoint:
+  `/home/cr/Codes/TennisBot/tools/yolo/workspace/runs/finetune_all_labeled_bright_continue_20260727/continue_10epoch_imgsz1536_batch2_lr5e5_nowarmup_noaug/weights/best.pt`
+- Last checkpoint:
+  `/home/cr/Codes/TennisBot/tools/yolo/workspace/runs/finetune_all_labeled_bright_continue_20260727/continue_10epoch_imgsz1536_batch2_lr5e5_nowarmup_noaug/weights/last.pt`
+- Dataset:
+  `/home/cr/Codes/TennisBot/tools/yolo/workspace/runs/finetune_all_labeled_bright_20260727/data.yaml`
+- Training image size: `imgsz=1536`
+- Batch: `2`
+- Optimizer: `AdamW`
+- Learning rate: `lr0=0.00005`, `lrf=0.1`
+- Warmup disabled: `warmup_epochs=0`, `warmup_bias_lr=0`
+- Heavy augmentation disabled: mosaic, mixup, copy-paste, auto-augment, HSV,
+  geometric transforms, flips, and erasing set to off/zero.
 
-Output root:
-`tools/yolo/workspace/runs/final_trainpool_tiny_fixed_cp_20260708`
+## Starting Checkpoint
 
-The dataset was generated only from the final raw benchmark `train_pool`.
+Previous all-labeled checkpoint:
 
-| item | count |
-|---|---:|
-| total images | 13939 |
-| train images | 12549 |
-| val images | 1390 |
-| full1080 | 1439 |
-| roi_positive | 5000 |
-| roi_negative | 1500 |
-| tiny_positive | 6000 |
+`/home/cr/Codes/TennisBot/tools/yolo/workspace/runs/finetune_all_labeled_bright_20260727/train_10epoch_imgsz1536_batch2_noaug/weights/best.pt`
 
-Validation checks:
+Previous validation readout:
 
-- source split violations: `0`
-- missing outputs: `0`
-- bad labels: `0`
-- tiny max dimension: min `4.0`, p25 `5.0`, median `6.0`, p75 `7.0`, max `9.0`
-- tiny labels outside `3.5-8.5 px`: `28 / 6000`
+| precision | recall | mAP50 | mAP50-95 |
+| ---: | ---: | ---: | ---: |
+| 0.6490 | 0.7400 | 0.6700 | 0.2944 |
 
-## Training
+## Warmup Probe
 
-- Start model: `tools/yolo/workspace/runs/training/final_trainpool_roi_full_imgsz960_batch32_20260708/weights/best.pt`
-- Dataset: `tools/yolo/workspace/runs/final_trainpool_tiny_fixed_cp_20260708/data.yaml`
-- Image size: `960`
-- Batch: `32`
-- Epochs: `35`
-- Patience: `8`
-- Workers: `0`
-- Device: remote `NVIDIA GeForce RTX 5070 Ti`
-- CUDA env: `/home/anilam/Downloads/vision/yolo_training/.venv`
+An initial continuation probe with the Ultralytics default warmup was stopped
+after it clearly moved in the wrong direction:
 
-Training early-stopped at epoch `30`. Best internal validation result was epoch
-`22`:
+- Probe run:
+  `continue_10epoch_imgsz1536_batch2_lr5e5_noaug`
+- First completed epoch: `P=0.5508`, `R=0.6008`, `mAP50=0.5363`,
+  `mAP50-95=0.1600`
+- Action: interrupted and not used for model selection.
+
+The official run disabled warmup to preserve the low-learning-rate continuation
+behavior.
+
+## Epoch Metrics
+
+Official run:
+
+`/home/cr/Codes/TennisBot/tools/yolo/workspace/runs/finetune_all_labeled_bright_continue_20260727/continue_10epoch_imgsz1536_batch2_lr5e5_nowarmup_noaug`
 
 | epoch | precision | recall | mAP50 | mAP50-95 |
-|---:|---:|---:|---:|---:|
-| 22 | 0.88248 | 0.64250 | 0.67123 | 0.40745 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 0.64808 | 0.73000 | 0.65876 | 0.28728 |
+| 2 | 0.64181 | 0.73000 | 0.68592 | 0.30515 |
+| 3 | 0.66038 | 0.73889 | 0.68162 | 0.30136 |
+| 4 | 0.65358 | 0.74000 | 0.70074 | 0.30320 |
+| 5 | 0.64439 | 0.75000 | 0.70099 | 0.30393 |
+| 6 | 0.64631 | 0.75000 | 0.69317 | 0.30524 |
+| 7 | 0.64457 | 0.74357 | 0.70184 | 0.30313 |
+| 8 | 0.64091 | 0.73179 | 0.69988 | 0.30034 |
+| 9 | 0.64509 | 0.74000 | 0.69940 | 0.30243 |
+| 10 | 0.64731 | 0.74000 | 0.69853 | 0.30366 |
 
-The internal validation score is lower than the previous ROI+full run. That is
-expected to some degree because this dataset has many very small synthetic
-targets, but the final raw benchmark below is the deciding metric.
+Best CSV epoch by `mAP50-95` was epoch 6:
 
-## Final Raw Benchmark - Full Frame
+| precision | recall | mAP50 | mAP50-95 |
+| ---: | ---: | ---: | ---: |
+| 0.64631 | 0.75000 | 0.69317 | 0.30524 |
 
-Model:
-`tools/yolo/workspace/runs/training/final_trainpool_tiny_fixed_cp_imgsz960_batch32_20260708/weights/best.pt`
+Final validation of `best.pt` reported:
 
-Benchmark:
-`tools/yolo/workspace/runs/final_raw_benchmark_v1_20260708/manifest_remote_eval.jsonl`
+| precision | recall | mAP50 | mAP50-95 |
+| ---: | ---: | ---: | ---: |
+| 0.64648 | 0.75000 | 0.69293 | 0.30523 |
 
-| imgsz | conf | overall R/P | auto R/P | fixed R/P | small R/P | medium R/P | large R/P | empty FP imgs | est stereo FPS |
-|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 960 | 0.05 | 0.481 / 0.858 | 0.985 / 0.844 | 0.332 / 0.871 | 0.000 / n/a | 0.257 / 0.750 | 0.915 / 0.903 | 5 | 140.34 |
-| 960 | 0.25 | 0.443 / 0.962 | 0.864 / 0.934 | 0.318 / 0.986 | 0.000 / n/a | 0.229 / 1.000 | 0.845 / 0.984 | 3 | 140.34 |
-| 1280 | 0.05 | 0.550 / 0.552 | 0.970 / 0.547 | 0.426 / 0.556 | 0.009 / 0.024 | 0.571 / 0.870 | 0.972 / 0.726 | 30 | 105.28 |
-| 1280 | 0.25 | 0.529 / 0.674 | 0.939 / 0.674 | 0.408 / 0.674 | 0.009 / 0.034 | 0.486 / 0.895 | 0.951 / 0.828 | 16 | 105.28 |
-| 1536 | 0.05 | 0.616 / 0.459 | 0.970 / 0.421 | 0.511 / 0.483 | 0.080 / 0.200 | 0.829 / 0.558 | 0.986 / 0.560 | 33 | 80.09 |
-| 1536 | 0.25 | 0.592 / 0.500 | 0.894 / 0.447 | 0.502 / 0.533 | 0.071 / 0.200 | 0.800 / 0.596 | 0.951 / 0.611 | 29 | 80.09 |
+## Video Readouts
 
-`last.pt` at `imgsz=1536` was not better. At `conf=0.05`, small recall was
-`0.062`, fixed recall was `0.475`, and estimated stereo FPS was `79.80`.
+Video:
 
-## Oracle ROI Check
+`/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2.mkv`
 
-This is an upper bound, not a deployable runtime: one `1024x576` crop centered
-on the ground-truth ball for positive images, center crop for empty images.
+Readout command shape:
 
-| imgsz | conf | overall R/P | small R/P | medium R/P | large R/P | empty FP imgs | est stereo FPS |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 960 | 0.05 | 0.792 / 0.722 | 0.527 / 0.766 | 0.943 / 0.846 | 0.965 / 0.778 | 25 | 143.77 |
-| 960 | 0.25 | 0.761 / 0.849 | 0.518 / 0.879 | 0.886 / 0.939 | 0.923 / 0.879 | 11 | 143.77 |
-| 1536 | 0.05 | 0.696 / 0.510 | 0.500 / 0.583 | 0.486 / 0.708 | 0.901 / 0.598 | 60 | 87.82 |
-| 1536 | 0.25 | 0.640 / 0.734 | 0.455 / 0.810 | 0.400 / 0.875 | 0.845 / 0.789 | 21 | 87.82 |
+`uv run scripts/yolo.py detect-video ... --tile --cuda --device 0`
 
-The previous model's oracle `1024x576 @ imgsz960` small recall was about
-`0.500`. This run reaches only `0.527`. The improvement is too small to explain
-the full-frame failure as just a runtime crop issue.
+The detector used tiled inference with the script default tile `imgsz=1280`.
+Output videos remain 4K.
 
-## Readout
+| conf | output | frames | resolution | fps | avg detections/frame | elapsed |
+| ---: | --- | ---: | --- | ---: | ---: | ---: |
+| 0.20 | `/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2_all_labeled_continue_finetune_conf020_yolo_boxes.mp4` | 469 | 3840x2160 | 30 | 0.284 | 47.01s |
+| 0.10 | `/home/cr/Desktop/recording/亮场/20260723_132443/20260723_132443_video2_all_labeled_continue_finetune_conf010_yolo_boxes.mp4` | 469 | 3840x2160 | 30 | 0.422 | 46.41s |
 
-This model still does not meet the objective.
+Previous all-labeled readouts on the same video:
 
-- The best full-frame result is `imgsz=1536, conf=0.05`: overall recall
-  `0.616`, fixed recall `0.511`, small recall `0.080`, estimated stereo FPS
-  `80.09`.
-- Speed remains above `50 FPS`, so runtime is not the limiting factor.
-- Tiny copy-paste improved full-frame small recall from `0.000` to only
-  `0.080`, while adding many false positives.
-- Oracle ROI small recall stayed around `0.52`, so the detector still does not
-  reliably respond to real 5-7 px fixed-exposure balls.
+| conf | previous avg detections/frame | continued avg detections/frame | delta |
+| ---: | ---: | ---: | ---: |
+| 0.20 | 0.313 | 0.284 | -0.029 |
+| 0.10 | 0.437 | 0.422 | -0.015 |
 
-The evidence points to a representation/model limitation and a synthetic-real
-appearance mismatch, not just a lack of tiny-labeled samples. The next useful
-step should not be more rectangular tiny copy-paste at the same model head.
+Spot check: extracted the conf `0.10` video around 8s and verified the output
+frame stayed 4K with a visible detection box.
 
-Recommended next experiments:
+## Interpretation
 
-- Collect or label more real fixed-exposure frames where the ball is `4-8 px`.
-- Try a detector variant with a smaller-stride/high-resolution detection head,
-  or a heatmap/keypoint model trained directly on ball centers.
-- Use temporal evidence: integrate consecutive-frame ROI/track scoring before
-  declaring a miss, since a single 5-6 px frame is near the detector limit.
-- If synthetic data is used again, generate it from real fixed-exposure
-  point-spread/blur statistics instead of simple alpha copy-paste.
+This continuation is a small validation improvement, not a large model jump.
+The negative-heavy dataset made the detector more conservative on the same
+video: average detections/frame dropped slightly at both confidence thresholds.
+That is expected when many empty frames are included, because the model learns
+that ball-like highlights and background marks are usually negatives.
+
+Use this checkpoint for side-by-side review, but do not blindly promote it until
+the output videos are checked for missed true balls. If the catch pipeline needs
+maximum recall, keep using lower confidence such as `conf=0.10`, add more
+positive ball frames, or try a positive-biased sampling/weighting run rather
+than adding more empty negatives.

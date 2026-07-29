@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "contract": "tennisbot.yolo-model-package",
   "contract_version": "0.1.0",
-  "created_at": "2026-07-08T07:22:04Z",
+  "created_at": "2026-07-29T05:19:26Z",
   "producer": {
     "tool": "tools/yolo",
     "source": "Wave 6 YOLO tool runtime"
@@ -11,8 +11,8 @@
   "models": {
     "pt": {
       "path": "model.pt",
-      "sha256": "1357f8cce3ee0e7f703cb85e1f53b837ddc354b466b6bcfed513a1c0195ac15a",
-      "bytes": 5400069,
+      "sha256": "ef91cdce3c9688e64a9decfe36c1f829a4fbef98757e9f24dd162fdc7995fce2",
+      "bytes": 5500485,
       "runtime": "ultralytics"
     }
   },

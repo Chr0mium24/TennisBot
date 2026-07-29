@@ -1,15 +1,15 @@
 {
-  "created_at": "2026-07-08T07:22:04Z",
+  "created_at": "2026-07-29T05:19:26Z",
   "files": [
     {
       "path": "eval_metrics.json",
-      "bytes": 1323,
-      "sha256": "7865ac21da738c12a80263ca7865741dcac479204f12227782717d55ce231851"
+      "bytes": 1539,
+      "sha256": "0c3b44d9bb90adc97870bb2c7b8872adf4de20dc04d9d82d7aaf31545a1bc783"
     },
     {
       "path": "eval_report.md",
-      "bytes": 5248,
-      "sha256": "23ac0b86e66d084eade338a9e813e2f6174cde5b9a93521136b47ea9e655be64"
+      "bytes": 4811,
+      "sha256": "990c8fd35c595742690bb2c301f557fb9bee233234938cc7cdd569928dcc918f"
     },
     {
       "path": "labels.json",
@@ -19,17 +19,17 @@
     {
       "path": "metadata.json",
       "bytes": 735,
-      "sha256": "0e7bcd941e371dc0831908364d31e5a1dba1a620ced1ffc47971e7d1ef5464a1"
+      "sha256": "8d1015e1f2a54529a7310bf15795c435868e37320ba0b7c44bcd11fac0814424"
     },
     {
       "path": "model.pt",
-      "bytes": 5400069,
-      "sha256": "1357f8cce3ee0e7f703cb85e1f53b837ddc354b466b6bcfed513a1c0195ac15a"
+      "bytes": 5500485,
+      "sha256": "ef91cdce3c9688e64a9decfe36c1f829a4fbef98757e9f24dd162fdc7995fce2"
     },
     {
       "path": "package.json",
       "bytes": 735,
-      "sha256": "0e7bcd941e371dc0831908364d31e5a1dba1a620ced1ffc47971e7d1ef5464a1"
+      "sha256": "8d1015e1f2a54529a7310bf15795c435868e37320ba0b7c44bcd11fac0814424"
     },
     {
       "path": "postprocessing.json",
