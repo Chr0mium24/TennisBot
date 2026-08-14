@@ -7,7 +7,10 @@ maintained or validated as one integrated build.
 
 Each snapshot was imported with a squash subtree. The original repositories
 retain their complete commit histories and are kept online as public,
-read-only archives.
+read-only archives. Their default-branch histories are also connected to the
+canonical repository through history-only merge commits, so the original
+April–August commits, dates and authors are reachable from `TennisBot/main`
+without changing the consolidated file tree.
 
 | Snapshot | Source revision | Role in the work |
 | --- | --- | --- |

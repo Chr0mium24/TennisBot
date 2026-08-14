@@ -90,6 +90,8 @@ collected into this public archive:
 - `TennisBot` was selected as the canonical repository;
 - final snapshots of eight related repositories were imported under
   `archive/projects/`;
+- the eight original default-branch histories were connected to `main` with
+  history-only merges so their April–August commits remained directly visible;
 - repository relationships and source revisions were documented;
 - the work was released under the MIT License;
 - superseded repositories were retained as public, read-only archives so their
