@@ -1,0 +1,60 @@
+id: phase_route_scorecard
+title: Phase Route Scorecard
+hypothesis: P0 phase route artifacts should produce a ready scorecard, readiness report, and handoff package.
+dataset:
+  source: synthetic_phase_route_scorecard
+  topology: mono
+  seed: 20260612
+  repeats: 2
+  seed_step: 1009
+  scenarios:
+    - elliptic_defocus
+    - mismatched_defocus
+  image_size: [960, 540]
+  cols: 6
+  rows: 4
+  spacing_m: 0.052
+  view_count: 6
+  validation_views: 1
+  patch_size_px: 72
+  pitch_px: 18.0
+  phase_steps: 4
+  center_jitter_px: 8.0
+  initial_noise_px: 0.6
+  board_size_px: [360, 240]
+  margin_px: 36.0
+  coarse_corner_noise_px: 4.0
+  residual_stride: 3
+  optimization_steps_px: [3.0, 1.0, 0.35, 0.12]
+  observed_imaging:
+    name: elliptic:3.5
+    defocus_radius_px: 3.5
+    defocus_ellipticity: 0.62
+    defocus_angle_deg: 28.0
+    gamma: 2.2
+    exposure: 0.9
+  fit_imaging_candidates:
+    - name: simple:0
+    - name: elliptic:3.5
+      defocus_radius_px: 3.5
+      defocus_ellipticity: 0.62
+      defocus_angle_deg: 28.0
+      gamma: 2.2
+      exposure: 0.9
+  max_validation_rms_ratio: 0.95
+  max_calibration_rms_ratio: 0.95
+  max_multiview_validation_rms_px: 0.002
+  max_sweep_validation_rms_px: 0.002
+  max_fullboard_grid_rms_px: 0.5
+  min_sweep_improvement_ratio: 0.95
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: route_readiness_score
+  secondary:
+    - multiview_validation_rms_px
+    - sweep_validation_rms_px
+    - fullboard_grid_validation_image_rms_px
+outputs:
+  run_dir: runs/experiments/phase_route_scorecard

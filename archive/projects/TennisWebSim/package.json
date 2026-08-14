@@ -1,0 +1,36 @@
+{
+  "name": "tennis-web-sim",
+  "private": true,
+  "type": "module",
+  "packageManager": "bun@1.3.14",
+  "workspaces": [
+    "apps/tennisweb",
+    "apps/board-embed",
+    "packages/tennis-contracts",
+    "packages/tennis-ros",
+    "packages/tennis-scene"
+  ],
+  "scripts": {
+    "dev:tennisweb": "cd apps/tennisweb && bun run dev",
+    "dev:yolo-service": "cd apps/vision-yolo-service && uv run tennis-vision-yolo --host 0.0.0.0 --port 8765",
+    "dev:board-embed": "cd apps/board-embed && bun run dev",
+    "experiment:headless": "bun scripts/run-headless-experiment.ts",
+    "experiment:landing-sweep": "bun scripts/run-landing-baseline-rms-sweep.ts",
+    "experiment:trajectory-algorithms": "bun scripts/run-trajectory-prediction-algorithm-sweep.ts",
+    "report:trajectory-selection": "bun scripts/render-trajectory-selection-report.ts",
+    "typecheck": "bun run typecheck:contracts && bun run typecheck:scene && bun run typecheck:ros && bun run typecheck:tennisweb && bun run typecheck:board-embed",
+    "typecheck:contracts": "cd packages/tennis-contracts && bun run typecheck",
+    "typecheck:scene": "cd packages/tennis-scene && bun run typecheck",
+    "typecheck:ros": "cd packages/tennis-ros && bun run typecheck",
+    "typecheck:tennisweb": "cd apps/tennisweb && bun run typecheck",
+    "typecheck:board-embed": "cd apps/board-embed && bun run typecheck",
+    "build:tennisweb": "cd apps/tennisweb && bun run build",
+    "build:board-embed": "cd apps/board-embed && bun run build",
+    "test:yolo-service": "cd apps/vision-yolo-service && uv run pytest",
+    "test:contracts": "bun test packages/tennis-contracts/src/coordinates.test.ts"
+  },
+  "devDependencies": {
+    "@types/three": "^0.176.0",
+    "three": "^0.176.0"
+  }
+}

@@ -1,0 +1,5 @@
+schema_version: 1
+profile: synthetic_fast
+image_size: [640, 480]
+view_count: 4
+noise_level: low

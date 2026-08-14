@@ -1,0 +1,36 @@
+id: phase_reprojection_validation_sweep
+title: Phase Reprojection Validation Sweep
+hypothesis: The phase photometric candidate route should improve route-level validation metrics across synthetic imaging scenarios.
+dataset:
+  source: synthetic_phase_reprojection_sweep
+  topology: mono
+  seed: 20260612
+  repeats: 2
+  seed_step: 1009
+  scenarios:
+    - elliptic_defocus
+    - mismatched_defocus
+  image_size: [960, 540]
+  cols: 6
+  rows: 4
+  spacing_m: 0.052
+  view_count: 6
+  validation_views: 1
+  patch_size_px: 72
+  pitch_px: 18.0
+  phase_steps: 4
+  center_jitter_px: 8.0
+  initial_noise_px: 0.6
+  max_validation_rms_ratio: 0.95
+  max_calibration_rms_ratio: 0.95
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: validation_rms_px
+  secondary:
+    - calibration_rms_px
+    - roi_center_rms_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/phase_reprojection_validation_sweep

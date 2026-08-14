@@ -1,0 +1,8 @@
+schema_version: 1
+profile: local_4k_usb_camera
+camera:
+  device: /dev/video0
+  width_px: 3840
+  height_px: 2160
+  fps: 30
+  pixel_format: MJPG

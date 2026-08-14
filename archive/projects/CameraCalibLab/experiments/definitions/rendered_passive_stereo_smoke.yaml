@@ -1,0 +1,19 @@
+id: rendered_passive_stereo_smoke
+title: Rendered Passive Stereo Calibration Smoke
+hypothesis: Rendered paired passive target images can flow through detector plugins into the stereo solver.
+dataset:
+  source: synthetic_rendered
+  topology: stereo
+  image_size: [960, 720]
+  view_count: 8
+methods:
+  - checkerboard.stereo.opencv
+  - charuco.stereo.opencv
+metrics:
+  primary: rectification_y_p95_px
+  secondary:
+    - stereo_rms_px
+    - epipolar_rms_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/rendered_passive_stereo_smoke

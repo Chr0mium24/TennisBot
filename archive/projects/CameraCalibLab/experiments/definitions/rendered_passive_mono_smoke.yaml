@@ -1,0 +1,18 @@
+id: rendered_passive_mono_smoke
+title: Rendered Passive Mono Calibration Smoke
+hypothesis: Rendered passive target images can flow through detector plugins into the mono solver.
+dataset:
+  source: synthetic_rendered
+  topology: mono
+  image_size: [960, 720]
+  view_count: 8
+methods:
+  - checkerboard.mono.opencv
+  - charuco.mono.opencv
+metrics:
+  primary: validation_rms_px
+  secondary:
+    - calibration_rms_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/rendered_passive_mono_smoke

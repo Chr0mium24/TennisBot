@@ -1,0 +1,19 @@
+{
+  "name": "@tennisbot/tennis-ros",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tennisbot/tennis-contracts": "file:../tennis-contracts",
+    "roslib": "^2.1.0"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}
