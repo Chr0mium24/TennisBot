@@ -1,5 +1,10 @@
 # TennisWeb
 
+> [!NOTE]
+> This repository is archived and no longer maintained. Its final snapshot is
+> preserved in the public [TennisBot archive](https://github.com/Chr0mium24/TennisBot),
+> together with an April–August 2026 project history.
+
 网球接球机器人可视化与 ROS2/Gazebo 联动前端。项目用 React、Three.js 和 Vite 构建三维球场、小球轨迹、双摄像头预览和小车接球状态，并通过 rosbridge 与 ROS2 后端交换目标点和位姿反馈。
 
 ## 功能概览
