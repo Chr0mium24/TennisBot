@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-06-09T10:19:33.051554+00:00",
+  "model": "/home/cr/Codes/TennisBotCV/yolo/models/yolo/best.pt",
+  "data_yaml": "/home/cr/Codes/TennisBotCV/yolo/dataset_configs/current_plus_low_bitrate_backup/data.yaml",
+  "onnx": "/home/cr/Codes/TennisBotCV/yolo/runs/rknn_ptq/best_rk3576_1280.onnx",
+  "rknn": "/home/cr/Codes/TennisBotCV/yolo/runs/rknn_ptq/best_rk3576_w8a8.rknn",
+  "target_platform": "rk3576",
+  "imgsz": 1280,
+  "opset": 12,
+  "post_training_quantization": true,
+  "quantized_dtype": "w8a8",
+  "float_dtype": "float16",
+  "calibration_dataset": "/home/cr/Codes/TennisBotCV/yolo/runs/rknn_ptq/calibration_dataset.txt",
+  "calibration_count": 200,
+  "calibration_splits": [
+    "val",
+    "train"
+  ]
+}
