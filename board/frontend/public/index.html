@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Board Console</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>板端总览</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">LOADING</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a class="active" href="/">总览</a>
+    <a href="/record">录制模式</a>
+    <a href="/calibration">标定模式</a>
+    <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
+  </nav>
+
+  <section class="overview-grid">
+    <a class="overview-card panel" data-page="record" href="/record">
+      <span class="overview-icon">REC</span>
+      <strong>录制模式</strong>
+      <span id="recordHint">双路相机录制和文件管理</span>
+    </a>
+    <a class="overview-card panel" data-page="calibration" href="/calibration">
+      <span class="overview-icon">CAL</span>
+      <strong>标定模式</strong>
+      <span id="calibrationHint">Charuco 稳定检测和双图保存</span>
+    </a>
+    <a class="overview-card panel" data-page="tennisweb" href="/tennisweb">
+      <span class="overview-icon">BOT</span>
+      <strong>真实接球</strong>
+      <span id="tenniswebHint">ROS 小车场景和后续接球集成入口</span>
+    </a>
+    <a class="overview-card panel" data-page="services" href="/services">
+      <span class="overview-icon">SVC</span>
+      <strong>服务管理</strong>
+      <span id="servicesHint">查看 systemd 状态和服务日志</span>
+    </a>
+  </section>
+
+  <section class="dashboard-panel panel">
+    <div class="panel-title">
+      <h2>运行状态</h2>
+      <span id="updatedAt">等待更新</span>
+    </div>
+    <div class="status-grid">
+      <div class="stat">
+        <span>当前模式</span>
+        <strong id="currentMode">-</strong>
+      </div>
+      <div class="stat">
+        <span>录制会话</span>
+        <strong id="recordingSession">-</strong>
+      </div>
+      <div class="stat">
+        <span>Camera 1</span>
+        <strong id="cam1Status">-</strong>
+      </div>
+      <div class="stat">
+        <span>Camera 2</span>
+        <strong id="cam2Status">-</strong>
+      </div>
+      <div class="stat">
+        <span>磁盘空间</span>
+        <strong id="diskStatus">-</strong>
+      </div>
+      <div class="stat">
+        <span>温度/负载</span>
+        <strong id="thermalStatus">-</strong>
+      </div>
+      <div class="stat wide">
+        <span>网络地址</span>
+        <strong id="networkStatus">-</strong>
+      </div>
+    </div>
+  </section>
+
+  <section class="dashboard-panel panel">
+    <div class="panel-title">
+      <h2>服务摘要</h2>
+      <a class="panel-link" href="/services">打开服务管理</a>
+    </div>
+    <div class="service-summary" id="serviceSummary"></div>
+  </section>
+</div>
+
+<script type="module" src="/static/dashboard.js"></script>
+</body>
+</html>

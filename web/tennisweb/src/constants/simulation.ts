@@ -1,0 +1,19 @@
+import { ROBOT_CAMERA_MOUNTS } from '@tennisbot/tennis-scene';
+import type { LaunchParams } from '@tennisbot/tennis-contracts';
+
+export const DEFAULT_PARAMS: LaunchParams = {
+  edge: 'far',
+  edgePosition: 18,
+  speed: 45.4,
+  direction: 18.7,
+  launchHeight: 4.8,
+};
+
+export const BALL_RADIUS = 0.18;
+export const GRAVITY = 2.6;
+export const ROBOT_TURN_RATE = 3.8;
+export const ROBOT_SIDE_MAX_Z = -0.65;
+export const RETURN_SPEED = 7.2;
+export const RETURN_ANGLE = 18;
+
+export const CAMERA_MOUNTS = ROBOT_CAMERA_MOUNTS;

@@ -1,0 +1,237 @@
+{
+  "camera": "cam1",
+  "model": "charuco_mono_intrinsics",
+  "created_at": "2026-06-06T10:12:18.660678+00:00",
+  "source": {
+    "adb_path": "/userdata/calibration/charuco_pairs/intrinsics/cam1",
+    "local_image_dir": "data/calibration/board_cam1_intrinsics_20260606"
+  },
+  "board": {
+    "squares_x": 7,
+    "squares_y": 5,
+    "dictionary": "DICT_4X4_50",
+    "square_length_m": 0.0587,
+    "marker_length_m": 0.044025,
+    "measured_square_length_mm": 58.7
+  },
+  "image_size": [
+    2560,
+    1440
+  ],
+  "image_count": 37,
+  "valid_image_count": 37,
+  "reprojection_error": 0.7805399984968744,
+  "camera_matrix": [
+    [
+      3526.332890885889,
+      0.0,
+      1278.6150168951679
+    ],
+    [
+      0.0,
+      3508.1241770184147,
+      768.1933629301406
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    [
+      -0.25799147210903656,
+      0.8601380501005648,
+      -0.0007087198315666377,
+      0.0031592931523611706,
+      -2.8893770980281746
+    ]
+  ],
+  "per_image": [
+    {
+      "file": "cam1_intrinsics_20260606_095907_675.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_095935_257.jpg",
+      "status": "used",
+      "corners": 22
+    },
+    {
+      "file": "cam1_intrinsics_20260606_095942_303.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_095956_463.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100003_544.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100011_298.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100015_969.jpg",
+      "status": "used",
+      "corners": 20
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100027_054.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100045_323.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100055_322.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100106_729.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100117_461.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100126_051.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100131_990.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100137_949.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100157_253.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100205_168.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100213_474.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100231_672.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100240_405.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100247_810.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100258_211.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100309_218.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100320_805.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100330_465.jpg",
+      "status": "used",
+      "corners": 16
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100346_085.jpg",
+      "status": "used",
+      "corners": 16
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100355_345.jpg",
+      "status": "used",
+      "corners": 18
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100404_350.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100413_063.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100425_949.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100439_192.jpg",
+      "status": "used",
+      "corners": 18
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100536_662.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100546_752.jpg",
+      "status": "used",
+      "corners": 22
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100557_086.jpg",
+      "status": "used",
+      "corners": 24
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100608_960.jpg",
+      "status": "used",
+      "corners": 20
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100636_407.jpg",
+      "status": "used",
+      "corners": 22
+    },
+    {
+      "file": "cam1_intrinsics_20260606_100643_563.jpg",
+      "status": "used",
+      "corners": 22
+    }
+  ]
+}
