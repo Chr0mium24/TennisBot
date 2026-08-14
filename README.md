@@ -1,5 +1,10 @@
 # TennisBallDetectorLab
 
+> [!NOTE]
+> This repository is archived and no longer maintained. Its final snapshot is
+> preserved in the public [TennisBot archive](https://github.com/Chr0mium24/TennisBot),
+> together with an April–August 2026 project history.
+
 Standalone workspace for tennis-ball YOLO annotation, training, evaluation, RKNN export, and detector-package handoff.
 
 The project was split from TennisBotCV so TennisBotCV can consume a detector package at runtime instead of owning the annotation and training workflow.
