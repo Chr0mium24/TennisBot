@@ -1,5 +1,10 @@
 # CameraCalibLab
 
+> [!NOTE]
+> This repository is archived and no longer maintained. Its final snapshot is
+> preserved in the public [TennisBot archive](https://github.com/Chr0mium24/TennisBot),
+> together with an April–August 2026 project history.
+
 CameraCalibLab is a standalone Python/uv project for camera calibration, simulation, method comparison, and runtime calibration package export.
 
 The rebuild is contract-first:
