@@ -36,6 +36,10 @@
 
 报告图片和生成资产放在 `reports/assets/`。
 
+## 工作记录
+
+- [2026-08-14 公开归档与仓库收敛](worklogs/2026-08-14-0900-public-archive.md)
+
 ## 归档
 
 历史计划、实验、探针、评审和迁移记录放在 `archive/YYYYMMDD/`。
