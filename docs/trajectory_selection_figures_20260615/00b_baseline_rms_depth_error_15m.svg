@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="990" height="504" viewBox="0 0 990 504" role="img">
+<style>
+  text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2937; }
+  .title { font-size: 24px; font-weight: 760; }
+  .subtitle { font-size: 13px; fill: #64748b; }
+  .axis { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .tick { font-size: 11px; fill: #64748b; font-variant-numeric: tabular-nums; }
+  .small { font-size: 11px; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 12px; fill: #1f2937; }
+  .rowlabel { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .heat { font-size: 14px; font-weight: 750; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .pointLabel { font-size: 11px; font-weight: 650; fill: #1f2937; }
+  .callout { font-size: 12px; font-weight: 650; fill: #64748b; }
+  .callout.strong { fill: #1f2937; }
+  .matrixStatus { font-size: 12px; font-weight: 820; letter-spacing: 0; }
+  .matrixValue { font-size: 22px; font-weight: 780; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .note { font-size: 11px; fill: #64748b; }
+</style>
+<rect x="0" y="0" width="990" height="504" fill="#ffffff"/>
+<text x="36" y="42" class="title">baseline × RMS 共同敏感性：15m 远场深度误差</text>
+<text x="36" y="66" class="subtitle">公式计算，中位绝对 Z 误差，单位 cm；远场会按 Z^2 放大，15m 约是 10m 的 2.25 倍</text>
+<text x="270" y="94" text-anchor="middle" class="rowlabel">0.001px</text>
+<text x="450" y="94" text-anchor="middle" class="rowlabel">0.01px</text>
+<text x="630" y="94" text-anchor="middle" class="rowlabel">0.1px</text>
+<text x="810" y="94" text-anchor="middle" class="rowlabel">1px</text>
+<text x="164" y="151" text-anchor="end" class="rowlabel">2.8cm</text>
+<rect x="180" y="112" width="172" height="60" fill="rgb(208, 190, 182)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="151" text-anchor="middle" class="heat" style="fill:#1f2937">0.33cm</text>
+<rect x="360" y="112" width="172" height="60" fill="rgb(198, 154, 124)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="151" text-anchor="middle" class="heat" style="fill:#1f2937">3.3cm</text>
+<rect x="540" y="112" width="172" height="60" fill="rgb(189, 119, 67)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="151" text-anchor="middle" class="heat" style="fill:#ffffff">32.5cm</text>
+<rect x="720" y="112" width="172" height="60" fill="rgb(180, 83, 9)" stroke="#ffffff" stroke-width="2"/>
+<text x="806" y="151" text-anchor="middle" class="heat" style="fill:#ffffff">325.2cm</text>
+<text x="164" y="219" text-anchor="end" class="rowlabel">5cm</text>
+<rect x="180" y="180" width="172" height="60" fill="rgb(210, 198, 196)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="219" text-anchor="middle" class="heat" style="fill:#1f2937">0.18cm</text>
+<rect x="360" y="180" width="172" height="60" fill="rgb(201, 163, 139)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="219" text-anchor="middle" class="heat" style="fill:#1f2937">1.8cm</text>
+<rect x="540" y="180" width="172" height="60" fill="rgb(191, 127, 81)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="219" text-anchor="middle" class="heat" style="fill:#ffffff">18.2cm</text>
+<rect x="720" y="180" width="172" height="60" fill="rgb(182, 92, 24)" stroke="#ffffff" stroke-width="2"/>
+<text x="806" y="219" text-anchor="middle" class="heat" style="fill:#ffffff">182.1cm</text>
+<text x="164" y="287" text-anchor="end" class="rowlabel">10cm</text>
+<rect x="180" y="248" width="172" height="60" fill="rgb(213, 209, 214)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">0.09cm</text>
+<rect x="360" y="248" width="172" height="60" fill="rgb(203, 174, 156)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">0.91cm</text>
+<rect x="540" y="248" width="172" height="60" fill="rgb(194, 138, 98)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">9.1cm</text>
+<rect x="720" y="248" width="172" height="60" fill="rgb(185, 103, 41)" stroke="#ffffff" stroke-width="2"/>
+<text x="806" y="287" text-anchor="middle" class="heat" style="fill:#ffffff">91.1cm</text>
+<text x="164" y="355" text-anchor="end" class="rowlabel">20cm</text>
+<rect x="180" y="316" width="172" height="60" fill="rgb(215, 220, 231)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">0.05cm</text>
+<rect x="360" y="316" width="172" height="60" fill="rgb(206, 184, 173)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">0.46cm</text>
+<rect x="540" y="316" width="172" height="60" fill="rgb(197, 149, 116)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">4.6cm</text>
+<rect x="720" y="316" width="172" height="60" fill="rgb(188, 113, 58)" stroke="#ffffff" stroke-width="2"/>
+<text x="806" y="355" text-anchor="middle" class="heat" style="fill:#ffffff">45.5cm</text>
+<text x="164" y="423" text-anchor="end" class="rowlabel">50cm</text>
+<rect x="180" y="384" width="172" height="60" fill="rgb(219, 234, 254)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="423" text-anchor="middle" class="heat" style="fill:#1f2937">0.02cm</text>
+<rect x="360" y="384" width="172" height="60" fill="rgb(210, 198, 196)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="423" text-anchor="middle" class="heat" style="fill:#1f2937">0.18cm</text>
+<rect x="540" y="384" width="172" height="60" fill="rgb(201, 163, 139)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="423" text-anchor="middle" class="heat" style="fill:#1f2937">1.8cm</text>
+<rect x="720" y="384" width="172" height="60" fill="rgb(191, 127, 81)" stroke="#ffffff" stroke-width="2"/>
+<text x="806" y="423" text-anchor="middle" class="heat" style="fill:#ffffff">18.2cm</text>
+</svg>

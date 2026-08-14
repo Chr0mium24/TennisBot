@@ -1,0 +1,30 @@
+{
+  "name": "@tennisbot/tennis-scene",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tennisbot/tennis-contracts": "file:../tennis-contracts"
+  },
+  "peerDependencies": {
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.0.0",
+    "react": "^19.0.0",
+    "three": "^0.176.0"
+  },
+  "devDependencies": {
+    "@react-three/drei": "^10.7.7",
+    "@react-three/fiber": "^9.0.0",
+    "@types/react": "^19.2.15",
+    "@types/three": "^0.176.0",
+    "react": "^19.0.0",
+    "three": "^0.176.0",
+    "typescript": "^6.0.3"
+  }
+}
