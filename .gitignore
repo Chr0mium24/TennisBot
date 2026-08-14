@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Local data and generated outputs
+captures/*
+!captures/.gitkeep
+runs/*
+!runs/.gitkeep
+calibration_packages/*
+!calibration_packages/.gitkeep
+
+# OS/editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Node/frontend, reserved for future tools
+node_modules/
+bun.lockb

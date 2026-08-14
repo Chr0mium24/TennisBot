@@ -1,0 +1,21 @@
+id: phase_gate_compare
+title: Phase Gate Comparison
+hypothesis: Strict and relaxed phase gates should be comparable with the same artifact contract.
+dataset:
+  source: synthetic_phase
+  topology: mono
+  seed: 20260611
+  image_size:
+    - 640
+    - 360
+  render_model: warped_homography
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.reprojection.relaxed
+metrics:
+  primary: decode_center_rms_px
+  secondary:
+    - decode_p95_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/phase_gate_compare

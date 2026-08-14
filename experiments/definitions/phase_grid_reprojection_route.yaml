@@ -1,0 +1,46 @@
+id: phase_grid_reprojection_route
+title: Phase Grid Reprojection Route
+hypothesis: Defocus-aware phase photometric candidate refinement improves multiview phase-grid calibration evidence.
+dataset:
+  source: synthetic_phase_reprojection_route
+  topology: mono
+  seed: 20260612
+  image_size: [960, 540]
+  cols: 6
+  rows: 4
+  spacing_m: 0.052
+  view_count: 6
+  validation_views: 1
+  patch_size_px: 72
+  pitch_px: 18.0
+  phase_steps: 4
+  center_jitter_px: 8.0
+  initial_noise_px: 0.6
+  observed_imaging:
+    name: elliptic:3.5
+    defocus_radius_px: 3.5
+    defocus_ellipticity: 0.62
+    defocus_angle_deg: 28.0
+    gamma: 2.2
+    exposure: 0.9
+  fit_imaging_candidates:
+    - name: simple:0
+    - name: elliptic:3.5
+      defocus_radius_px: 3.5
+      defocus_ellipticity: 0.62
+      defocus_angle_deg: 28.0
+      gamma: 2.2
+      exposure: 0.9
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: held_out_validation_rms_px
+  secondary:
+    - calibration_rms_px
+    - roi_center_rms_px
+    - roi_center_p95_px
+    - photometric_residual_rms
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/phase_grid_reprojection_route

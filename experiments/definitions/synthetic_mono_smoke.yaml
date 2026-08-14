@@ -1,0 +1,17 @@
+id: synthetic_mono_smoke
+title: Synthetic Mono Calibration Smoke
+hypothesis: The generic mono calibration pipeline can run from synthetic observations.
+dataset:
+  source: synthetic
+  topology: mono
+  seed: 20260611
+methods:
+  - checkerboard.mono.opencv
+  - charuco.mono.opencv
+metrics:
+  primary: validation_rms_px
+  secondary:
+    - calibration_rms_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/synthetic_mono_smoke

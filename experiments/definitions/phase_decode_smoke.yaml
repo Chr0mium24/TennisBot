@@ -1,0 +1,17 @@
+id: phase_decode_smoke
+title: Phase Decode Smoke
+hypothesis: Generated multi-frequency phase target assets can flow through the phase detector into the standard experiment artifacts.
+dataset:
+  source: synthetic_phase
+  topology: mono
+  render_model: warped_homography
+  image_size: [640, 360]
+methods:
+  - phase.mono.reprojection.strict
+metrics:
+  primary: decode_center_rms_px
+  secondary:
+    - decode_p95_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/phase_decode_smoke
