@@ -94,8 +94,8 @@ collected into this public archive:
   history-only merges so their April–August commits remained directly visible;
 - repository relationships and source revisions were documented;
 - the work was released under the MIT License;
-- superseded repositories were retained as public, read-only archives so their
-  original commit histories remained inspectable.
+- superseded repository histories were attached to `TennisBot/main`, after
+  which the standalone repositories were deleted to leave one public archive.
 
 ## What the project produced
 

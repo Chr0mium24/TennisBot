@@ -5,12 +5,12 @@ the April–August 2026 TennisBot effort. It exists for historical review. Code
 under `archive/projects/` is not part of the current runtime and is not
 maintained or validated as one integrated build.
 
-Each snapshot was imported with a squash subtree. The original repositories
-retain their complete commit histories and are kept online as public,
-read-only archives. Their default-branch histories are also connected to the
-canonical repository through history-only merge commits, so the original
-April–August commits, dates and authors are reachable from `TennisBot/main`
-without changing the consolidated file tree.
+Each snapshot was imported with a squash subtree. The source default-branch
+histories are connected to the canonical repository through history-only merge
+commits, so the original April–August commits, dates, authors and hashes are
+reachable from `TennisBot/main` without changing the consolidated file tree.
+The eight standalone source repositories were deleted after this preservation
+was verified; `TennisBot` is now the sole canonical repository.
 
 | Snapshot | Source revision | Role in the work |
 | --- | --- | --- |
@@ -31,4 +31,4 @@ to `yikechunsun/omni3_ws`; its contents were not vendored.
 
 See the [project history](../docs/reports/project-history-2026-04-to-08.md)
 for the chronological summary and the [repository map](../docs/reference/repository-archive.md)
-for source links and status.
+for provenance and final status.
