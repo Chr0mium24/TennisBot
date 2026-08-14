@@ -39,8 +39,13 @@ recorded experiments from unfinished hardware integration.
 
 ## History and licensing
 
-The main archive imports final snapshots rather than all source histories.
-Complete histories remain in the linked archived repositories. Original
-project code is released under the MIT License. Third-party papers, models,
-assets, dependencies and the external chassis repository remain subject to
-their respective terms.
+The main archive imports final snapshots under `archive/projects/`. Complete
+default-branch histories are additionally attached to `TennisBot/main` using
+history-only merges with the `ours` strategy. This preserves the consolidated
+tree while making the original commits, dates, authors and hashes reachable in
+the canonical repository. The same histories remain independently browsable
+in the linked archived repositories.
+
+Original project code is released under the MIT License. Third-party papers,
+models, assets, dependencies and the external chassis repository remain
+subject to their respective terms.

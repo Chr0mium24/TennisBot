@@ -40,6 +40,7 @@
 ## 工作记录
 
 - [2026-08-14 公开归档与仓库收敛](worklogs/2026-08-14-0900-public-archive.md)
+- [2026-08-14 关联仓库完整提交历史](worklogs/2026-08-14-0928-attach-full-history.md)
 
 ## 归档
 
