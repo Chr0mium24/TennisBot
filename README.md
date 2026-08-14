@@ -1,5 +1,10 @@
 # TennisWebSim
 
+> [!NOTE]
+> This repository is archived and no longer maintained. Its final snapshot is
+> preserved in the public [TennisBot archive](https://github.com/Chr0mium24/TennisBot),
+> together with an April–August 2026 project history.
+
 TennisWebSim is the standalone TypeScript workspace for browser simulation,
 ROSBridge integration, and shared Three.js tennis scene components.
 
