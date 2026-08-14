@@ -1,6 +1,18 @@
 # TennisBot
 
+> [!NOTE]
+> This project is archived. It records the April–August 2026 development of a
+> tennis-catching robot vision system. Development ended before a complete
+> physical catching loop was demonstrated; the repository is preserved as an
+> honest engineering record and is not actively maintained.
+
 Local-machine-first workspace for the TennisBot stereo vision runtime.
+
+For an overview of the work, read the
+[April–August project history](docs/reports/project-history-2026-04-to-08.md).
+Final snapshots of the related repositories are available in
+[`archive/projects/`](archive/README.md), with their relationships documented
+in the [repository archive map](docs/reference/repository-archive.md).
 
 The active repository code lives in top-level `packages/`, `scripts/`, `src/`,
 and `tools/`. Local legacy lab code can exist under ignored
@@ -21,6 +33,7 @@ workflow.
 | `tools/yolo` | Standalone YOLO runtime model package tooling |
 | `artifacts/` | Ignored local runtime outputs for calibration and model packages |
 | `desperate/` | Ignored local-only archive for legacy lab code, not part of the parent Git repository |
+| `archive/projects/` | Read-only final snapshots of the related historical repositories |
 
 ## Common Commands
 
@@ -145,6 +158,9 @@ uv run tennisbot-yolo package verify --path ../../artifacts/models/tennis_ball_y
 
 ## Git Workflow
 
+This repository is archived and no longer accepts active development. The
+following text describes the workflow used before archival.
+
 For active code in `packages/`, `scripts/`, `src/`, `tools/`, and
 `docs/`, commit directly in this repository.
 
@@ -157,3 +173,9 @@ commit it from the parent repository; migrate needed behavior into `packages/`,
 The parent repository no longer tracks submodules. Local legacy code under
 `desperate/` may still have historical upstream origins, but that code is
 ignored and outside the active runtime path.
+
+## License
+
+Original project code is available under the [MIT License](LICENSE).
+Third-party papers, models, assets, dependencies and linked repositories retain
+their own terms.

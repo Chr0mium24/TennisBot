@@ -1,6 +1,6 @@
 # TennisBot 文档入口
 
-日期：2026-07-08
+日期：2026-08-14
 
 ## 先读这里
 
@@ -32,6 +32,7 @@
 
 ## 报告
 
+- [2026 年 4–8 月项目历史](reports/project-history-2026-04-to-08.md)
 - [2026-06-15 至 2026-06-28 双周业务报告](reports/biweekly_report_20260615_20260628.md)
 
 报告图片和生成资产放在 `reports/assets/`。
@@ -41,6 +42,9 @@
 - [2026-08-14 公开归档与仓库收敛](worklogs/2026-08-14-0900-public-archive.md)
 
 ## 归档
+
+- [仓库归档关系与来源](reference/repository-archive.md)
+- [关联仓库最终快照](../archive/README.md)
 
 历史计划、实验、探针、评审和迁移记录放在 `archive/YYYYMMDD/`。
 
