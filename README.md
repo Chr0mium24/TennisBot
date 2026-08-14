@@ -1,5 +1,10 @@
 # Tennis Court Line Simulation
 
+> [!NOTE]
+> This repository is archived and no longer maintained. Its final snapshot is
+> preserved in the public [TennisBot archive](https://github.com/Chr0mium24/TennisBot),
+> together with an April–August 2026 project history.
+
 Lightweight synthetic data and training framework for low-mounted wide-angle tennis court line detection.
 
 ## Structure
