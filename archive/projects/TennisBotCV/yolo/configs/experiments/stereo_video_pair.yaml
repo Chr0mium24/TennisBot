@@ -1,0 +1,37 @@
+experiment_name: stereo_video_pair
+input:
+  mode: stereo_video_pair
+  left_path: data/raw/stereo_sessions/session_001/left.mp4
+  right_path: data/raw/stereo_sessions/session_001/right.mp4
+  fps: 30.0
+output:
+  root_dir: runs
+stereo:
+  calibration_path: data/calibration/stereo_front_10cm.json
+  rectify: true
+  max_epipolar_error_px: 3.0
+  min_disparity_px: 1.0
+  max_disparity_px: 300.0
+  temporal_weight: 0.25
+pipeline:
+  detector:
+    type: yolo
+    confidence_threshold: 0.05
+    model_path: yolov8n.pt
+    class_names:
+      - sports ball
+      - tennis ball
+      - ball
+    imgsz: 1280
+    device: cpu
+  tracker_3d:
+    process_noise: 1.0
+    measurement_noise: 0.05
+  predictor_3d:
+    gravity_mps2: 9.81
+    horizon_frames: 6
+render:
+  width: 1920
+  height: 1080
+  save_debug_frames: false
+  save_debug_video: true

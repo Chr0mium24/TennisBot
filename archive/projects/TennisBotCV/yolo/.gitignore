@@ -1,0 +1,6 @@
+dataset/images/
+dataset/frame_manifest.csv
+dataset/splits/
+exports/
+runs/
+.venv-yolo-cu128/

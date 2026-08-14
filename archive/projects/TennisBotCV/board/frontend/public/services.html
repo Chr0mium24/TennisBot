@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Board Services</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>服务管理</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">LOADING</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a href="/">总览</a>
+    <a href="/record">录制模式</a>
+    <a href="/calibration">标定模式</a>
+    <a href="/tennisweb">真实接球</a>
+    <a class="active" href="/services">服务管理</a>
+  </nav>
+
+  <section class="dashboard-panel panel">
+    <div class="panel-title">
+      <h2>白名单服务</h2>
+      <span id="updatedAt">等待更新</span>
+    </div>
+    <div class="service-list" id="serviceList"></div>
+  </section>
+
+  <section class="dashboard-panel panel logs-panel">
+    <div class="panel-title">
+      <h2>服务日志</h2>
+      <span id="logTitle">未选择服务</span>
+    </div>
+    <pre class="log-view" id="logView">选择一个服务查看日志</pre>
+  </section>
+</div>
+
+<script type="module" src="/static/services.js"></script>
+</body>
+</html>

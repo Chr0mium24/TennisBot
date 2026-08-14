@@ -1,0 +1,548 @@
+{
+  "camera": "cam1",
+  "model": "charuco_mono_intrinsics",
+  "created_at": "2026-06-08T01:47:48.506120+00:00",
+  "source": {
+    "ssh_path": "/userdata/calibration/charuco_pairs/intrinsics/cam1",
+    "local_image_dir": "/tmp/tennisbot_cam1_minus_163202_1pxaU3",
+    "selection": "cam1 combined set without cam1_intrinsics_20260607_163202_416.jpg, strict criteria, measured 58.7mm board"
+  },
+  "detection": {
+    "detect_width": 1920,
+    "image_size": [
+      1920,
+      1080
+    ],
+    "scale_x_to_image": 2.0,
+    "scale_y_to_image": 2.0,
+    "opencv_reprojection_error_px": 0.4418650881674749,
+    "reprojection_error_px": 0.4418649208407032
+  },
+  "board": {
+    "squares_x": 7,
+    "squares_y": 5,
+    "dictionary": "DICT_4X4_50",
+    "square_length_m": 0.0587,
+    "marker_length_m": 0.044025,
+    "measured_square_length_mm": 58.7
+  },
+  "image_size": [
+    3840,
+    2160
+  ],
+  "image_count": 67,
+  "valid_image_count": 66,
+  "reprojection_error": 0.8837298416814064,
+  "camera_matrix": [
+    [
+      5214.3174519895265,
+      0.0,
+      1876.7727137867812
+    ],
+    [
+      0.0,
+      5186.951539762201,
+      1181.3341171353632
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "camera_matrix_detection": [
+    [
+      2607.1587259947632,
+      0.0,
+      938.3863568933906
+    ],
+    [
+      0.0,
+      2593.4757698811004,
+      590.6670585676816
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs": [
+    [
+      -0.24770351234375168,
+      0.6323733005728042,
+      0.0007314977888565786,
+      0.0008550226718971099,
+      -1.4487416307138132
+    ]
+  ],
+  "per_image": [
+    {
+      "file": "cam1_intrinsics_20260607_161530_671.jpg",
+      "status": "used",
+      "corners": 17,
+      "reprojection_error_px": 1.441999077796936,
+      "detection_reprojection_error_px": 0.720999538898468
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161717_390.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 1.2614128589630127,
+      "detection_reprojection_error_px": 0.6307064294815063
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161726_441.jpg",
+      "status": "used",
+      "corners": 16,
+      "reprojection_error_px": 1.1891515254974365,
+      "detection_reprojection_error_px": 0.5945757627487183
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161742_365.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.7419779300689697,
+      "detection_reprojection_error_px": 0.37098896503448486
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161755_288.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.8841517567634583,
+      "detection_reprojection_error_px": 0.4420758783817291
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161805_544.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.8185533285140991,
+      "detection_reprojection_error_px": 0.40927666425704956
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161821_545.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 1.2731980085372925,
+      "detection_reprojection_error_px": 0.6365990042686462
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161832_290.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.8504506945610046,
+      "detection_reprojection_error_px": 0.4252253472805023
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161844_361.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.7470058798789978,
+      "detection_reprojection_error_px": 0.3735029399394989
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161852_457.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 0.5742237567901611,
+      "detection_reprojection_error_px": 0.28711187839508057
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161900_318.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.7580001950263977,
+      "detection_reprojection_error_px": 0.37900009751319885
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161928_653.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.6968972086906433,
+      "detection_reprojection_error_px": 0.34844860434532166
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161937_310.jpg",
+      "status": "used",
+      "corners": 13,
+      "reprojection_error_px": 0.7893770933151245,
+      "detection_reprojection_error_px": 0.39468854665756226
+    },
+    {
+      "file": "cam1_intrinsics_20260607_161949_504.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.5218079090118408,
+      "detection_reprojection_error_px": 0.2609039545059204
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162000_716.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.7464507222175598,
+      "detection_reprojection_error_px": 0.3732253611087799
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162009_242.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.830132246017456,
+      "detection_reprojection_error_px": 0.415066123008728
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162033_283.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 0.9407830834388733,
+      "detection_reprojection_error_px": 0.47039154171943665
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162136_239.jpg",
+      "status": "skipped_few_corners",
+      "corners": 0
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162304_375.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 1.9228017330169678,
+      "detection_reprojection_error_px": 0.9614008665084839
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162311_944.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 2.1445422172546387,
+      "detection_reprojection_error_px": 1.0722711086273193
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162326_797.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 1.907082438468933,
+      "detection_reprojection_error_px": 0.9535412192344666
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162357_049.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 0.6975712776184082,
+      "detection_reprojection_error_px": 0.3487856388092041
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162413_023.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.6707620024681091,
+      "detection_reprojection_error_px": 0.33538100123405457
+    },
+    {
+      "file": "cam1_intrinsics_20260607_162426_341.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.5543283820152283,
+      "detection_reprojection_error_px": 0.27716419100761414
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163038_519.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 1.0563749074935913,
+      "detection_reprojection_error_px": 0.5281874537467957
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163057_838.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.6293249130249023,
+      "detection_reprojection_error_px": 0.31466245651245117
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163117_357.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.7082662582397461,
+      "detection_reprojection_error_px": 0.35413312911987305
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163126_152.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.6760961413383484,
+      "detection_reprojection_error_px": 0.3380480706691742
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163139_707.jpg",
+      "status": "used",
+      "corners": 15,
+      "reprojection_error_px": 0.9261193871498108,
+      "detection_reprojection_error_px": 0.4630596935749054
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163245_128.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 0.6974349021911621,
+      "detection_reprojection_error_px": 0.34871745109558105
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163253_106.jpg",
+      "status": "used",
+      "corners": 16,
+      "reprojection_error_px": 0.7416484355926514,
+      "detection_reprojection_error_px": 0.3708242177963257
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163301_811.jpg",
+      "status": "used",
+      "corners": 16,
+      "reprojection_error_px": 0.8661073446273804,
+      "detection_reprojection_error_px": 0.4330536723136902
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163309_127.jpg",
+      "status": "used",
+      "corners": 13,
+      "reprojection_error_px": 0.5049400329589844,
+      "detection_reprojection_error_px": 0.2524700164794922
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163317_591.jpg",
+      "status": "used",
+      "corners": 14,
+      "reprojection_error_px": 0.5595353245735168,
+      "detection_reprojection_error_px": 0.2797676622867584
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163325_791.jpg",
+      "status": "used",
+      "corners": 13,
+      "reprojection_error_px": 0.790296196937561,
+      "detection_reprojection_error_px": 0.3951480984687805
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163352_487.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.5599711537361145,
+      "detection_reprojection_error_px": 0.27998557686805725
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163402_121.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.573859691619873,
+      "detection_reprojection_error_px": 0.2869298458099365
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163410_324.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 0.5666317939758301,
+      "detection_reprojection_error_px": 0.28331589698791504
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163735_407.jpg",
+      "status": "used",
+      "corners": 13,
+      "reprojection_error_px": 0.9625228643417358,
+      "detection_reprojection_error_px": 0.4812614321708679
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163744_731.jpg",
+      "status": "used",
+      "corners": 17,
+      "reprojection_error_px": 0.8035193681716919,
+      "detection_reprojection_error_px": 0.40175968408584595
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163802_401.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.6672360897064209,
+      "detection_reprojection_error_px": 0.33361804485321045
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163813_103.jpg",
+      "status": "used",
+      "corners": 11,
+      "reprojection_error_px": 0.5789485573768616,
+      "detection_reprojection_error_px": 0.2894742786884308
+    },
+    {
+      "file": "cam1_intrinsics_20260607_163903_736.jpg",
+      "status": "used",
+      "corners": 16,
+      "reprojection_error_px": 0.6708130240440369,
+      "detection_reprojection_error_px": 0.33540651202201843
+    },
+    {
+      "file": "cam1_intrinsics_20260607_164002_621.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.5072113275527954,
+      "detection_reprojection_error_px": 0.2536056637763977
+    },
+    {
+      "file": "cam1_intrinsics_20260607_164013_466.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.47574108839035034,
+      "detection_reprojection_error_px": 0.23787054419517517
+    },
+    {
+      "file": "cam1_intrinsics_20260607_164039_346.jpg",
+      "status": "used",
+      "corners": 14,
+      "reprojection_error_px": 0.45591267943382263,
+      "detection_reprojection_error_px": 0.22795633971691132
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003506_831.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.3523126244544983,
+      "detection_reprojection_error_px": 0.17615631222724915
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003643_810.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.42954257130622864,
+      "detection_reprojection_error_px": 0.21477128565311432
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003652_216.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.46336910128593445,
+      "detection_reprojection_error_px": 0.23168455064296722
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003706_409.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.39383408427238464,
+      "detection_reprojection_error_px": 0.19691704213619232
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003717_518.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.34682464599609375,
+      "detection_reprojection_error_px": 0.17341232299804688
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003726_592.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.4264706075191498,
+      "detection_reprojection_error_px": 0.2132353037595749
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003750_186.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.3786793649196625,
+      "detection_reprojection_error_px": 0.18933968245983124
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003758_433.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.28940582275390625,
+      "detection_reprojection_error_px": 0.14470291137695312
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003839_946.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.36565256118774414,
+      "detection_reprojection_error_px": 0.18282628059387207
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003911_794.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.30124983191490173,
+      "detection_reprojection_error_px": 0.15062491595745087
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003918_918.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.29981380701065063,
+      "detection_reprojection_error_px": 0.14990690350532532
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003932_401.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.2770123779773712,
+      "detection_reprojection_error_px": 0.1385061889886856
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003943_136.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.31113526225090027,
+      "detection_reprojection_error_px": 0.15556763112545013
+    },
+    {
+      "file": "cam1_intrinsics_20260608_003953_695.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.2934319078922272,
+      "detection_reprojection_error_px": 0.1467159539461136
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004002_570.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 0.3582537770271301,
+      "detection_reprojection_error_px": 0.17912688851356506
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004130_408.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 1.8974922895431519,
+      "detection_reprojection_error_px": 0.9487461447715759
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004158_677.jpg",
+      "status": "used",
+      "corners": 24,
+      "reprojection_error_px": 1.9682042598724365,
+      "detection_reprojection_error_px": 0.9841021299362183
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004239_571.jpg",
+      "status": "used",
+      "corners": 20,
+      "reprojection_error_px": 0.6627459526062012,
+      "detection_reprojection_error_px": 0.3313729763031006
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004253_821.jpg",
+      "status": "used",
+      "corners": 22,
+      "reprojection_error_px": 0.7414848804473877,
+      "detection_reprojection_error_px": 0.37074244022369385
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004340_258.jpg",
+      "status": "used",
+      "corners": 18,
+      "reprojection_error_px": 1.320839285850525,
+      "detection_reprojection_error_px": 0.6604196429252625
+    },
+    {
+      "file": "cam1_intrinsics_20260608_004342_611.jpg",
+      "status": "used",
+      "corners": 6,
+      "reprojection_error_px": 1.3013249635696411,
+      "detection_reprojection_error_px": 0.6506624817848206
+    }
+  ]
+}

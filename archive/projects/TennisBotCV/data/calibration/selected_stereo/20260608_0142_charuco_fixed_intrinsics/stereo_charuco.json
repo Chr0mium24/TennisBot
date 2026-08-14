@@ -1,0 +1,374 @@
+{
+  "image_size": [
+    3840,
+    2160
+  ],
+  "camera_matrix_left": [
+    [
+      5214.3174519895265,
+      0.0,
+      1876.7727137867812
+    ],
+    [
+      0.0,
+      5186.951539762201,
+      1181.3341171353632
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs_left": [
+    [
+      -0.24770351234375168,
+      0.6323733005728042,
+      0.0007314977888565786,
+      0.0008550226718971099,
+      -1.4487416307138132
+    ]
+  ],
+  "camera_matrix_right": [
+    [
+      2066.1714696305535,
+      0.0,
+      1951.6927032989072
+    ],
+    [
+      0.0,
+      2055.572854934877,
+      1124.3324577199023
+    ],
+    [
+      0.0,
+      0.0,
+      1.0
+    ]
+  ],
+  "dist_coeffs_right": [
+    [
+      -0.3649401438038618,
+      0.13994162297857407,
+      -0.00031330990684373927,
+      4.8851294081336144e-05,
+      -0.02530067045671085
+    ]
+  ],
+  "rotation": [
+    [
+      0.9999276932892535,
+      0.0030596235518117144,
+      0.011629569938478588
+    ],
+    [
+      -0.0013417039787268336,
+      0.9894381333645684,
+      -0.14494957769676997
+    ],
+    [
+      -0.011950231113507152,
+      0.14492349342932526,
+      0.9893706954567505
+    ]
+  ],
+  "translation": [
+    [
+      0.026223843216705452
+    ],
+    [
+      -0.003760763881901772
+    ],
+    [
+      0.018820635002000725
+    ]
+  ],
+  "essential": [
+    [
+      7.019371841640637e-05,
+      -0.019166877004843492,
+      -0.000992746481760732
+    ],
+    [
+      0.019132655130913574,
+      -0.003742866911995695,
+      -0.02572622610981832
+    ],
+    [
+      0.003725307318654215,
+      0.025958377003728012,
+      -0.0037573989332610803
+    ]
+  ],
+  "fundamental": [
+    [
+      2.036232411841497e-09,
+      -5.589406944564631e-07,
+      0.0005063104799765031
+    ],
+    [
+      5.578761905680487e-07,
+      -1.0971152340075682e-07,
+      -0.004828835990433724
+    ],
+    [
+      -0.0004079284293595997,
+      0.0027783102075415755,
+      0.9999999999999999
+    ]
+  ],
+  "rectify_left": [
+    [
+      0.8001399680604978,
+      -0.028102848657064673,
+      0.5991546222883569
+    ],
+    [
+      0.07124893029480223,
+      0.9962826642170775,
+      -0.04841944766690946
+    ],
+    [
+      -0.595566638961579,
+      0.08143146122893959,
+      0.7991678770309327
+    ]
+  ],
+  "rectify_right": [
+    [
+      0.8069640390175116,
+      -0.11572679057192353,
+      0.5791514047953836
+    ],
+    [
+      0.07372893106968388,
+      0.992682843104797,
+      0.09562854034595983
+    ],
+    [
+      -0.5859804471617341,
+      -0.034468579159855385,
+      0.8095917691002269
+    ]
+  ],
+  "projection_left": [
+    [
+      13180.668422747949,
+      0.0,
+      -4035.4127044677734,
+      0.0
+    ],
+    [
+      0.0,
+      13180.668422747949,
+      657.3254470825195,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ]
+  ],
+  "projection_right": [
+    [
+      13180.668422747949,
+      0.0,
+      -4035.4127044677734,
+      428.331084778391
+    ],
+    [
+      0.0,
+      13180.668422747949,
+      657.3254470825195,
+      0.0
+    ],
+    [
+      0.0,
+      0.0,
+      1.0,
+      0.0
+    ]
+  ],
+  "disparity_to_depth": [
+    [
+      1.0,
+      0.0,
+      0.0,
+      4035.4127044677734
+    ],
+    [
+      0.0,
+      1.0,
+      0.0,
+      -657.3254470825195
+    ],
+    [
+      0.0,
+      0.0,
+      0.0,
+      13180.668422747949
+    ],
+    [
+      0.0,
+      0.0,
+      -30.772150075372966,
+      0.0
+    ]
+  ],
+  "roi_left": [
+    0,
+    0,
+    3840,
+    2160
+  ],
+  "roi_right": [
+    0,
+    0,
+    0,
+    0
+  ],
+  "reprojection_error_left": 0.8837298416814064,
+  "reprojection_error_right": 0.9445676023031259,
+  "stereo_error": 1.0592717616598435,
+  "charuco_stereo": {
+    "created_at": "2026-06-08T01:47:58.996457+00:00",
+    "left_dir": "/tmp/tennisbot_stereo_20260608_0142_WonrZH/cam1",
+    "right_dir": "/tmp/tennisbot_stereo_20260608_0142_WonrZH/cam2",
+    "intrinsics": {
+      "mode": "fixed",
+      "left_path": "runs/calibration_reviews/cam1_20260608_combined_minus_163202_detect1920_strict_58p7mm/cam1_intrinsics_detect1920_scaled4k.json",
+      "right_path": "data/calibration/selected_intrinsics/20260608_strict/cam2_intrinsics.json"
+    },
+    "detection": {
+      "detect_width": 1920,
+      "image_size": [
+        1920,
+        1080
+      ],
+      "scaled_to_image_size": true
+    },
+    "valid_pair_count": 13,
+    "pair_count": 13,
+    "per_pair": [
+      {
+        "index": 1,
+        "left_file": "cam1_stereo_20260608_014200_445.jpg",
+        "right_file": "cam2_stereo_20260608_014200_445.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 2,
+        "left_file": "cam1_stereo_20260608_014208_261.jpg",
+        "right_file": "cam2_stereo_20260608_014208_261.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 3,
+        "left_file": "cam1_stereo_20260608_014226_685.jpg",
+        "right_file": "cam2_stereo_20260608_014226_685.jpg",
+        "status": "used",
+        "left_corners": 18,
+        "right_corners": 24,
+        "common_corners": 18
+      },
+      {
+        "index": 4,
+        "left_file": "cam1_stereo_20260608_014234_876.jpg",
+        "right_file": "cam2_stereo_20260608_014234_876.jpg",
+        "status": "used",
+        "left_corners": 20,
+        "right_corners": 24,
+        "common_corners": 20
+      },
+      {
+        "index": 5,
+        "left_file": "cam1_stereo_20260608_014240_775.jpg",
+        "right_file": "cam2_stereo_20260608_014240_775.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 6,
+        "left_file": "cam1_stereo_20260608_014258_992.jpg",
+        "right_file": "cam2_stereo_20260608_014258_992.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 7,
+        "left_file": "cam1_stereo_20260608_014307_227.jpg",
+        "right_file": "cam2_stereo_20260608_014307_227.jpg",
+        "status": "used",
+        "left_corners": 22,
+        "right_corners": 24,
+        "common_corners": 22
+      },
+      {
+        "index": 8,
+        "left_file": "cam1_stereo_20260608_014322_743.jpg",
+        "right_file": "cam2_stereo_20260608_014322_743.jpg",
+        "status": "used",
+        "left_corners": 18,
+        "right_corners": 24,
+        "common_corners": 18
+      },
+      {
+        "index": 9,
+        "left_file": "cam1_stereo_20260608_014329_361.jpg",
+        "right_file": "cam2_stereo_20260608_014329_361.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 10,
+        "left_file": "cam1_stereo_20260608_014337_506.jpg",
+        "right_file": "cam2_stereo_20260608_014337_506.jpg",
+        "status": "used",
+        "left_corners": 20,
+        "right_corners": 24,
+        "common_corners": 20
+      },
+      {
+        "index": 11,
+        "left_file": "cam1_stereo_20260608_014355_835.jpg",
+        "right_file": "cam2_stereo_20260608_014355_835.jpg",
+        "status": "used",
+        "left_corners": 20,
+        "right_corners": 24,
+        "common_corners": 20
+      },
+      {
+        "index": 12,
+        "left_file": "cam1_stereo_20260608_014405_893.jpg",
+        "right_file": "cam2_stereo_20260608_014405_893.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      },
+      {
+        "index": 13,
+        "left_file": "cam1_stereo_20260608_014425_893.jpg",
+        "right_file": "cam2_stereo_20260608_014425_893.jpg",
+        "status": "used",
+        "left_corners": 24,
+        "right_corners": 24,
+        "common_corners": 24
+      }
+    ]
+  }
+}
