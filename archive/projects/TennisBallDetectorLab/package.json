@@ -1,0 +1,12 @@
+{
+  "name": "tennis-ball-detector-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "cd web/yolo-annotator && bun run check",
+    "dev:annotator": "uv run tbl annotate"
+  },
+  "devDependencies": {
+    "typescript": "^5.9.0"
+  }
+}

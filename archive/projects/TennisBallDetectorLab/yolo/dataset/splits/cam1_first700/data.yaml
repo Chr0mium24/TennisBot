@@ -1,0 +1,6 @@
+path: /home/cr/Codes/TennisBotCV/yolo/dataset
+train: /home/cr/Codes/TennisBotCV/yolo/dataset/splits/cam1_first700/train.txt
+val: /home/cr/Codes/TennisBotCV/yolo/dataset/splits/cam1_first700/val.txt
+nc: 1
+names:
+  0: tennis_ball
