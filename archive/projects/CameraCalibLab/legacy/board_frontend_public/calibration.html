@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="icon" href="data:,">
+<title>TennisBot Calibration</title>
+<link rel="stylesheet" href="/static/board.css">
+</head>
+<body>
+<div class="container">
+  <div class="topbar">
+    <div class="brand">
+      <span class="brand-kicker">TennisBot Board</span>
+      <h1>标定模式</h1>
+    </div>
+    <div class="status-bar">
+      <span class="status-dot" id="statusDot"></span>
+      <span class="status-text" id="statusText">未启动</span>
+    </div>
+  </div>
+
+  <nav class="tabbar" aria-label="页面导航">
+    <a href="/">总览</a>
+    <a href="/record">录制模式</a>
+    <a class="active" href="/calibration">标定模式</a>
+    <a href="/tennisweb">真实接球</a>
+    <a href="/services">服务管理</a>
+  </nav>
+
+  <div class="toolbar panel">
+    <div class="controls">
+      <button class="btn-primary" id="btnStart">启动标定</button>
+      <button class="btn-light" id="btnStop">停止标定</button>
+    </div>
+    <div class="message waiting" id="stableMessage">先启动标定，再按步骤采集</div>
+  </div>
+
+  <div class="calibration-flow">
+    <section class="calibration-step panel active" data-step="cam1">
+      <div class="step-head">
+        <div>
+          <span class="step-index">1</span>
+          <h2>Camera 1 内参</h2>
+        </div>
+        <span class="pill" id="cam1Count">0 张</span>
+      </div>
+      <div class="cam-view calibration-view"><img id="cam1img" alt="Camera 1 calibration preview"></div>
+      <div class="step-actions">
+        <button class="btn-light" data-preview="cam1">预览 Cam1</button>
+        <button class="btn-save" data-save-camera="cam1" data-stage="intrinsics">保存 Cam1 内参图</button>
+      </div>
+    </section>
+
+    <section class="calibration-step panel" data-step="cam2">
+      <div class="step-head">
+        <div>
+          <span class="step-index">2</span>
+          <h2>Camera 2 内参</h2>
+        </div>
+        <span class="pill" id="cam2Count">0 张</span>
+      </div>
+      <div class="cam-view calibration-view"><img id="cam2img" alt="Camera 2 calibration preview"></div>
+      <div class="step-actions">
+        <button class="btn-light" data-preview="cam2">预览 Cam2</button>
+        <button class="btn-save" data-save-camera="cam2" data-stage="intrinsics">保存 Cam2 内参图</button>
+      </div>
+    </section>
+
+    <section class="calibration-step panel" data-step="stereo">
+      <div class="step-head">
+        <div>
+          <span class="step-index">3</span>
+          <h2>双目外参</h2>
+        </div>
+        <span class="pill" id="stereoCount">0 组</span>
+      </div>
+      <div class="stereo-preview">
+        <div class="cam-view calibration-view"><img id="stereoCam1img" alt="Camera 1 stereo preview"></div>
+        <div class="cam-view calibration-view"><img id="stereoCam2img" alt="Camera 2 stereo preview"></div>
+      </div>
+      <div class="step-actions">
+        <button class="btn-light" data-preview="stereo">同时预览双目</button>
+        <button class="btn-save" id="btnSaveStereo">保存双目外参图</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="recordings panel calibration-samples">
+    <div class="rec-head">
+      <h2>标定样本</h2>
+      <div class="batch-controls">
+        <span class="pill" id="sampleSummary">0 张 / 0 组</span>
+        <button class="btn-light" id="btnRefreshSamples">刷新</button>
+      </div>
+    </div>
+    <div id="sampleList" class="empty">Loading...</div>
+  </div>
+
+  <div class="recordings panel phase-capture-panel">
+    <div class="rec-head">
+      <h2>相位法采集</h2>
+      <div class="batch-controls">
+        <select id="phaseCameraMode" aria-label="相位采集相机">
+          <option value="stereo">双目</option>
+          <option value="cam1">Cam1</option>
+          <option value="cam2">Cam2</option>
+        </select>
+        <input id="phaseViewName" aria-label="相位采集视角" value="view001" inputmode="text">
+        <span class="pill" id="phaseFrameCounter">0 / 0</span>
+        <button class="btn-light" id="btnPhasePreview">预览 USB 相机</button>
+        <button class="btn-light" id="btnPhasePreviewStop">停止预览</button>
+        <button class="btn-primary" id="btnPhaseFullscreen">全屏相位采集</button>
+      </div>
+    </div>
+    <div class="phase-inline">
+      <div class="phase-inline-card">
+        <div class="phase-inline-label">当前相位图</div>
+        <div class="phase-inline-target"><img id="phaseInlineImage" alt="Phase calibration target preview"></div>
+      </div>
+      <div class="phase-inline-card">
+        <div class="phase-inline-label">USB 相机预览</div>
+        <div class="phase-camera-preview"><img id="phaseCameraPreview" alt="USB camera phase capture preview"></div>
+        <div class="phase-camera-status" id="phaseCameraPreviewStatus">未预览</div>
+      </div>
+      <div class="phase-inline-status" id="phaseInlineStatus">Loading...</div>
+    </div>
+  </div>
+</div>
+
+<div class="phase-fullscreen" id="phaseFullscreen" hidden>
+  <div class="phase-target-stage">
+    <img id="phaseTargetImage" alt="Phase calibration target">
+  </div>
+  <button class="phase-exit" id="btnPhaseExit" type="button" aria-label="退出全屏相位采集">退出</button>
+  <div class="phase-log-bar" aria-live="polite">
+    <span id="phaseLog">Loading...</span>
+  </div>
+</div>
+
+<script type="module" src="/static/calibration.js"></script>
+</body>
+</html>

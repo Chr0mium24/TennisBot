@@ -1,0 +1,28 @@
+id: rendered_phase_moire_debug
+title: Rendered Phase Moire Debug
+hypothesis: Screen-camera moire and vertical banding should reproduce the ROI residual rejection seen in hardware captures.
+dataset:
+  source: synthetic_rendered_phase
+  topology: mono
+  image_size: [960, 540]
+  source_size: [640, 360]
+  view_count: 6
+  screen_width_m: 0.42
+  manifest_geometry_mode: inferred
+  moire_contrast: 0.65
+  moire_period_px: [8.0, 8.0]
+  vertical_band_contrast: 0.25
+  vertical_band_period_px: 72.0
+  noise_sigma: 0.0
+  seed: 20260612
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: validation_rms_px
+  secondary:
+    - calibration_rms_px
+    - decode_center_rms_px
+    - detection_success_rate
+outputs:
+  run_dir: runs/experiments/rendered_phase_moire_debug

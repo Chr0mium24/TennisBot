@@ -1,0 +1,48 @@
+id: phase_route_p1_scorecard
+title: Phase Route P1 Scorecard
+hypothesis: P1 phase route artifacts should cover degradation gates, real-route adapter, corner report, RMS summary, and passive sensitivity.
+dataset:
+  source: synthetic_phase_route_p1_scorecard
+  topology: mono
+  seed: 7
+  repeats: 1
+  seed_step: 1009
+  scenarios:
+    - elliptic_defocus
+  degradation_scenarios:
+    - motion_plus_defocus
+    - low_exposure
+    - screen_refraction_proxy
+  image_size: [640, 360]
+  cols: 4
+  rows: 3
+  spacing_m: 0.052
+  view_count: 4
+  validation_views: 1
+  patch_size_px: 48
+  pitch_px: 14.0
+  phase_steps: 4
+  center_jitter_px: 5.0
+  initial_noise_px: 0.6
+  board_size_px: [180, 120]
+  margin_px: 18.0
+  coarse_corner_noise_px: 3.0
+  residual_stride: 3
+  optimization_steps_px: [2.0, 0.8, 0.25, 0.1]
+  max_validation_rms_ratio: 0.95
+  max_calibration_rms_ratio: 0.95
+  max_multiview_validation_rms_px: 0.003
+  max_sweep_validation_rms_px: 0.003
+  max_fullboard_grid_rms_px: 0.8
+  max_degradation_validation_rms_px: 0.004
+  max_corner_refinement_rms_px: 0.003
+  max_passive_validation_rms_px: 0.22
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: p1_readiness_score
+  secondary:
+    - best_phase_validation_rms_px
+outputs:
+  run_dir: runs/experiments/phase_route_p1_scorecard

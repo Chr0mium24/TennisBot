@@ -1,0 +1,43 @@
+id: phase_fullboard_photometric_route
+title: Phase Fullboard Photometric Route
+hypothesis: Full-board photometric homography refinement improves phase-grid geometry and grid consistency under defocus.
+dataset:
+  source: synthetic_phase_fullboard_photometric
+  topology: mono
+  seed: 20260612
+  image_size: [640, 360]
+  board_size_px: [360, 240]
+  cols: 6
+  rows: 4
+  margin_px: 36.0
+  pitch_px: 18.0
+  coarse_corner_noise_px: 4.0
+  residual_stride: 3
+  optimization_steps_px: [3.0, 1.0, 0.35, 0.12]
+  max_grid_validation_image_rms_px: 0.5
+  observed_imaging:
+    name: elliptic:3.5
+    defocus_radius_px: 3.5
+    defocus_ellipticity: 0.62
+    defocus_angle_deg: 28.0
+    gamma: 2.2
+    exposure: 0.9
+  fit_imaging_candidates:
+    - name: simple:0
+    - name: elliptic:3.5
+      defocus_radius_px: 3.5
+      defocus_ellipticity: 0.62
+      defocus_angle_deg: 28.0
+      gamma: 2.2
+      exposure: 0.9
+methods:
+  - phase.mono.reprojection.strict
+  - phase.mono.photometric_candidate_reprojection
+metrics:
+  primary: grid_validation_image_rms_px
+  secondary:
+    - fullboard_center_rms_px
+    - fullboard_corner_rms_px
+    - fullboard_residual_rms
+outputs:
+  run_dir: runs/experiments/phase_fullboard_photometric_route

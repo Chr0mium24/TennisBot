@@ -1,0 +1,5 @@
+schema_version: 1
+profile: synthetic_strict
+image_size: [1920, 1080]
+view_count: 12
+noise_level: medium
