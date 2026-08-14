@@ -2,22 +2,23 @@
 
 Date: 2026-08-14
 
-`TennisBot` is the canonical public archive. Its top-level runtime tree records
-the final production-oriented direction. The following repositories record
-earlier stages or focused experiments. Their final snapshots are also stored
-under [`archive/projects/`](../../archive/projects/).
+`TennisBot` is the sole canonical public archive. Its top-level runtime tree
+records the final production-oriented direction. The following deleted source
+repositories recorded earlier stages or focused experiments. Their final
+snapshots are stored under [`archive/projects/`](../../archive/projects/), and
+their original default-branch histories are reachable from `TennisBot/main`.
 
 | Repository | Period | Disposition | Preserved contribution |
 | --- | --- | --- | --- |
 | [`TennisBot`](https://github.com/Chr0mium24/TennisBot) | Jun–Aug | Canonical archive | Camera and stereo runtime, ROS adapter, recording, calibration and YOLO tooling |
-| [`TennisBotCV`](https://github.com/Chr0mium24/TennisBotCV) | Apr–Jun | Archived | Original end-to-end workspace and the earliest offline tracking work |
-| [`TennisWeb`](https://github.com/Chr0mium24/TennisWeb) | May | Archived | React/Three.js tennis simulator and ROS/Gazebo bridge |
-| [`CameraCalibLab`](https://github.com/Chr0mium24/CameraCalibLab) | Jun | Archived | Calibration target, detector, solver, simulator and comparison experiments |
-| [`BallTrajectoryLab`](https://github.com/Chr0mium24/BallTrajectoryLab) | Jun | Archived | Stereo reconstruction, projectile prediction and HTML reports |
-| [`BoardCameraConsole`](https://github.com/Chr0mium24/BoardCameraConsole) | Jun | Archived | FastAPI board camera console, frontend, recording and deployment helpers |
-| [`TennisBallDetectorLab`](https://github.com/Chr0mium24/TennisBallDetectorLab) | Jun | Archived | Annotation, dataset preparation, YOLO training, ONNX/RKNN and model packaging |
-| [`TennisWebSim`](https://github.com/Chr0mium24/TennisWebSim) | Jun | Archived | Browser simulation workspace, shared scene packages and ROSBridge experiments |
-| [`tenniscourt`](https://github.com/Chr0mium24/tenniscourt) | Jul | Archived | Synthetic court rendering, segmentation/keypoint training and pose evaluation |
+| `TennisBotCV` | Apr–Jun | Deleted after merge | Original end-to-end workspace and the earliest offline tracking work |
+| `TennisWeb` | May | Deleted after merge | React/Three.js tennis simulator and ROS/Gazebo bridge |
+| `CameraCalibLab` | Jun | Deleted after merge | Calibration target, detector, solver, simulator and comparison experiments |
+| `BallTrajectoryLab` | Jun | Deleted after merge | Stereo reconstruction, projectile prediction and HTML reports |
+| `BoardCameraConsole` | Jun | Deleted after merge | FastAPI board camera console, frontend, recording and deployment helpers |
+| `TennisBallDetectorLab` | Jun | Deleted after merge | Annotation, dataset preparation, YOLO training, ONNX/RKNN and model packaging |
+| `TennisWebSim` | Jun | Deleted after merge | Browser simulation workspace, shared scene packages and ROSBridge experiments |
+| `tenniscourt` | Jul | Deleted after merge | Synthetic court rendering, segmentation/keypoint training and pose evaluation |
 
 ## Interpretation
 
@@ -43,8 +44,8 @@ The main archive imports final snapshots under `archive/projects/`. Complete
 default-branch histories are additionally attached to `TennisBot/main` using
 history-only merges with the `ours` strategy. This preserves the consolidated
 tree while making the original commits, dates, authors and hashes reachable in
-the canonical repository. The same histories remain independently browsable
-in the linked archived repositories.
+the canonical repository. After this was verified, the standalone source
+repositories were deleted so the project has one GitHub repository.
 
 Original project code is released under the MIT License. Third-party papers,
 models, assets, dependencies and the external chassis repository remain
