@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="810" height="436" viewBox="0 0 810 436" role="img">
+<style>
+  text { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; fill: #1f2937; }
+  .title { font-size: 24px; font-weight: 760; }
+  .subtitle { font-size: 13px; fill: #64748b; }
+  .axis { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .tick { font-size: 11px; fill: #64748b; font-variant-numeric: tabular-nums; }
+  .small { font-size: 11px; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .legend { font-size: 12px; fill: #1f2937; }
+  .rowlabel { font-size: 13px; font-weight: 650; fill: #1f2937; }
+  .heat { font-size: 14px; font-weight: 750; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .pointLabel { font-size: 11px; font-weight: 650; fill: #1f2937; }
+  .callout { font-size: 12px; font-weight: 650; fill: #64748b; }
+  .callout.strong { fill: #1f2937; }
+  .matrixStatus { font-size: 12px; font-weight: 820; letter-spacing: 0; }
+  .matrixValue { font-size: 22px; font-weight: 780; fill: #1f2937; font-variant-numeric: tabular-nums; }
+  .note { font-size: 11px; fill: #64748b; }
+</style>
+<rect x="0" y="0" width="810" height="436" fill="#ffffff"/>
+<text x="36" y="42" class="title">Weighted LS9 在近/中/远场的落点误差</text>
+<text x="36" y="66" class="subtitle">单元格为预测落点误差中位数，单位 cm；远场是主要风险来源</text>
+<text x="270" y="94" text-anchor="middle" class="rowlabel">近场 &lt;=5m</text>
+<text x="450" y="94" text-anchor="middle" class="rowlabel">中场 5-10m</text>
+<text x="630" y="94" text-anchor="middle" class="rowlabel">远场 &gt;10m</text>
+<text x="164" y="151" text-anchor="end" class="rowlabel">2.8cm / 1px</text>
+<rect x="180" y="112" width="172" height="60" fill="rgb(191, 127, 80)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="151" text-anchor="middle" class="heat" style="fill:#ffffff">30.0</text>
+<rect x="360" y="112" width="172" height="60" fill="rgb(185, 102, 39)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="151" text-anchor="middle" class="heat" style="fill:#ffffff">150.1</text>
+<rect x="540" y="112" width="172" height="60" fill="rgb(180, 83, 9)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="151" text-anchor="middle" class="heat" style="fill:#ffffff">493.4</text>
+<text x="164" y="219" text-anchor="end" class="rowlabel">2.8cm / 0.001px</text>
+<rect x="180" y="180" width="172" height="60" fill="rgb(219, 234, 254)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="219" text-anchor="middle" class="heat" style="fill:#1f2937">0.03</text>
+<rect x="360" y="180" width="172" height="60" fill="rgb(212, 207, 210)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="219" text-anchor="middle" class="heat" style="fill:#1f2937">0.17</text>
+<rect x="540" y="180" width="172" height="60" fill="rgb(205, 180, 167)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="219" text-anchor="middle" class="heat" style="fill:#1f2937">0.94</text>
+<text x="164" y="287" text-anchor="end" class="rowlabel">20cm / 0.1px</text>
+<rect x="180" y="248" width="172" height="60" fill="rgb(208, 193, 188)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">0.42</text>
+<rect x="360" y="248" width="172" height="60" fill="rgb(201, 166, 143)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">2.4</text>
+<rect x="540" y="248" width="172" height="60" fill="rgb(194, 139, 100)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="287" text-anchor="middle" class="heat" style="fill:#1f2937">13.4</text>
+<text x="164" y="355" text-anchor="end" class="rowlabel">50cm / 0.1px</text>
+<rect x="180" y="316" width="172" height="60" fill="rgb(212, 208, 212)" stroke="#ffffff" stroke-width="2"/>
+<text x="266" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">0.16</text>
+<rect x="360" y="316" width="172" height="60" fill="rgb(205, 180, 166)" stroke="#ffffff" stroke-width="2"/>
+<text x="446" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">0.99</text>
+<rect x="540" y="316" width="172" height="60" fill="rgb(198, 154, 123)" stroke="#ffffff" stroke-width="2"/>
+<text x="626" y="355" text-anchor="middle" class="heat" style="fill:#1f2937">5.3</text>
+</svg>
